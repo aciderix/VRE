@@ -7,7 +7,7 @@ use vre_core::{EntityId, Mat4, Transform, TransformError};
 use vre_geometry::{GeometryError, Mesh};
 
 /// Semantic role of a node in the scene graph.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum NodeKind {
     /// Top-level authored or reconstructed object.
     Asset,
@@ -16,7 +16,8 @@ pub enum NodeKind {
 }
 
 /// A named scene node. Mesh geometry is optional for organizational asset nodes.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SceneNode {
     id: EntityId,
     name: String,
@@ -94,10 +95,49 @@ impl SceneNode {
     }
 }
 
+mod node_map {
+    use std::collections::BTreeMap;
+
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use super::{EntityId, SceneNode};
+
+    pub fn serialize<S>(
+        nodes: &BTreeMap<EntityId, SceneNode>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        nodes.values().collect::<Vec<_>>().serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D>(
+        deserializer: D,
+    ) -> Result<BTreeMap<EntityId, SceneNode>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let nodes = Vec::<SceneNode>::deserialize(deserializer)?;
+        let mut result = BTreeMap::new();
+        for node in nodes {
+            let id = node.id();
+            if result.insert(id, node).is_some() {
+                return Err(serde::de::Error::custom(format!(
+                    "duplicate scene node identifier {id}"
+                )));
+            }
+        }
+        Ok(result)
+    }
+}
+
 /// Scene graph and its project-stable identity.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Scene {
     id: EntityId,
+    #[serde(with = "node_map")]
     nodes: BTreeMap<EntityId, SceneNode>,
 }
 
