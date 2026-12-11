@@ -68,6 +68,8 @@ jobs:
         run: cargo run --locked -p vre-cli -- inspect target/ci-artifacts/aether-relic.vre
       - name: Export mesh from saved project
         run: cargo run --locked -p vre-cli -- export-obj target/ci-artifacts/aether-relic.vre target/ci-artifacts/aether-relic-from-project.obj
+      - name: Export GLB from saved project
+        run: cargo run --locked -p vre-cli -- export-glb target/ci-artifacts/aether-relic.vre target/ci-artifacts/aether-relic.glb
       - name: Export direct demo asset
         run: cargo run --locked -p vre-cli -- demo --output target/ci-artifacts/aether-relic.obj
       - name: Upload demo and native project artifacts
