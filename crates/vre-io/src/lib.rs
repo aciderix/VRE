@@ -473,9 +473,10 @@ mod tests {
             3
         );
 
-        let bin_header_end = json_end + 8;
+        let bin_header_end = json_end.checked_add(8).expect("binary header end");
+        assert!(bin_header_end <= glb.len(), "GLB binary header is truncated");
         let bin_length = u32::from_le_bytes(
-            glb[json_end..bin_header_end]
+            glb[json_end..json_end + 4]
                 .try_into()
                 .expect("binary length"),
         ) as usize;
