@@ -221,6 +221,7 @@ Versioned releases are tag-driven (`vMAJOR.MINOR.PATCH`). The release workflow r
 - [Quality and evaluation](docs/quality-and-evaluation.md) — artistic quality dimensions, diagnostics, and benchmark strategy.
 - [Agent contributor guide](AGENTS.md) — working rules for coding agents contributing to this repository.
 - [ADR 0001](docs/decisions/0001-rust-first-core-and-replaceable-inference.md) — why the product core is Rust-first while model inference remains replaceable.
+- [ADR 0002](docs/decisions/0002-versioned-json-project-format.md) — the initial versioned `.vre` project format.
 
 ## Roadmap at a glance
 
