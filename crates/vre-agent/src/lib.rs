@@ -795,13 +795,7 @@ mod tests {
             parent_id: id(2),
             component_id: id(4),
             name: "invalid profile".into(),
-            profile_points_meters: vec![
-                [0.0, 0.0],
-                [2.0, 0.0],
-                [1.0, 1.0],
-                [2.0, 2.0],
-                [0.0, 2.0],
-            ],
+            profile_points_meters: vec![[0.0, 0.0], [2.0, 0.0], [1.0, 1.0], [2.0, 2.0], [0.0, 2.0]],
             depth_meters: 0.1,
             transform: Transform::IDENTITY,
         };

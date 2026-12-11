@@ -364,8 +364,7 @@ fn segments_intersect(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> boo
         return true;
     }
 
-    let proper_crossing = ((o1 > EPSILON && o2 < -EPSILON)
-        || (o1 < -EPSILON && o2 > EPSILON))
+    let proper_crossing = ((o1 > EPSILON && o2 < -EPSILON) || (o1 < -EPSILON && o2 > EPSILON))
         && ((o3 > EPSILON && o4 < -EPSILON) || (o3 < -EPSILON && o4 > EPSILON));
     proper_crossing
         || (o1.abs() <= EPSILON && on_segment(a, b, c))
