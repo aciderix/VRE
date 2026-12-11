@@ -5,6 +5,7 @@ use std::fmt;
 use vre_core::{Mat4, Transform, Vec3};
 
 const AREA_EPSILON_SQUARED: f64 = 1.0e-20;
+const MAX_EXTRUDED_POLYGON_POINTS: usize = 4096;
 
 /// A triangle mesh using zero-based vertex indices.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -125,8 +126,12 @@ impl Mesh {
     ///
     /// The polygon may be supplied in either winding direction. Convexity is required
     /// because the deterministic fan triangulator is intentionally small at this stage.
+    /// Profiles are bounded to 4096 points to keep intersection validation predictable.
     pub fn extruded_polygon_xy(points: &[[f64; 2]], depth: f64) -> Result<Self, GeometryError> {
-        if points.len() < 3 || !depth.is_finite() || depth <= 0.0 {
+        if !(3..=MAX_EXTRUDED_POLYGON_POINTS).contains(&points.len())
+            || !depth.is_finite()
+            || depth <= 0.0
+        {
             return Err(GeometryError::InvalidPolygon);
         }
         let mut polygon = points.to_vec();
@@ -418,6 +423,15 @@ mod tests {
             0.1,
         );
         assert_eq!(result, Err(GeometryError::InvalidPolygon));
+    }
+
+    #[test]
+    fn oversized_extrusion_profile_is_rejected_before_quadratic_validation() {
+        let points = vec![[0.0, 0.0]; MAX_EXTRUDED_POLYGON_POINTS + 1];
+        assert_eq!(
+            Mesh::extruded_polygon_xy(&points, 0.1),
+            Err(GeometryError::InvalidPolygon)
+        );
     }
 
     #[test]
