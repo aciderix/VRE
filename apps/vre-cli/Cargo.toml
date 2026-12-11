@@ -12,6 +12,7 @@ path = "src/main.rs"
 vre-core = { path = "../../crates/vre-core" }
 vre-geometry = { path = "../../crates/vre-geometry" }
 vre-scene = { path = "../../crates/vre-scene" }
+vre-project = { path = "../../crates/vre-project" }
 
 [lints]
 workspace = true
