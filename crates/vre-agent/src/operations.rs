@@ -1217,14 +1217,23 @@ mod tests {
         let receipt = session.apply(request).expect("sweep apply");
         let created_id = receipt.created_node_id.expect("created component ID");
         assert_eq!(session.revision(), 1);
-        assert_eq!(session.project().scene(id(1)).expect("scene").node_count(), 3);
+        assert_eq!(
+            session.project().scene(id(1)).expect("scene").node_count(),
+            3
+        );
         session.undo_last().expect("undo sweep");
         assert_eq!(session.revision(), 2);
-        assert_eq!(session.project().scene(id(1)).expect("scene").node_count(), 2);
+        assert_eq!(
+            session.project().scene(id(1)).expect("scene").node_count(),
+            2
+        );
         let redo = session.redo_last().expect("redo sweep");
         assert_eq!(redo.created_node_id, Some(created_id));
         assert_eq!(session.revision(), 3);
-        assert_eq!(session.project().scene(id(1)).expect("scene").node_count(), 3);
+        assert_eq!(
+            session.project().scene(id(1)).expect("scene").node_count(),
+            3
+        );
     }
 
     #[test]
@@ -1237,7 +1246,11 @@ mod tests {
             name: "invalid sweep".into(),
             geometry: GeometrySpec::SweptPolygon {
                 profile: vec![[-0.1, -0.1], [0.1, -0.1], [0.0, 0.1]],
-                path: vec![Vec3::ZERO, Vec3::new(0.0, 0.0, 1.0), Vec3::new(0.0, 0.0, 1.0)],
+                path: vec![
+                    Vec3::ZERO,
+                    Vec3::new(0.0, 0.0, 1.0),
+                    Vec3::new(0.0, 0.0, 1.0),
+                ],
             },
             transform: Transform::IDENTITY,
         };
