@@ -7,6 +7,7 @@
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard},
+    thread,
 };
 
 use rmcp::{
@@ -26,8 +27,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use vre_agent::{
     AgentOperationDocument, AgentOperationPlan, AgentOperationReceipt, AgentSession,
-    AgentUndoReceipt, inspect_project, summarize_project,
+    AgentTaskProgress, AgentTaskRecord, AgentTaskStatus, AgentUndoReceipt, inspect_project,
+    summarize_project,
 };
+use vre_agent::tasks::MAX_AGENT_TASK_CHECKPOINT_BYTES;
 use vre_project::ProjectStore;
 
 const PROJECT_SUMMARY_URI: &str = "vre://project/summary";
@@ -35,7 +38,12 @@ const PROJECT_INSPECTION_URI: &str = "vre://project/inspection";
 const OPERATION_SCHEMA_URI: &str = "vre://schemas/agent-operation-v1";
 const SCENE_URI_PREFIX: &str = "vre://scenes/";
 const NODE_URI_PREFIX: &str = "vre://nodes/";
+const TASKS_URI: &str = "vre://tasks";
+const TASK_URI_PREFIX: &str = "vre://tasks/";
 const MAX_MCP_RESOURCE_BYTES: usize = 1_000_000;
+pub const MAX_OPERATION_BATCH_OPERATIONS: usize = 16;
+pub const MAX_OPERATION_BATCH_BYTES: usize = 32 * 1024;
+const MAX_CONCURRENT_OPERATION_BATCHES: usize = 2;
 
 /// Parameters for operations. The nested document follows the VRE
 /// agent-operation-v1 JSON Schema published in the repository.
@@ -43,6 +51,74 @@ const MAX_MCP_RESOURCE_BYTES: usize = 1_000_000;
 pub struct OperationParams {
     /// Complete versioned VRE operation document.
     pub document: Value,
+}
+
+
+
+/// Bounded list of operation documents to execute sequentially in a background task.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct OperationBatchParams {
+    /// One to sixteen schema-versioned VRE operation documents.
+    pub operations: Vec<Value>,
+}
+
+/// Stable ID used to inspect or cancel one task.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct TaskIdParams {
+    pub task_id: u64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct OperationBatchStarted {
+    pub task_id: u64,
+    pub status: AgentTaskStatus,
+    pub operation_count: usize,
+    pub starting_revision: u64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+struct OperationBatchCheckpoint {
+    schema_version: u32,
+    next_operation_index: usize,
+    total_operations: usize,
+    receipts: Vec<AgentOperationReceipt>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+struct OperationBatchResult {
+    schema_version: u32,
+    total_operations: usize,
+    completed_operations: usize,
+    starting_revision: u64,
+    final_revision: u64,
+    receipts: Vec<AgentOperationReceipt>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+struct TaskSummary {
+    id: u64,
+    kind: String,
+    status: AgentTaskStatus,
+    attempt: u32,
+    progress: Option<AgentTaskProgress>,
+    checkpoint_sequence: Option<u64>,
+    has_result: bool,
+    has_error: bool,
+}
+
+impl From<&AgentTaskRecord> for TaskSummary {
+    fn from(task: &AgentTaskRecord) -> Self {
+        Self {
+            id: task.id,
+            kind: task.kind.clone(),
+            status: task.status,
+            attempt: task.attempt,
+            progress: task.progress.clone(),
+            checkpoint_sequence: task.checkpoint.as_ref().map(|value| value.sequence),
+            has_result: task.result.is_some(),
+            has_error: task.error.is_some(),
+        }
+    }
 }
 
 /// The revision expected by an explicit project save.
@@ -189,6 +265,268 @@ impl VreMcpServer {
         })
     }
 
+
+
+    fn start_operation_batch(
+        &self,
+        raw_documents: Vec<Value>,
+    ) -> Result<OperationBatchStarted, String> {
+        if raw_documents.is_empty() || raw_documents.len() > MAX_OPERATION_BATCH_OPERATIONS {
+            return Err(format!(
+                "operation batch must contain between 1 and {MAX_OPERATION_BATCH_OPERATIONS} operations"
+            ));
+        }
+
+        let documents = raw_documents
+            .into_iter()
+            .map(Self::parse_document)
+            .collect::<Result<Vec<_>, _>>()?;
+        let encoded_input = serde_json::to_vec(&documents)
+            .map_err(|error| format!("cannot encode operation batch: {error}"))?;
+        if encoded_input.len() > MAX_OPERATION_BATCH_BYTES {
+            return Err(format!(
+                "operation batch is {} bytes; the limit is {MAX_OPERATION_BATCH_BYTES}",
+                encoded_input.len()
+            ));
+        }
+
+        let (task_id, starting_revision) = {
+            let mut state = self.lock_state()?;
+            let active_batches = state
+                .session
+                .task_registry()
+                .tasks()
+                .iter()
+                .filter(|task| {
+                    task.kind == "operation_batch"
+                        && matches!(
+                            task.status,
+                            AgentTaskStatus::Running | AgentTaskStatus::CancelRequested
+                        )
+                })
+                .count();
+            if active_batches >= MAX_CONCURRENT_OPERATION_BATCHES {
+                return Err(format!(
+                    "at most {MAX_CONCURRENT_OPERATION_BATCHES} operation batches may run concurrently"
+                ));
+            }
+
+            let registry = state.session.task_registry_mut();
+            let task_id = registry
+                .create_task("operation_batch")
+                .map_err(|error| error.to_string())?;
+            registry
+                .start_task(task_id)
+                .map_err(|error| error.to_string())?;
+            (task_id, state.session.revision())
+        };
+
+        let shared_state = Arc::clone(&self.state);
+        let operation_count = documents.len();
+        let spawn_result = thread::Builder::new()
+            .name(format!("vre-operation-batch-{task_id}"))
+            .spawn(move || {
+                Self::run_operation_batch(
+                    shared_state,
+                    task_id,
+                    documents,
+                    starting_revision,
+                );
+            });
+
+        if let Err(error) = spawn_result {
+            if let Ok(mut state) = self.state.lock() {
+                let _ = state
+                    .session
+                    .task_registry_mut()
+                    .fail_task(task_id, format!("could not start batch worker: {error}"));
+            }
+            return Err(format!("could not start operation batch worker: {error}"));
+        }
+
+        Ok(OperationBatchStarted {
+            task_id,
+            status: AgentTaskStatus::Running,
+            operation_count,
+            starting_revision,
+        })
+    }
+
+    fn run_operation_batch(
+        shared_state: Arc<Mutex<SessionState>>,
+        task_id: u64,
+        documents: Vec<AgentOperationDocument>,
+        starting_revision: u64,
+    ) {
+        let total_operations = documents.len();
+        let mut receipts = Vec::with_capacity(total_operations);
+        let mut expected_revision = starting_revision;
+
+        for (index, document) in documents.into_iter().enumerate() {
+            let mut state = match shared_state.lock() {
+                Ok(state) => state,
+                Err(_) => return,
+            };
+
+            let Some(task) = state.session.task_registry().get(task_id) else {
+                return;
+            };
+            match task.status {
+                AgentTaskStatus::CancelRequested => {
+                    let _ = state
+                        .session
+                        .task_registry_mut()
+                        .acknowledge_cancellation(task_id);
+                    return;
+                }
+                AgentTaskStatus::Running => {}
+                _ => return,
+            }
+
+            let actual_revision = state.session.revision();
+            if actual_revision != expected_revision {
+                let message = format!(
+                    "batch stopped before operation {}: session revision changed from expected {} to {}",
+                    index + 1,
+                    expected_revision,
+                    actual_revision
+                );
+                let _ = state
+                    .session
+                    .task_registry_mut()
+                    .fail_task(task_id, message);
+                return;
+            }
+
+            match state.session.apply(document.request) {
+                Ok(receipt) => {
+                    expected_revision = receipt.revision_after;
+                    receipts.push(receipt);
+                }
+                Err(error) => {
+                    let message = format!(
+                        "operation {} of {} failed after {} successful operation(s): {}",
+                        index + 1,
+                        total_operations,
+                        receipts.len(),
+                        error
+                    );
+                    let _ = state
+                        .session
+                        .task_registry_mut()
+                        .fail_task(task_id, message);
+                    return;
+                }
+            }
+
+            let checkpoint = OperationBatchCheckpoint {
+                schema_version: 1,
+                next_operation_index: index + 1,
+                total_operations,
+                receipts: receipts.clone(),
+            };
+            let checkpoint_payload = match serde_json::to_string(&checkpoint) {
+                Ok(payload) if payload.len() <= MAX_AGENT_TASK_CHECKPOINT_BYTES => payload,
+                Ok(_) => {
+                    let _ = state.session.task_registry_mut().fail_task(
+                        task_id,
+                        "operation batch checkpoint exceeded the configured size limit",
+                    );
+                    return;
+                }
+                Err(error) => {
+                    let _ = state.session.task_registry_mut().fail_task(
+                        task_id,
+                        format!("could not encode operation batch checkpoint: {error}"),
+                    );
+                    return;
+                }
+            };
+
+            let registry = state.session.task_registry_mut();
+            if let Err(error) =
+                registry.save_checkpoint(task_id, expected_revision, checkpoint_payload)
+            {
+                let _ = registry.fail_task(
+                    task_id,
+                    format!("could not record operation batch checkpoint: {error}"),
+                );
+                return;
+            }
+            if let Err(error) = registry.report_progress(
+                task_id,
+                AgentTaskProgress {
+                    stage: "applying_operations".to_owned(),
+                    completed_units: (index + 1) as u64,
+                    total_units: Some(total_operations as u64),
+                },
+            ) {
+                let _ = registry.fail_task(
+                    task_id,
+                    format!("could not report operation batch progress: {error}"),
+                );
+                return;
+            }
+
+            if index + 1 == total_operations {
+                let result = OperationBatchResult {
+                    schema_version: 1,
+                    total_operations,
+                    completed_operations: receipts.len(),
+                    starting_revision,
+                    final_revision: expected_revision,
+                    receipts: receipts.clone(),
+                };
+                match serde_json::to_string(&result) {
+                    Ok(result) => {
+                        if let Err(error) = registry.complete_task(task_id, result) {
+                            let _ = registry.fail_task(
+                                task_id,
+                                format!("could not complete operation batch: {error}"),
+                            );
+                        }
+                    }
+                    Err(error) => {
+                        let _ = registry.fail_task(
+                            task_id,
+                            format!("could not encode operation batch result: {error}"),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    fn task_record(&self, task_id: u64) -> Result<AgentTaskRecord, String> {
+        let state = self.lock_state()?;
+        state
+            .session
+            .task_registry()
+            .get(task_id)
+            .cloned()
+            .ok_or_else(|| format!("agent task {task_id} does not exist"))
+    }
+
+    fn task_summaries(&self) -> Result<Vec<TaskSummary>, String> {
+        let state = self.lock_state()?;
+        Ok(state
+            .session
+            .task_registry()
+            .tasks()
+            .iter()
+            .map(TaskSummary::from)
+            .collect())
+    }
+
+    fn cancel_task(&self, task_id: u64) -> Result<AgentTaskStatus, String> {
+        self.lock_state()?
+            .session
+            .task_registry_mut()
+            .request_cancel(task_id)
+            .map_err(|error| error.to_string())
+    }
+
+
     fn encode_resource<T: Serialize>(uri: &str, value: &T) -> Result<String, McpError> {
         let serialized = serde_json::to_string_pretty(value)
             .map_err(|error| McpError::internal_error(error.to_string(), None))?;
@@ -213,6 +551,10 @@ impl VreMcpServer {
             ResourceTemplate::new("vre://nodes/{node_id}", "vre-node-inspection")
                 .with_title("VRE node inspection")
                 .with_description("Read one asset or component by its stable project-wide numeric node ID. The response includes its scene, parent, transforms, bounds, and geometry metrics.")
+                .with_mime_type("application/json"),
+            ResourceTemplate::new("vre://tasks/{task_id}", "vre-task-status")
+                .with_title("VRE task status")
+                .with_description("Read one task by its stable session-local task ID, including progress, last checkpoint, result, or error.")
                 .with_mime_type("application/json"),
         ]
     }
@@ -242,6 +584,41 @@ impl VreMcpServer {
             .map_err(|error| McpError::internal_error(error, None))?;
         let project = state.session.project();
         let status = Self::status_snapshot(&state);
+
+        if uri == TASKS_URI {
+            let tasks = state
+                .session
+                .task_registry()
+                .tasks()
+                .iter()
+                .map(TaskSummary::from)
+                .collect::<Vec<_>>();
+            return Self::encode_resource(
+                uri,
+                &json!({
+                    "format": "vre.task_list",
+                    "schema_version": 1,
+                    "tasks": tasks,
+                }),
+            );
+        }
+
+        if let Some(task_id) = Self::parse_resource_id(uri, TASK_URI_PREFIX) {
+            let Some(task) = state.session.task_registry().get(task_id) else {
+                return Err(McpError::resource_not_found(
+                    "VRE task resource was not found",
+                    Some(json!({ "uri": uri, "task_id": task_id })),
+                ));
+            };
+            return Self::encode_resource(
+                uri,
+                &json!({
+                    "format": "vre.task",
+                    "schema_version": 1,
+                    "task": task,
+                }),
+            );
+        }
 
         if uri == PROJECT_SUMMARY_URI {
             let overview = summarize_project(project)
@@ -423,6 +800,52 @@ impl VreMcpServer {
             Err(error) => Self::error_result(error),
         }
     }
+
+    #[tool(
+        description = "Start a background task that applies 1 to 16 semantic operation documents sequentially. Every document is schema-validated before the task is created. Returns a task ID immediately; use get_task_status, list_tasks, cancel_task, or vre://tasks/{task_id} to follow it. Successful operations are committed individually; if a later operation fails or cancellation is requested, prior successes remain in the session and are listed in the last checkpoint. The batch stops if another edit changes the session revision between operations."
+    )]
+    fn start_operation_batch(
+        &self,
+        Parameters(args): Parameters<OperationBatchParams>,
+    ) -> CallToolResult {
+        match self.start_operation_batch(args.operations) {
+            Ok(receipt) => Self::json_result(&receipt),
+            Err(error) => Self::error_result(error),
+        }
+    }
+
+    #[tool(
+        description = "Return the complete task record for a session-local task ID, including status, attempt, progress, checkpoint, result, and error."
+    )]
+    fn get_task_status(&self, Parameters(args): Parameters<TaskIdParams>) -> CallToolResult {
+        match self.task_record(args.task_id) {
+            Ok(task) => Self::json_result(&task),
+            Err(error) => Self::error_result(error),
+        }
+    }
+
+    #[tool(
+        description = "List compact summaries of all retained tasks in the current VRE session. Checkpoints and result payloads are omitted; use get_task_status or vre://tasks/{task_id} for one full record."
+    )]
+    fn list_tasks(&self) -> CallToolResult {
+        match self.task_summaries() {
+            Ok(tasks) => Self::json_result(&tasks),
+            Err(error) => Self::error_result(error),
+        }
+    }
+
+    #[tool(
+        description = "Request cooperative cancellation of a task. A running operation is allowed to reach its next safe operation boundary; already committed operations are not rolled back. Queued or paused tasks are cancelled immediately."
+    )]
+    fn cancel_task(&self, Parameters(args): Parameters<TaskIdParams>) -> CallToolResult {
+        match self.cancel_task(args.task_id) {
+            Ok(status) => Self::json_result(&json!({
+                "task_id": args.task_id,
+                "status": status,
+            })),
+            Err(error) => Self::error_result(error),
+        }
+    }
 }
 
 #[tool_handler(
@@ -440,7 +863,7 @@ impl ServerHandler for VreMcpServer {
         )
         .with_server_info(Implementation::new("VRE", "0.1.0"))
         .with_instructions(
-            "VRE exposes a bounded native 3D project context through resources and semantic edits through tools. Start with vre://project/summary. Use vre://project/inspection for the complete report, vre://scenes/{scene_id} for scene detail, and vre://nodes/{node_id} for one semantic node. Preview operations before applying and explicitly save revisions.",
+            "VRE exposes a bounded native 3D project context through resources and semantic edits through tools. Start with vre://project/summary. Use vre://project/inspection for the complete report, vre://scenes/{scene_id} for scene detail, vre://nodes/{node_id} for one semantic node, and vre://tasks/{task_id} for task state. Preview individual operations before applying; use start_operation_batch for bounded background batches, inspect their task IDs, and explicitly save revisions.",
         )
     }
 
@@ -461,8 +884,12 @@ impl ServerHandler for VreMcpServer {
                     .with_mime_type("application/json"),
                 Resource::new(OPERATION_SCHEMA_URI, "vre-agent-operation-schema")
                     .with_title("VRE agent operation schema")
-                    .with_description("Authoritative JSON Schema for preview_operation and apply_operation documents.")
+                    .with_description("Authoritative JSON Schema for preview_operation, apply_operation, and operation batch documents.")
                     .with_mime_type("application/schema+json"),
+                Resource::new(TASKS_URI, "vre-task-list")
+                    .with_title("VRE task list")
+                    .with_description("Compact summaries of all tasks retained in the current VRE agent session.")
+                    .with_mime_type("application/json"),
             ],
             ..Default::default()
         })

@@ -28,9 +28,10 @@ This branch is implementing the first foundation increment. The following capabi
 - bounded cuboid, convex-profile extrusion, and path-swept profile recipes with stable entity IDs and session revisions;
 - CLI preview/apply commands that write edited projects to an explicit output file;
 - an MCP stdio server exposing project inspection, session status, operation preview/apply, undo/redo, and explicit revision-checked project saving;
-- a transport-independent, bounded agent task registry with progress, cooperative cancellation, pause/resume checkpoints, and restart recovery snapshots.
+- a transport-independent, bounded agent task registry with progress, cooperative cancellation, pause/resume checkpoints, and restart recovery snapshots;
+- MCP background execution of bounded sequential operation batches, with task IDs, progress, cooperative cancellation, result receipts, and revision-conflict detection.
 
-The read-only viewport, desktop viewer, inspection service, first semantic editing session, and initial MCP stdio tools/resources are implemented. Agents can read compact project summaries, full inspections, and targeted scene/node resources, discover the operation schema, preview and apply bounded operations, undo or redo them, and explicitly save with a revision check. This is still not a full agent-driven creation loop: MCP task tools and worker execution, durable task snapshot storage, persistent operation journaling, SDK, richer geometry and sculpting, materials, production GPU rendering, and reconstruction workers remain unimplemented.
+The read-only viewport, desktop viewer, inspection service, first semantic editing session, and initial MCP stdio tools/resources are implemented. Agents can read compact project summaries, full inspections, and targeted scene/node resources, discover the operation schema, preview and apply bounded operations, undo or redo them, and explicitly save with a revision check. This is still not a full agent-driven creation loop: durable task snapshot storage, automatic interrupted-batch recovery, transactional batch rollback, persistent operation journaling, SDK, richer geometry and sculpting, materials, production GPU rendering, and reconstruction workers remain unimplemented.
 
 
 
@@ -126,7 +127,9 @@ The first MCP stdio transport now exposes the shared agent session through tools
 1. Add MCP subscriptions/resource update notifications and capability/version negotiation around the implemented project, scene, and node resources.
 2. Extend the implemented project/scene inspection report with focused asset queries, on-demand geometry detail, and explicit diagnostic findings.
 3. Add plan/preview/apply flow for costly and destructive work.
-4. Add task IDs, progress, cancellation, and error recovery.
+4. Add task IDs, progress, cancellation, and error recovery. The initial MCP
+   worker executes bounded sequential semantic-operation batches with safe
+   cancellation boundaries and session-revision conflict detection.
 5. Add structured diffs and revision checkpoints.
 6. Add tool capability discovery and version negotiation.
 7. Evaluate with at least two distinct agent clients or model families.
