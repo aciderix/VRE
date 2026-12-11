@@ -9,5 +9,8 @@ serde_json.workspace = true
 vre-core = { path = "../vre-core" }
 vre-scene = { path = "../vre-scene" }
 
+[dev-dependencies]
+vre-geometry = { path = "../vre-geometry" }
+
 [lints]
 workspace = true
