@@ -102,3 +102,4 @@ jobs:
         run: |
           cargo run --locked -p vre-cli -- create-demo target/platform-check.vre
           cargo run --locked -p vre-cli -- validate-project target/platform-check.vre
+          cargo run --locked -p vre-cli -- export-glb target/platform-check.vre target/platform-check.glb
