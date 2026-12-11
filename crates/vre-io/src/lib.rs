@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use vre_core::{EntityId, Vec3};
 use vre_scene::{NodeKind, Scene};
 
@@ -37,10 +37,17 @@ impl fmt::Display for ExportError {
             Self::InvalidScene(message) => write!(formatter, "invalid scene: {message}"),
             Self::NoGeometry => formatter.write_str("scene contains no mesh geometry to export"),
             Self::UnsupportedGeometry(message) => {
-                write!(formatter, "geometry cannot be represented in GLB: {message}")
+                write!(
+                    formatter,
+                    "geometry cannot be represented in GLB: {message}"
+                )
             }
-            Self::FileTooLarge => formatter.write_str("GLB output exceeds the 32-bit container size"),
-            Self::Serialization(message) => write!(formatter, "GLB JSON serialization failed: {message}"),
+            Self::FileTooLarge => {
+                formatter.write_str("GLB output exceeds the 32-bit container size")
+            }
+            Self::Serialization(message) => {
+                write!(formatter, "GLB JSON serialization failed: {message}")
+            }
         }
     }
 }
@@ -91,20 +98,13 @@ pub fn export_glb(scene: &Scene) -> Result<Vec<u8>, ExportError> {
         let positions = mesh
             .vertices()
             .iter()
-            .map(|vertex| {
-                Ok([
-                    to_f32(vertex.x)?,
-                    to_f32(vertex.y)?,
-                    to_f32(vertex.z)?,
-                ])
-            })
+            .map(|vertex| Ok([to_f32(vertex.x)?, to_f32(vertex.y)?, to_f32(vertex.z)?]))
             .collect::<Result<Vec<_>, ExportError>>()?;
 
         let normals = generate_vertex_normals(mesh.vertices(), mesh.triangles())?;
         let indices: Vec<u32> = mesh.triangles().iter().flatten().copied().collect();
 
-        let (position_offset, position_length) =
-            append_vec3_data(&mut binary, &positions)?;
+        let (position_offset, position_length) = append_vec3_data(&mut binary, &positions)?;
         let position_view = push_buffer_view(
             &mut buffer_views,
             position_offset,
@@ -127,8 +127,16 @@ pub fn export_glb(scene: &Scene) -> Result<Vec<u8>, ExportError> {
         )?;
 
         let (minimum, maximum) = position_bounds(&positions)?;
-        let index_min = indices.iter().copied().min().ok_or(ExportError::NoGeometry)?;
-        let index_max = indices.iter().copied().max().ok_or(ExportError::NoGeometry)?;
+        let index_min = indices
+            .iter()
+            .copied()
+            .min()
+            .ok_or(ExportError::NoGeometry)?;
+        let index_max = indices
+            .iter()
+            .copied()
+            .max()
+            .ok_or(ExportError::NoGeometry)?;
 
         let position_accessor = accessors.len();
         accessors.push(json!({
@@ -300,9 +308,7 @@ fn to_f32(value: f64) -> Result<f32, ExportError> {
     }
 }
 
-fn position_bounds(
-    positions: &[[f32; 3]],
-) -> Result<([f32; 3], [f32; 3]), ExportError> {
+fn position_bounds(positions: &[[f32; 3]]) -> Result<([f32; 3], [f32; 3]), ExportError> {
     let first = *positions.first().ok_or(ExportError::NoGeometry)?;
     let mut minimum = first;
     let mut maximum = first;
@@ -330,10 +336,7 @@ fn append_vec3_data(
     checked_view_range(offset, binary.len() - offset)
 }
 
-fn append_u32_data(
-    binary: &mut Vec<u8>,
-    values: &[u32],
-) -> Result<(usize, usize), ExportError> {
+fn append_u32_data(binary: &mut Vec<u8>, values: &[u32]) -> Result<(usize, usize), ExportError> {
     align_binary(binary);
     let offset = binary.len();
     for value in values {
@@ -422,7 +425,9 @@ mod tests {
 
     fn sample_scene() -> Scene {
         let mut scene = Scene::new(id(1));
-        scene.add_asset(id(2), "Aether Relic", Transform::IDENTITY).expect("asset");
+        scene
+            .add_asset(id(2), "Aether Relic", Transform::IDENTITY)
+            .expect("asset");
         scene
             .add_component(
                 id(3),
@@ -441,16 +446,17 @@ mod tests {
         let glb = export_glb(&scene).expect("GLB export");
 
         assert_eq!(&glb[0..4], GLB_MAGIC);
-        assert_eq!(u32::from_le_bytes(glb[4..8].try_into().expect("version bytes")), 2);
+        assert_eq!(
+            u32::from_le_bytes(glb[4..8].try_into().expect("version bytes")),
+            2
+        );
         assert_eq!(
             u32::from_le_bytes(glb[8..12].try_into().expect("length bytes")) as usize,
             glb.len()
         );
 
-        let json_length =
-            u32::from_le_bytes(glb[12..16].try_into().expect("JSON length")) as usize;
-        let json_type =
-            u32::from_le_bytes(glb[16..20].try_into().expect("JSON type"));
+        let json_length = u32::from_le_bytes(glb[12..16].try_into().expect("JSON length")) as usize;
+        let json_type = u32::from_le_bytes(glb[16..20].try_into().expect("JSON type"));
         assert_eq!(json_type, JSON_CHUNK_TYPE);
 
         let json_end = 20 + json_length;
@@ -461,7 +467,10 @@ mod tests {
         assert_eq!(document["nodes"][1]["name"], "blade");
         assert_eq!(document["nodes"][1]["mesh"], 0);
         assert_eq!(document["meshes"].as_array().expect("meshes").len(), 1);
-        assert_eq!(document["accessors"].as_array().expect("accessors").len(), 3);
+        assert_eq!(
+            document["accessors"].as_array().expect("accessors").len(),
+            3
+        );
 
         let bin_header_end = json_end + 8;
         let bin_length = u32::from_le_bytes(
@@ -494,10 +503,8 @@ mod tests {
             .translation = Vec3::new(1.0, 2.0, 3.0);
 
         let glb = export_glb(&scene).expect("GLB export");
-        let json_length =
-            u32::from_le_bytes(glb[12..16].try_into().expect("JSON length")) as usize;
-        let document: Value =
-            serde_json::from_slice(&glb[20..20 + json_length]).expect("GLB JSON");
+        let json_length = u32::from_le_bytes(glb[12..16].try_into().expect("JSON length")) as usize;
+        let document: Value = serde_json::from_slice(&glb[20..20 + json_length]).expect("GLB JSON");
         assert_eq!(document["nodes"][1]["translation"], json!([1.0, 2.0, 3.0]));
     }
 }

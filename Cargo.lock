@@ -118,6 +118,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vre-io"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "vre-core",
+ "vre-scene",
+]
+
+[[package]]
 name = "vre-ops"
 version = "0.1.0"
 dependencies = [
