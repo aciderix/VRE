@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -21,26 +22,34 @@ def load_json(path: Path) -> dict:
 
 
 def main() -> int:
-    if len(sys.argv) != 4:
-        print("usage: check_agent_operation.py PLAN.json RECEIPT.json OUTPUT.vre")
-        return 2
+    parser = argparse.ArgumentParser(description="Validate preview/apply output from an agent operation.")
+    parser.add_argument("plan", type=Path)
+    parser.add_argument("receipt", type=Path)
+    parser.add_argument("project", type=Path)
+    parser.add_argument("--expected-vertices", type=int, default=6)
+    parser.add_argument("--expected-triangles", type=int, default=8)
+    parser.add_argument("--expected-parent", type=int, default=2)
+    args = parser.parse_args()
 
     try:
-        plan = load_json(Path(sys.argv[1]))
-        receipt = load_json(Path(sys.argv[2]))
-        project = load_json(Path(sys.argv[3]))
+        plan = load_json(args.plan)
+        receipt = load_json(args.receipt)
+        project = load_json(args.project)
     except ValueError as error:
         return fail(str(error))
 
     if plan.get("schema_version") != 1 or plan.get("operation") != "create_component":
         return fail("preview did not return a schema-v1 create_component plan")
-    if plan.get("revision") != 0 or plan.get("parent_node_id") != 2:
+    if plan.get("revision") != 0 or plan.get("parent_node_id") != args.expected_parent:
         return fail("preview revision or parent target is incorrect")
     geometry = plan.get("geometry")
     if not isinstance(geometry, dict):
         return fail("preview omitted geometry measurements")
-    if geometry.get("vertex_count") != 6 or geometry.get("triangle_count") != 8:
-        return fail("preview geometry counts do not match the triangular extrusion")
+    if (
+        geometry.get("vertex_count") != args.expected_vertices
+        or geometry.get("triangle_count") != args.expected_triangles
+    ):
+        return fail("preview geometry counts do not match the expected recipe")
     if not isinstance(geometry.get("world_bounds"), dict):
         return fail("preview omitted world-space bounds")
 

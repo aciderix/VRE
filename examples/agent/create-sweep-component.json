@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "request": {
+    "type": "create_component",
+    "scene_id": 1,
+    "parent_id": 2,
+    "name": "arched stone molding",
+    "geometry": {
+      "kind": "swept_polygon",
+      "profile": [
+        [-0.05, -0.03],
+        [0.05, -0.03],
+        [0.05, 0.03],
+        [-0.05, 0.03]
+      ],
+      "path": [
+        { "x": 0.0, "y": 0.0, "z": 0.0 },
+        { "x": 0.0, "y": 0.0, "z": 0.5 },
+        { "x": 0.2, "y": 0.0, "z": 1.0 },
+        { "x": 0.5, "y": 0.2, "z": 1.3 }
+      ]
+    },
+    "transform": {
+      "translation": { "x": 0.0, "y": 0.0, "z": 0.0 },
+      "rotation": { "x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0 },
+      "scale": { "x": 1.0, "y": 1.0, "z": 1.0 }
+    }
+  }
+}
