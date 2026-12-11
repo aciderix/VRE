@@ -220,7 +220,8 @@ The headless renderer is deliberately deterministic and testable without a windo
 
 - `vre-agent`: transport-independent project inspection and a session-owned semantic operation API. It validates before preview/apply, returns bounded geometry measurements, allocates project-unique IDs, tracks revisions, and supports session-local undo/redo.
 - The same service exposes front, right, top, and three-quarter diagnostic captures with camera metadata and coverage statistics. The CLI writes PNGs as separate artifacts; reports remain compact and reproducible.
-- The transport-independent task registry now defines bounded task records, progress, cooperative cancellation, checkpoints, and restart recovery. Worker scheduling, MCP task tools, durable snapshot storage, and a persistent operation journal remain separate follow-up work.
+- The transport-independent task registry now defines bounded task records, progress, cooperative cancellation, checkpoints, and restart recovery.
+- The MCP adapter runs bounded sequential operation batches on detached worker threads, updates the shared AgentSession task registry between operations, and exposes task list/status/cancel tools and resources. Batch steps use revision checks to detect interleaved writes. Durable task snapshots, automatic interrupted-worker recovery, and a persistent operation journal remain future work.
 
 ### Target renderer
 
@@ -251,7 +252,7 @@ All important edits should be represented as typed operations. An operation shou
 
 Operations should create a history record. The system should support undo, redo, branchable revisions, diffs, and replay for the subset of operations that can be made deterministic.
 
-Long-running jobs belong in a task graph with dependency tracking, progress, cancellation, and resumable checkpoints where practical. The initial AgentTaskRegistry is deliberately a lifecycle contract, not a scheduler: it records task transitions and bounded checkpoints while host-owned executors perform the work. Host adapters may persist AgentTaskRegistrySnapshot; restoring a snapshot marks previously running tasks as interrupted so an executor must explicitly decide whether the retained checkpoint is safe to resume.
+Long-running jobs belong in a task graph with dependency tracking, progress, cancellation, and resumable checkpoints where practical. AgentTaskRegistry records task transitions and bounded checkpoints. The first MCP executor runs at most two sequential operation batches concurrently, with no more than sixteen operations and 32 KiB of serialized input per batch. It releases the session mutex between operations, checks the expected revision at every boundary, and acknowledges cancellation only between operations. Each successful operation commits independently; failures and cancellation preserve earlier successes and expose their receipts in the task checkpoint. The worker is process-local: snapshots can represent interrupted tasks, but durable snapshot storage and automatic resumption are not implemented yet.
 
 ## 8. Inference and external tools
 

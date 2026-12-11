@@ -42,6 +42,10 @@ Example Claude Desktop configuration (replace both paths):
 | undo_last_operation | Revert the most recent session operation |
 | redo_last_operation | Replay the most recently undone operation |
 | save_project | Explicitly persist the current session to the launch-time project path |
+| start_operation_batch | Start a bounded background batch of 1–16 semantic operations and return a task ID |
+| get_task_status | Read one task's full state, progress, checkpoint, result, and error |
+| list_tasks | List compact summaries of retained tasks |
+| cancel_task | Request cooperative cancellation at the next operation boundary |
 
 Call get_operation_schema to retrieve the exact versioned contract before
 constructing an operation document. preview_operation and apply_operation
@@ -67,6 +71,20 @@ The server does not expose raw vertex buffers.
   old session snapshot from silently saving over newer edits.
 - Operation history is process-local and is not serialized in .vre yet.
   Restarting the process reloads the saved project and starts a fresh history.
+- Operation batches execute on detached background threads, sequentially and with
+  a maximum of two concurrent batches. A batch contains at most 16 operations
+  and at most 32 KiB of serialized input.
+- Every successful operation advances the session revision and is committed
+  individually. A later failure or cancellation does not roll back earlier
+  successes; the task checkpoint records the completed receipts.
+- A batch checks the expected session revision before each operation. If another
+  writer changes the session between steps, the batch stops rather than applying
+  subsequent operations against an unexpected project state.
+- Cancellation is cooperative at operation boundaries. The currently running
+  bounded operation is allowed to finish before cancellation is acknowledged.
+- Task records and checkpoints are session-local. The task registry supports
+  serializable snapshots, but the MCP server does not yet persist them to disk
+  or automatically resume interrupted batches after a process restart.
 
 ## Resources and resource templates
 
@@ -98,8 +116,14 @@ resource uses `vre-agent::inspect_project`. Scene and node templates use the
 validated session's targeted `inspect_scene` and `inspect_node` methods, so
 unrelated scenes and meshes are not geometrically inspected.
 
-Task progress/cancellation, persistent operation journaling, multiple
-sessions, and network transports remain later milestones.
+The task list is available at `vre://tasks`; individual task records are
+available through `vre://tasks/{task_id}`. The batch result is JSON in the
+task record's result field. For a failed or cancelled partial batch, inspect
+the checkpoint payload to see which operations committed.
+
+Persistent task snapshots, automatic worker recovery, transactional batch
+rollback, persistent operation journaling, multiple sessions, and network
+transports remain later milestones.
 
 ## Rust compatibility
 
