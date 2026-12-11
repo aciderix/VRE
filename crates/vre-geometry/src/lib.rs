@@ -611,7 +611,8 @@ mod tests {
             .cross(mesh.vertices()[last[2] as usize] - mesh.vertices()[last[0] as usize]);
         assert!(last_normal.dot(path[3] - path[2]) > 0.0);
         let bounds = mesh.bounds().expect("bounds");
-        assert!(bounds.min.z < 0.0);
+        assert!(bounds.min.x < 0.0);
+        assert!(bounds.max.x > 0.0);
         assert!(bounds.max.z > 1.0);
     }
 
