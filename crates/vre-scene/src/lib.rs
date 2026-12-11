@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use vre_core::{EntityId, Transform, TransformError};
+use vre_core::{EntityId, Mat4, Transform, TransformError};
 use vre_geometry::{GeometryError, Mesh};
 
 /// Semantic role of a node in the scene graph.
@@ -286,13 +286,38 @@ impl Scene {
             .count()
     }
 
-    /// Resolves the transform from scene space to the node's local space.
-    pub fn world_transform(&self, id: EntityId) -> Result<Transform, SceneError> {
-        let node = self.nodes.get(&id).ok_or(SceneError::MissingNode(id))?;
-        let Some(parent) = node.parent else {
-            return Ok(node.transform);
-        };
-        Ok(self.world_transform(parent)?.compose(node.transform))
+    /// Resolves the node's complete world transform as an affine matrix.
+    ///
+    /// Keeping this as a matrix preserves shear produced by combinations of parent
+    /// non-uniform scale and child rotation. A TRS tuple cannot represent that result.
+    pub fn world_transform(&self, id: EntityId) -> Result<Mat4, SceneError> {
+        let mut chain = Vec::new();
+        let mut cursor = Some(id);
+
+        while let Some(node_id) = cursor {
+            let node = self
+                .nodes
+                .get(&node_id)
+                .ok_or(SceneError::MissingNode(node_id))?;
+            chain.push(node.transform);
+            cursor = node.parent;
+            if chain.len() > self.nodes.len() {
+                return Err(SceneError::HierarchyCycle(node_id));
+            }
+        }
+
+        let mut world = Mat4::IDENTITY;
+        for local in chain.into_iter().rev() {
+            let local_matrix = local.to_matrix()?;
+            world = world.multiply(local_matrix);
+        }
+
+        if !world.is_valid() {
+            return Err(SceneError::InvalidTransform(
+                "composed world matrix is not finite and affine".to_owned(),
+            ));
+        }
+        Ok(world)
     }
 
     /// Rechecks the complete hierarchy and all attached meshes.
@@ -392,34 +417,60 @@ mod tests {
     #[test]
     fn world_transform_composes_parent_and_child() {
         let mut scene = Scene::new(id(1));
-        scene
-            .add_asset(
-                id(2),
-                "asset",
-                Transform {
-                    translation: Vec3::new(1.0, 0.0, 0.0),
-                    ..Transform::IDENTITY
-                },
-            )
-            .expect("asset");
-        scene
-            .add_component(
-                id(3),
-                id(2),
-                "part",
-                Transform {
-                    translation: Vec3::new(0.0, 2.0, 0.0),
-                    ..Transform::IDENTITY
-                },
-                Mesh::cuboid(Vec3::ONE).expect("mesh"),
-            )
-            .expect("part");
+        scene.add_asset(
+            id(2),
+            "asset",
+            Transform {
+                translation: Vec3::new(1.0, 0.0, 0.0),
+                ..Transform::IDENTITY
+            },
+        ).expect("asset");
+        scene.add_component(
+            id(3),
+            id(2),
+            "part",
+            Transform {
+                translation: Vec3::new(0.0, 2.0, 0.0),
+                ..Transform::IDENTITY
+            },
+            Mesh::cuboid(Vec3::ONE).expect("mesh"),
+        ).expect("part");
+
+        let world = scene.world_transform(id(3)).expect("world transform");
         assert_eq!(
-            scene
-                .world_transform(id(3))
-                .expect("world transform")
-                .translation,
+            world.transform_point(Vec3::ZERO),
             Vec3::new(1.0, 2.0, 0.0)
         );
+    }
+
+    #[test]
+    fn world_transform_preserves_shear_from_parent_scale_and_child_rotation() {
+        let mut scene = Scene::new(id(1));
+        scene.add_asset(
+            id(2),
+            "scaled parent",
+            Transform {
+                scale: Vec3::new(2.0, 1.0, 1.0),
+                ..Transform::IDENTITY
+            },
+        ).expect("parent");
+        scene.add_component(
+            id(3),
+            id(2),
+            "rotated child",
+            Transform {
+                rotation: vre_core::Quat::from_axis_angle(
+                    Vec3::new(0.0, 0.0, 1.0),
+                    std::f64::consts::FRAC_PI_2,
+                ).expect("rotation"),
+                ..Transform::IDENTITY
+            },
+            Mesh::cuboid(Vec3::ONE).expect("mesh"),
+        ).expect("child");
+
+        let world = scene.world_transform(id(3)).expect("world matrix");
+        let transformed = world.transform_point(Vec3::new(1.0, 0.0, 0.0));
+        assert!(transformed.x.abs() < 1.0e-10);
+        assert!((transformed.y - 1.0).abs() < 1.0e-10);
     }
 }
