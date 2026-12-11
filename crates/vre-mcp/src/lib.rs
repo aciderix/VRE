@@ -205,6 +205,15 @@ impl VreMcpServer {
     }
 
     #[tool(
+        description = "Return the authoritative versioned JSON Schema for all supported VRE agent operations. Read this before constructing a document for preview_operation or apply_operation."
+    )]
+    fn get_operation_schema(&self) -> CallToolResult {
+        CallToolResult::success(vec![ContentBlock::text(include_str!(
+            "../../../schemas/agent-operation-v1.schema.json"
+        ))])
+    }
+
+    #[tool(
         description = "Return the current VRE session revision, saved revision, undo and redo depth, and whether edits are unsaved."
     )]
     fn get_session_status(&self) -> CallToolResult {

@@ -21,6 +21,7 @@ opens one validated .vre project per process and delegates to vre-agent.
 
 The first tool surface is:
 - get_project_inspection;
+- get_operation_schema;
 - get_session_status;
 - preview_operation;
 - apply_operation;
@@ -30,7 +31,8 @@ The first tool surface is:
 
 Operation tools accept the existing versioned operation document and use
 AgentSession for all preview, apply, undo, and redo behavior. The published
-agent-operation-v1 JSON Schema remains authoritative.
+agent-operation-v1 JSON Schema remains authoritative and is retrievable through
+the get_operation_schema tool.
 
 The process keeps one in-memory session. Changes require an explicit save to
 the project path supplied at launch. Save requires the caller's expected

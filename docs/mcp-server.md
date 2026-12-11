@@ -35,6 +35,7 @@ Example Claude Desktop configuration (replace both paths):
 | Tool | Purpose |
 |---|---|
 | get_project_inspection | Versioned semantic project and geometry report |
+| get_operation_schema | Authoritative JSON Schema for valid semantic operation documents |
 | get_session_status | Current revision, saved revision, undo/redo depth, dirty state |
 | preview_operation | Validate an operation document without mutation |
 | apply_operation | Apply an operation to the live in-memory session |
@@ -42,9 +43,10 @@ Example Claude Desktop configuration (replace both paths):
 | redo_last_operation | Replay the most recently undone operation |
 | save_project | Explicitly persist the current session to the launch-time project path |
 
-preview_operation and apply_operation accept a document object matching
-the agent-operation-v1 JSON Schema in the schemas directory. The schema remains
-the source of truth for operation request fields and bounds. Coordinates and
+Call get_operation_schema to retrieve the exact versioned contract before
+constructing an operation document. preview_operation and apply_operation
+accept a document object matching that schema. It remains the source of truth
+for operation request fields and bounds. Coordinates and
 dimensions are in meters.
 
 Tool results currently return compact JSON documents in MCP text content.
