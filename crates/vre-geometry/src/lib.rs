@@ -602,12 +602,14 @@ mod tests {
         }
         assert!(edge_incidence.values().all(|count| *count == 2));
         let first = mesh.triangles()[0];
-        let first_normal = (mesh.vertices()[first[1]] - mesh.vertices()[first[0]])
-            .cross(mesh.vertices()[first[2]] - mesh.vertices()[first[0]]);
+        let first_normal = (mesh.vertices()[first[1] as usize]
+            - mesh.vertices()[first[0] as usize])
+        .cross(mesh.vertices()[first[2] as usize] - mesh.vertices()[first[0] as usize]);
         assert!(first_normal.dot(path[1] - path[0]) < 0.0);
         let last = *mesh.triangles().last().expect("end cap");
-        let last_normal = (mesh.vertices()[last[1]] - mesh.vertices()[last[0]])
-            .cross(mesh.vertices()[last[2]] - mesh.vertices()[last[0]]);
+        let last_normal = (mesh.vertices()[last[1] as usize]
+            - mesh.vertices()[last[0] as usize])
+        .cross(mesh.vertices()[last[2] as usize] - mesh.vertices()[last[0] as usize]);
         assert!(last_normal.dot(path[3] - path[2]) > 0.0);
         let bounds = mesh.bounds().expect("bounds");
         assert!(bounds.min.z < 0.0);
