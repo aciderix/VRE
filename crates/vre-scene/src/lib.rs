@@ -112,9 +112,7 @@ mod node_map {
         nodes.values().collect::<Vec<_>>().serialize(serializer)
     }
 
-    pub fn deserialize<'de, D>(
-        deserializer: D,
-    ) -> Result<BTreeMap<EntityId, SceneNode>, D::Error>
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<BTreeMap<EntityId, SceneNode>, D::Error>
     where
         D: Deserializer<'de>,
     {

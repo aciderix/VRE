@@ -143,19 +143,30 @@ impl fmt::Display for ProjectError {
         match self {
             Self::InvalidName => formatter.write_str("project name cannot be empty"),
             Self::DuplicateIdentifier(id) => {
-                write!(formatter, "identifier {id} is used more than once in this project")
+                write!(
+                    formatter,
+                    "identifier {id} is used more than once in this project"
+                )
             }
             Self::InvalidScene(message) => write!(formatter, "invalid scene: {message}"),
             Self::InvalidFormat => formatter.write_str("file is not a VRE project"),
             Self::UnsupportedSchemaVersion(version) => {
-                write!(formatter, "unsupported VRE project schema version {version}")
+                write!(
+                    formatter,
+                    "unsupported VRE project schema version {version}"
+                )
             }
             Self::FileTooLarge => {
-                write!(formatter, "project file exceeds the {MAX_PROJECT_FILE_BYTES}-byte limit")
+                write!(
+                    formatter,
+                    "project file exceeds the {MAX_PROJECT_FILE_BYTES}-byte limit"
+                )
             }
             Self::InvalidPath => formatter.write_str("project path must include a file name"),
             Self::Io(message) => write!(formatter, "project file operation failed: {message}"),
-            Self::Serialization(message) => write!(formatter, "project serialization failed: {message}"),
+            Self::Serialization(message) => {
+                write!(formatter, "project serialization failed: {message}")
+            }
         }
     }
 }
@@ -370,10 +381,7 @@ mod tests {
 
     fn temp_project_path() -> PathBuf {
         let number = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
-        std::env::temp_dir().join(format!(
-            "vre-project-{}-{number}.vre",
-            std::process::id()
-        ))
+        std::env::temp_dir().join(format!("vre-project-{}-{number}.vre", std::process::id()))
     }
 
     #[test]
