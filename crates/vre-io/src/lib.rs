@@ -315,9 +315,9 @@ fn position_bounds(positions: &[[f32; 3]]) -> Result<([f32; 3], [f32; 3]), Expor
     let mut maximum = first;
 
     for position in positions.iter().skip(1) {
-        for axis in 0..3 {
-            minimum[axis] = minimum[axis].min(position[axis]);
-            maximum[axis] = maximum[axis].max(position[axis]);
+        for (axis, component) in position.iter().enumerate() {
+            minimum[axis] = minimum[axis].min(*component);
+            maximum[axis] = maximum[axis].max(*component);
         }
     }
     Ok((minimum, maximum))
@@ -486,6 +486,21 @@ mod tests {
         );
         assert_eq!(bin_type, BIN_CHUNK_TYPE);
         assert_eq!(bin_header_end + bin_length, glb.len());
+    }
+
+    #[test]
+    fn rejects_transform_values_outside_the_glb_float32_range() {
+        let mut scene = sample_scene();
+        scene
+            .node_mut(id(3))
+            .expect("component")
+            .transform_mut()
+            .translation = Vec3::new(f64::MAX, 0.0, 0.0);
+
+        assert!(matches!(
+            export_glb(&scene),
+            Err(ExportError::UnsupportedGeometry(_))
+        ));
     }
 
     #[test]
