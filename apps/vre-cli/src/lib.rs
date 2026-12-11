@@ -3,8 +3,8 @@
 use std::fmt::Write as _;
 use vre_core::{EntityId, Transform, Vec3};
 use vre_geometry::Mesh;
-use vre_scene::Scene;
 use vre_project::Project;
+use vre_scene::Scene;
 
 fn id(value: u64) -> EntityId {
     EntityId::new(value).expect("demo identifiers are nonzero")
@@ -182,8 +182,8 @@ fn add_part(
 
 /// Builds a saveable native VRE project containing the demonstration relic.
 pub fn build_demo_project() -> Result<Project, String> {
-    let mut project = Project::new(id(100), "Aether Relic Demo")
-        .map_err(|error| error.to_string())?;
+    let mut project =
+        Project::new(id(100), "Aether Relic Demo").map_err(|error| error.to_string())?;
     project
         .add_scene(build_demo_scene()?)
         .map_err(|error| error.to_string())?;
