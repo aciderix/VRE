@@ -478,10 +478,10 @@ impl eframe::App for ViewerApp {
                                 && let (Some(position), Some(frame)) =
                                     (response.interact_pointer_pos(), last_frame.as_ref())
                             {
-                                let x = (position.x - response.rect.min.x).floor().max(0.0)
-                                    as usize;
-                                let y = (position.y - response.rect.min.y).floor().max(0.0)
-                                    as usize;
+                                let x =
+                                    (position.x - response.rect.min.x).floor().max(0.0) as usize;
+                                let y =
+                                    (position.y - response.rect.min.y).floor().max(0.0) as usize;
                                 if let Some(id) = frame.entity_at(x, y) {
                                     *selected_node = Some(id);
                                 }
