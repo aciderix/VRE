@@ -72,9 +72,8 @@ impl fmt::Display for GeometryError {
             Self::InvalidPolygon => {
                 formatter.write_str("polygon must be simple, convex, and have nonzero area")
             }
-            Self::InvalidPath => {
-                formatter.write_str("sweep path must contain finite, distinct stations without reversals")
-            }
+            Self::InvalidPath => formatter
+                .write_str("sweep path must contain finite, distinct stations without reversals"),
             Self::TooManyVertices => {
                 formatter.write_str("mesh exceeds the supported vertex index range")
             }
@@ -271,7 +270,11 @@ impl Mesh {
             let tangent = normalize_vector(bisector).ok_or(GeometryError::InvalidPath)?;
             tangents.push(tangent);
         }
-        tangents.push(*segment_directions.last().ok_or(GeometryError::InvalidPath)?);
+        tangents.push(
+            *segment_directions
+                .last()
+                .ok_or(GeometryError::InvalidPath)?,
+        );
 
         let (first_normal, first_binormal) =
             initial_sweep_frame(tangents[0]).ok_or(GeometryError::InvalidPath)?;
@@ -283,8 +286,8 @@ impl Mesh {
             let previous_normal = frames[index - 1].0;
             let normal = transport_sweep_normal(previous_normal, previous_tangent, tangent)
                 .ok_or(GeometryError::InvalidPath)?;
-            let binormal = normalize_vector(tangent.cross(normal))
-                .ok_or(GeometryError::InvalidPath)?;
+            let binormal =
+                normalize_vector(tangent.cross(normal)).ok_or(GeometryError::InvalidPath)?;
             frames.push((normal, binormal));
         }
 
@@ -468,7 +471,12 @@ fn polygon_has_self_intersections(points: &[[f64; 2]]) -> bool {
             if second == first_next || second_next == first {
                 continue;
             }
-            if segments_intersect(points[first], points[first_next], points[second], points[second_next]) {
+            if segments_intersect(
+                points[first],
+                points[first_next],
+                points[second],
+                points[second_next],
+            ) {
                 return true;
             }
         }
@@ -494,8 +502,7 @@ fn segments_intersect(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> boo
     if !o1.is_finite() || !o2.is_finite() || !o3.is_finite() || !o4.is_finite() {
         return true;
     }
-    let proper_crossing = ((o1 > EPSILON && o2 < -EPSILON)
-        || (o1 < -EPSILON && o2 > EPSILON))
+    let proper_crossing = ((o1 > EPSILON && o2 < -EPSILON) || (o1 < -EPSILON && o2 > EPSILON))
         && ((o3 > EPSILON && o4 < -EPSILON) || (o3 < -EPSILON && o4 > EPSILON));
     proper_crossing
         || (o1.abs() <= EPSILON && on_segment(a, b, c))
@@ -571,12 +578,7 @@ mod tests {
 
     #[test]
     fn swept_profile_builds_a_capped_closed_mesh_along_a_curved_path() {
-        let profile = [
-            [-0.05, -0.03],
-            [0.05, -0.03],
-            [0.05, 0.03],
-            [-0.05, 0.03],
-        ];
+        let profile = [[-0.05, -0.03], [0.05, -0.03], [0.05, 0.03], [-0.05, 0.03]];
         let path = [
             Vec3::new(0.0, 0.0, 0.0),
             Vec3::new(0.0, 0.0, 0.5),
@@ -614,12 +616,7 @@ mod tests {
 
     #[test]
     fn swept_profile_accepts_clockwise_cross_sections() {
-        let profile = [
-            [-0.05, -0.03],
-            [-0.05, 0.03],
-            [0.05, 0.03],
-            [0.05, -0.03],
-        ];
+        let profile = [[-0.05, -0.03], [-0.05, 0.03], [0.05, 0.03], [0.05, -0.03]];
         let path = [Vec3::ZERO, Vec3::new(0.0, 0.0, 1.0)];
         let mesh = Mesh::swept_polygon_along_path(&profile, &path).expect("clockwise sweep");
         assert_eq!(mesh.vertices().len(), 8);
