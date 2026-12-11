@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/vre-core",
+    "crates/vre-geometry",
+    "crates/vre-scene",
+    "crates/vre-ops",
+    "apps/vre-cli",
+]
+default-members = [
+    "crates/vre-core",
+    "crates/vre-geometry",
+    "crates/vre-scene",
+    "crates/vre-ops",
+    "apps/vre-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"

@@ -1,0 +1,18 @@
+[package]
+name = "vre-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "vre"
+path = "src/main.rs"
+
+[dependencies]
+vre-core = { path = "../../crates/vre-core" }
+vre-geometry = { path = "../../crates/vre-geometry" }
+vre-ops = { path = "../../crates/vre-ops" }
+vre-scene = { path = "../../crates/vre-scene" }
+
+[lints]
+workspace = true
