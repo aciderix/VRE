@@ -1350,7 +1350,11 @@ mod tests {
         let control_points = (0..4)
             .flat_map(|row| {
                 (0..4).map(move |column| {
-                    let z = if (1..=2).contains(&row) && (1..=2).contains(&column) { 0.2 } else { 0.0 };
+                    let z = if (1..=2).contains(&row) && (1..=2).contains(&column) {
+                        0.2
+                    } else {
+                        0.0
+                    };
                     Vec3::new(column as f64 / 3.0, row as f64 / 3.0, z)
                 })
             })
@@ -1359,12 +1363,20 @@ mod tests {
             scene_id: 1,
             parent_id: 2,
             name: "curved ornamental shell".into(),
-            geometry: GeometrySpec::BezierPatch { control_points, u_segments: 8, v_segments: 6 },
+            geometry: GeometrySpec::BezierPatch {
+                control_points,
+                u_segments: 8,
+                v_segments: 6,
+            },
             transform: Transform::IDENTITY,
         };
-        let document = AgentOperationDocument { schema_version: AGENT_OPERATION_SCHEMA_VERSION, request: request.clone() };
+        let document = AgentOperationDocument {
+            schema_version: AGENT_OPERATION_SCHEMA_VERSION,
+            request: request.clone(),
+        };
         let encoded = serde_json::to_string(&document).expect("encode operation");
-        let decoded: AgentOperationDocument = serde_json::from_str(&encoded).expect("decode operation");
+        let decoded: AgentOperationDocument =
+            serde_json::from_str(&encoded).expect("decode operation");
         decoded.validate_schema().expect("schema version");
 
         let before = session.project().clone();
@@ -1391,8 +1403,14 @@ mod tests {
         let mut session = AgentSession::new(fixture_project()).expect("session");
         let before = session.project().clone();
         let request = AgentOperationRequest::CreateComponent {
-            scene_id: 1, parent_id: 2, name: "invalid patch".into(),
-            geometry: GeometrySpec::BezierPatch { control_points: vec![Vec3::ZERO; 15], u_segments: 8, v_segments: 8 },
+            scene_id: 1,
+            parent_id: 2,
+            name: "invalid patch".into(),
+            geometry: GeometrySpec::BezierPatch {
+                control_points: vec![Vec3::ZERO; 15],
+                u_segments: 8,
+                v_segments: 8,
+            },
             transform: Transform::IDENTITY,
         };
         assert!(session.preview(&request).is_err());

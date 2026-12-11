@@ -93,12 +93,10 @@ impl fmt::Display for GeometryError {
             Self::InvalidRevolutionSegments => {
                 formatter.write_str("revolution segment count must be between 3 and 256")
             }
-            Self::InvalidBezierPatch => formatter.write_str(
-                "bicubic Bézier patch requires exactly 16 finite control points",
-            ),
-            Self::InvalidBezierPatchResolution => formatter.write_str(
-                "Bézier patch subdivisions must be between 2 and 128 on each axis",
-            ),
+            Self::InvalidBezierPatch => formatter
+                .write_str("bicubic Bézier patch requires exactly 16 finite control points"),
+            Self::InvalidBezierPatchResolution => formatter
+                .write_str("Bézier patch subdivisions must be between 2 and 128 on each axis"),
             Self::TooManyVertices => {
                 formatter.write_str("mesh exceeds the supported vertex index range")
             }
@@ -375,8 +373,12 @@ impl Mesh {
             return Err(GeometryError::InvalidBezierPatchResolution);
         }
 
-        let width = u_segments.checked_add(1).ok_or(GeometryError::TooManyVertices)?;
-        let height = v_segments.checked_add(1).ok_or(GeometryError::TooManyVertices)?;
+        let width = u_segments
+            .checked_add(1)
+            .ok_or(GeometryError::TooManyVertices)?;
+        let height = v_segments
+            .checked_add(1)
+            .ok_or(GeometryError::TooManyVertices)?;
         let vertex_count = width
             .checked_mul(height)
             .ok_or(GeometryError::TooManyVertices)?;
@@ -822,12 +824,24 @@ mod tests {
     #[test]
     fn bezier_patch_rejects_invalid_control_points_and_resolution() {
         let controls = vec![Vec3::ZERO; 16];
-        assert_eq!(Mesh::bezier_patch(&controls[..15], 8, 8), Err(GeometryError::InvalidBezierPatch));
-        assert_eq!(Mesh::bezier_patch(&controls, 1, 8), Err(GeometryError::InvalidBezierPatchResolution));
-        assert_eq!(Mesh::bezier_patch(&controls, 8, 129), Err(GeometryError::InvalidBezierPatchResolution));
+        assert_eq!(
+            Mesh::bezier_patch(&controls[..15], 8, 8),
+            Err(GeometryError::InvalidBezierPatch)
+        );
+        assert_eq!(
+            Mesh::bezier_patch(&controls, 1, 8),
+            Err(GeometryError::InvalidBezierPatchResolution)
+        );
+        assert_eq!(
+            Mesh::bezier_patch(&controls, 8, 129),
+            Err(GeometryError::InvalidBezierPatchResolution)
+        );
         let mut non_finite = controls;
         non_finite[7].x = f64::NAN;
-        assert_eq!(Mesh::bezier_patch(&non_finite, 8, 8), Err(GeometryError::InvalidBezierPatch));
+        assert_eq!(
+            Mesh::bezier_patch(&non_finite, 8, 8),
+            Err(GeometryError::InvalidBezierPatch)
+        );
     }
 
     #[test]
