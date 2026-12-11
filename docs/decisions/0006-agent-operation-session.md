@@ -19,7 +19,7 @@ Supported operations in schema version 1:
 - `translate_node`: translate in parent-local meters;
 - `set_transform`: replace local TRS.
 
-Geometry recipes are intentionally bounded: centered cuboids and convex XY profiles extruded along local Z. Profiles are limited to 128 points; dimensions and profile coordinates are bounded to 10,000 meters; names are limited to 128 UTF-8 bytes. Scene and project validation remain authoritative in the domain crates.
+Geometry recipes are intentionally bounded: centered cuboids and convex XY profiles extruded along local Z. Agent requests are limited to 128 profile points; dimensions and profile coordinates are bounded to 10,000 meters; names are limited to 128 UTF-8 bytes. The geometry layer independently bounds direct profile processing to 4096 points and rejects self-intersections and non-finite polygon arithmetic. Scene and project validation remain authoritative in the domain crates.
 
 Every request has a read-only `preview` and an explicit `apply`. Preview validates parameters, target IDs, transforms, composed world matrices, and the resulting geometry without mutating state or allocating entity IDs. Apply repeats validation, creates or changes the scene, validates the entire project, increments a session revision, and returns a receipt with stable IDs.
 
