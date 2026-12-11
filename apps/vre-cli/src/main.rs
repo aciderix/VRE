@@ -14,7 +14,8 @@ fn print_usage() {
            vre create-demo <project.vre>\n\
            vre inspect <project.vre>\n\
            vre validate-project <project.vre>\n\
-           vre export-obj <project.vre> <output.obj>\n\
+           vre export-obj <project.vre> <output.obj>\\n\\
+           vre export-glb <project.vre> <output.glb>\n\
            vre validate-demo\n\
            vre --version\n"
     );
