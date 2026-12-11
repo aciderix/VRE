@@ -263,7 +263,7 @@ impl VreMcpServer {
         })
     }
 
-    fn start_operation_batch(
+    fn queue_operation_batch(
         &self,
         raw_documents: Vec<Value>,
     ) -> Result<OperationBatchStarted, String> {
@@ -509,7 +509,7 @@ impl VreMcpServer {
             .collect())
     }
 
-    fn cancel_task(&self, task_id: u64) -> Result<AgentTaskStatus, String> {
+    fn request_task_cancellation(&self, task_id: u64) -> Result<AgentTaskStatus, String> {
         self.lock_state()?
             .session
             .task_registry_mut()
@@ -798,7 +798,7 @@ impl VreMcpServer {
         &self,
         Parameters(args): Parameters<OperationBatchParams>,
     ) -> CallToolResult {
-        match self.start_operation_batch(args.operations) {
+        match self.queue_operation_batch(args.operations) {
             Ok(receipt) => Self::json_result(&receipt),
             Err(error) => Self::error_result(error),
         }
@@ -828,7 +828,7 @@ impl VreMcpServer {
         description = "Request cooperative cancellation of a task. A running operation is allowed to reach its next safe operation boundary; already committed operations are not rolled back. Queued or paused tasks are cancelled immediately."
     )]
     fn cancel_task(&self, Parameters(args): Parameters<TaskIdParams>) -> CallToolResult {
-        match self.cancel_task(args.task_id) {
+        match self.request_task_cancellation(args.task_id) {
             Ok(status) => Self::json_result(&json!({
                 "task_id": args.task_id,
                 "status": status,
@@ -947,15 +947,42 @@ mod tests {
     }
 
     fn create_asset_document() -> Value {
+        create_asset_document_named("test asset")
+    }
+
+    fn create_asset_document_named(name: &str) -> Value {
         serde_json::to_value(AgentOperationDocument {
             schema_version: AGENT_OPERATION_SCHEMA_VERSION,
             request: AgentOperationRequest::CreateAsset {
                 scene_id: 2,
-                name: "test asset".to_owned(),
+                name: name.to_owned(),
                 transform: Transform::IDENTITY,
             },
         })
         .expect("serialize operation document")
+    }
+
+    fn wait_for_task_terminal(server: &VreMcpServer, task_id: u64) -> AgentTaskRecord {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        loop {
+            let task = server.task_record(task_id).expect("task record");
+            if task.status.is_terminal() {
+                return task;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "task {task_id} did not reach a terminal state"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    fn create_started_test_task(server: &VreMcpServer) -> u64 {
+        let mut state = server.lock_state().expect("state");
+        let registry = state.session.task_registry_mut();
+        let task_id = registry.create_task("operation_batch").expect("task");
+        registry.start_task(task_id).expect("start task");
+        task_id
     }
 
     #[test]
@@ -1088,9 +1115,162 @@ mod tests {
             .collect::<Vec<_>>();
         assert_eq!(
             uris,
-            vec!["vre://scenes/{scene_id}", "vre://nodes/{node_id}"]
+            vec![
+                "vre://scenes/{scene_id}",
+                "vre://nodes/{node_id}",
+                "vre://tasks/{task_id}"
+            ]
         );
     }
+
+
+    #[test]
+    fn operation_batch_runs_in_background_and_publishes_task_result() {
+        let server = fixture_server();
+        let started = server
+            .queue_operation_batch(vec![
+                create_asset_document_named("first"),
+                create_asset_document_named("second"),
+            ])
+            .expect("start batch");
+
+        assert_eq!(started.operation_count, 2);
+        assert_eq!(started.starting_revision, 0);
+        let task = wait_for_task_terminal(&server, started.task_id);
+        assert_eq!(task.status, AgentTaskStatus::Completed);
+        assert_eq!(
+            task.progress,
+            Some(AgentTaskProgress {
+                stage: "applying_operations".to_owned(),
+                completed_units: 2,
+                total_units: Some(2),
+            })
+        );
+        let checkpoint = task.checkpoint.as_ref().expect("batch checkpoint");
+        assert_eq!(checkpoint.sequence, 2);
+        let checkpoint_value: Value =
+            serde_json::from_str(&checkpoint.payload).expect("checkpoint JSON");
+        assert_eq!(checkpoint_value["next_operation_index"], 2);
+        assert_eq!(checkpoint_value["receipts"].as_array().unwrap().len(), 2);
+
+        let result: Value =
+            serde_json::from_str(task.result.as_deref().expect("task result")).expect("result JSON");
+        assert_eq!(result["total_operations"], 2);
+        assert_eq!(result["completed_operations"], 2);
+        assert_eq!(result["starting_revision"], 0);
+        assert_eq!(result["final_revision"], 2);
+        assert_eq!(result["receipts"].as_array().unwrap().len(), 2);
+
+        let state = server.lock_state().expect("state");
+        assert_eq!(state.session.revision(), 2);
+        assert_eq!(state.session.project().scenes()[0].asset_count(), 2);
+        drop(state);
+
+        let task_resource = server
+            .read_resource_text(&format!("vre://tasks/{}", started.task_id))
+            .expect("task resource");
+        let task_resource: Value = serde_json::from_str(&task_resource).expect("task JSON");
+        assert_eq!(task_resource["format"], "vre.task");
+        assert_eq!(task_resource["task"]["status"], "completed");
+
+        let list_resource = server.read_resource_text(TASKS_URI).expect("task list");
+        let list_resource: Value = serde_json::from_str(&list_resource).expect("task list JSON");
+        assert_eq!(list_resource["format"], "vre.task_list");
+        assert_eq!(list_resource["tasks"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn failed_batch_preserves_prior_commits_and_exposes_partial_receipts() {
+        let server = fixture_server();
+        let mut invalid = create_asset_document_named("will not apply");
+        invalid["request"]["scene_id"] = Value::from(999_u64);
+
+        let started = server
+            .queue_operation_batch(vec![create_asset_document_named("committed"), invalid])
+            .expect("start batch");
+        let task = wait_for_task_terminal(&server, started.task_id);
+
+        assert_eq!(task.status, AgentTaskStatus::Failed);
+        assert!(task.error.as_deref().unwrap().contains("operation 2 of 2 failed"));
+        let checkpoint = task.checkpoint.as_ref().expect("partial checkpoint");
+        let checkpoint: Value =
+            serde_json::from_str(&checkpoint.payload).expect("checkpoint JSON");
+        assert_eq!(checkpoint["next_operation_index"], 1);
+        assert_eq!(checkpoint["receipts"].as_array().unwrap().len(), 1);
+
+        let state = server.lock_state().expect("state");
+        assert_eq!(state.session.revision(), 1);
+        assert_eq!(state.session.project().scenes()[0].asset_count(), 1);
+    }
+
+    #[test]
+    fn batch_stops_when_an_interleaved_writer_changes_the_session_revision() {
+        let server = fixture_server();
+        let task_id = create_started_test_task(&server);
+        server
+            .apply_document(create_asset_document_named("interleaved edit"))
+            .expect("interleaved edit");
+
+        let document = VreMcpServer::parse_document(create_asset_document_named("stale batch"))
+            .expect("operation document");
+        VreMcpServer::run_operation_batch(
+            Arc::clone(&server.state),
+            task_id,
+            vec![document],
+            0,
+        );
+
+        let task = server.task_record(task_id).expect("task");
+        assert_eq!(task.status, AgentTaskStatus::Failed);
+        assert!(task.error.as_deref().unwrap().contains("session revision changed"));
+        let state = server.lock_state().expect("state");
+        assert_eq!(state.session.revision(), 1);
+        assert_eq!(state.session.project().scenes()[0].asset_count(), 1);
+    }
+
+    #[test]
+    fn cancellation_is_acknowledged_before_the_next_operation() {
+        let server = fixture_server();
+        let task_id = create_started_test_task(&server);
+        assert_eq!(
+            server.request_task_cancellation(task_id).expect("request cancel"),
+            AgentTaskStatus::CancelRequested
+        );
+
+        let document = VreMcpServer::parse_document(create_asset_document())
+            .expect("operation document");
+        VreMcpServer::run_operation_batch(
+            Arc::clone(&server.state),
+            task_id,
+            vec![document],
+            0,
+        );
+
+        let task = server.task_record(task_id).expect("task");
+        assert_eq!(task.status, AgentTaskStatus::Cancelled);
+        assert!(task.checkpoint.is_none());
+        assert_eq!(server.lock_state().expect("state").session.revision(), 0);
+    }
+
+    #[test]
+    fn invalid_or_oversized_batches_are_rejected_before_task_creation() {
+        let server = fixture_server();
+        assert!(server.queue_operation_batch(Vec::new()).is_err());
+        assert!(
+            server
+                .queue_operation_batch(vec![create_asset_document(); MAX_OPERATION_BATCH_OPERATIONS + 1])
+                .is_err()
+        );
+        assert!(
+            server
+                .queue_operation_batch(vec![create_asset_document_named(&"x".repeat(
+                    MAX_OPERATION_BATCH_BYTES
+                ))])
+                .is_err()
+        );
+        assert!(server.task_summaries().expect("tasks").is_empty());
+    }
+
 
     #[test]
     fn unsupported_operation_schema_is_rejected() {
