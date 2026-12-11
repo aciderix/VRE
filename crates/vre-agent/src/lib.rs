@@ -20,9 +20,9 @@ pub use operations::{
     AgentOperationRequest, AgentSession, AgentUndoReceipt, GeometrySpec,
 };
 pub use tasks::{
-    AGENT_TASK_CHECKPOINT_SCHEMA_VERSION, AGENT_TASK_SCHEMA_VERSION, MAX_AGENT_TASKS,
-    AgentTaskCheckpoint, AgentTaskError, AgentTaskProgress, AgentTaskRecord,
-    AgentTaskRegistry, AgentTaskRegistrySnapshot, AgentTaskStatus,
+    AGENT_TASK_CHECKPOINT_SCHEMA_VERSION, AGENT_TASK_SCHEMA_VERSION, AgentTaskCheckpoint,
+    AgentTaskError, AgentTaskProgress, AgentTaskRecord, AgentTaskRegistry,
+    AgentTaskRegistrySnapshot, AgentTaskStatus, MAX_AGENT_TASKS,
 };
 
 /// Version of the serialized project inspection contract.

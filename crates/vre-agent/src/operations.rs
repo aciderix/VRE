@@ -12,9 +12,8 @@ use vre_geometry::Mesh;
 use vre_project::Project;
 
 use crate::{
-    InspectionError, MeshInspection, NodeInspection, SceneInspection,
-    tasks::AgentTaskRegistry, inspect_mesh,
-    inspect_node_validated, inspect_scene_validated,
+    InspectionError, MeshInspection, NodeInspection, SceneInspection, inspect_mesh,
+    inspect_node_validated, inspect_scene_validated, tasks::AgentTaskRegistry,
 };
 
 pub const AGENT_OPERATION_SCHEMA_VERSION: u32 = 1;
