@@ -3,6 +3,7 @@
 //! Preview is read-only. Apply creates one revision and an in-memory inverse.
 //! The session owns its project so callers cannot bypass its history accidentally.
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -406,6 +407,7 @@ impl AgentSession {
                 next.translation += *delta;
                 validate_transform(next)?;
                 let world = composed_world_transform(scene, node.parent(), next)?;
+                validate_subtree_geometry(scene, node_id, world)?;
                 let position = world.transform_point(Vec3::ZERO);
                 validate_world_position(position)?;
                 Ok(self.plan(
@@ -435,6 +437,7 @@ impl AgentSession {
                 })?;
                 validate_transform(*transform)?;
                 let world = composed_world_transform(scene, node.parent(), *transform)?;
+                validate_subtree_geometry(scene, node_id, world)?;
                 let position = world.transform_point(Vec3::ZERO);
                 validate_world_position(position)?;
                 Ok(self.plan(
@@ -484,7 +487,7 @@ impl AgentSession {
             self.undo_stack.push(entry);
             return Err(AgentOperationError::Project(error.to_string()));
         }
-        let affected_node_ids = affected_ids(&entry.request, entry.created_node_id);
+        let affected_node_ids = affected_ids(&self.project, &entry.request, entry.created_node_id);
         self.revision = revision_after;
         self.redo_stack.push(entry.clone());
         if self.redo_stack.len() > MAX_OPERATION_HISTORY {
@@ -552,7 +555,7 @@ impl AgentSession {
             revision_before,
             revision_after,
             summary: plan.summary,
-            affected_node_ids: affected_ids(&request, created_node_id),
+            affected_node_ids: affected_ids(&self.project, &request, created_node_id),
             created_node_id: created_node_id.map(EntityId::get),
             undo_available: true,
         };
@@ -829,7 +832,56 @@ fn composed_world_transform(
     Ok(world)
 }
 
-fn affected_ids(request: &AgentOperationRequest, created: Option<EntityId>) -> Vec<u64> {
+fn validate_subtree_geometry(
+    scene: &vre_scene::Scene,
+    root_id: EntityId,
+    root_world: Mat4,
+) -> Result<(), AgentOperationError> {
+    let mut pending = vec![(root_id, root_world)];
+    let mut visited = BTreeSet::new();
+
+    while let Some((node_id, world)) = pending.pop() {
+        if !world.is_valid() {
+            return Err(AgentOperationError::InvalidParameters(format!(
+                "world transform for node {node_id} is not finite and affine"
+            )));
+        }
+        if !visited.insert(node_id) {
+            return Err(AgentOperationError::Scene(format!(
+                "hierarchy cycle encountered while validating node {node_id}"
+            )));
+        }
+        let node = scene.node(node_id).ok_or_else(|| {
+            AgentOperationError::Scene(format!("node {node_id} does not exist"))
+        })?;
+        if let Some(mesh) = node.mesh() {
+            inspect_mesh(mesh, world, scene.id())
+                .map_err(|error| AgentOperationError::InvalidParameters(error.to_string()))?;
+        }
+
+        for child in scene.children(node_id) {
+            let local = child.transform().to_matrix().map_err(|error| {
+                AgentOperationError::InvalidParameters(error.to_string())
+            })?;
+            let child_world = world.multiply(local);
+            if !child_world.is_valid() {
+                return Err(AgentOperationError::InvalidParameters(format!(
+                    "composed world transform for descendant {} is not finite and affine",
+                    child.id()
+                )));
+            }
+            pending.push((child.id(), child_world));
+        }
+    }
+
+    Ok(())
+}
+
+fn affected_ids(
+    project: &Project,
+    request: &AgentOperationRequest,
+    created: Option<EntityId>,
+) -> Vec<u64> {
     match request {
         AgentOperationRequest::CreateAsset { .. } => {
             created.into_iter().map(EntityId::get).collect()
@@ -837,11 +889,31 @@ fn affected_ids(request: &AgentOperationRequest, created: Option<EntityId>) -> V
         AgentOperationRequest::CreateComponent { parent_id, .. } => {
             let mut ids = created.into_iter().map(EntityId::get).collect::<Vec<_>>();
             ids.push(*parent_id);
+            ids.sort_unstable();
             ids
         }
-        AgentOperationRequest::RenameNode { node_id, .. }
-        | AgentOperationRequest::TranslateNode { node_id, .. }
-        | AgentOperationRequest::SetTransform { node_id, .. } => vec![*node_id],
+        AgentOperationRequest::RenameNode { node_id, .. } => vec![*node_id],
+        AgentOperationRequest::TranslateNode { scene_id, node_id, .. }
+        | AgentOperationRequest::SetTransform { scene_id, node_id, .. } => {
+            let Some(scene_id) = EntityId::new(*scene_id) else {
+                return vec![*node_id];
+            };
+            let Some(root_id) = EntityId::new(*node_id) else {
+                return vec![*node_id];
+            };
+            let Some(scene) = project.scene(scene_id) else {
+                return vec![*node_id];
+            };
+            let mut pending = vec![root_id];
+            let mut affected = BTreeSet::new();
+            while let Some(id) = pending.pop() {
+                if !affected.insert(id) {
+                    continue;
+                }
+                pending.extend(scene.children(id).map(|child| child.id()));
+            }
+            affected.into_iter().map(EntityId::get).collect()
+        }
     }
 }
 
@@ -991,6 +1063,54 @@ mod tests {
             "refined component"
         );
         assert_eq!(session.revision(), 6);
+    }
+
+    #[test]
+    fn parent_transform_preview_validates_all_descendant_geometry() {
+        let mut session = AgentSession::new(fixture_project()).expect("session");
+        let before = session.project().clone();
+        let request = AgentOperationRequest::SetTransform {
+            scene_id: 1,
+            node_id: 2,
+            transform: Transform {
+                scale: Vec3::new(1.0e200, 1.0e200, 1.0e200),
+                ..Transform::IDENTITY
+            },
+        };
+
+        assert!(matches!(
+            session.preview(&request),
+            Err(AgentOperationError::InvalidParameters(_))
+        ));
+        assert!(session.apply(request).is_err());
+        assert_eq!(session.project(), &before);
+        assert_eq!(session.revision(), 0);
+        assert_eq!(session.undo_depth(), 0);
+    }
+
+    #[test]
+    fn parent_transform_receipt_includes_affected_descendant_ids() {
+        let mut session = AgentSession::new(fixture_project()).expect("session");
+        let receipt = session
+            .apply(AgentOperationRequest::SetTransform {
+                scene_id: 1,
+                node_id: 2,
+                transform: Transform {
+                    translation: Vec3::new(1.0, 0.0, 0.0),
+                    ..Transform::IDENTITY
+                },
+            })
+            .expect("set parent transform");
+
+        assert_eq!(receipt.affected_node_ids, vec![2, 3]);
+        let scene = session.project().scene(id(1)).expect("scene");
+        assert_eq!(
+            scene
+                .world_transform(id(3))
+                .expect("child world transform")
+                .transform_point(Vec3::ZERO),
+            Vec3::new(1.0, 0.0, 0.0)
+        );
     }
 
     #[test]
