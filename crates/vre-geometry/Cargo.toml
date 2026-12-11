@@ -6,8 +6,6 @@ rust-version.workspace = true
 
 [dependencies]
 vre-core = { path = "../vre-core" }
-
-[dependencies]
 serde.workspace = true
 
 [lints]
