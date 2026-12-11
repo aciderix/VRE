@@ -851,18 +851,19 @@ fn validate_subtree_geometry(
                 "hierarchy cycle encountered while validating node {node_id}"
             )));
         }
-        let node = scene.node(node_id).ok_or_else(|| {
-            AgentOperationError::Scene(format!("node {node_id} does not exist"))
-        })?;
+        let node = scene
+            .node(node_id)
+            .ok_or_else(|| AgentOperationError::Scene(format!("node {node_id} does not exist")))?;
         if let Some(mesh) = node.mesh() {
             inspect_mesh(mesh, world, scene.id())
                 .map_err(|error| AgentOperationError::InvalidParameters(error.to_string()))?;
         }
 
         for child in scene.children(node_id) {
-            let local = child.transform().to_matrix().map_err(|error| {
-                AgentOperationError::InvalidParameters(error.to_string())
-            })?;
+            let local = child
+                .transform()
+                .to_matrix()
+                .map_err(|error| AgentOperationError::InvalidParameters(error.to_string()))?;
             let child_world = world.multiply(local);
             if !child_world.is_valid() {
                 return Err(AgentOperationError::InvalidParameters(format!(
@@ -893,8 +894,12 @@ fn affected_ids(
             ids
         }
         AgentOperationRequest::RenameNode { node_id, .. } => vec![*node_id],
-        AgentOperationRequest::TranslateNode { scene_id, node_id, .. }
-        | AgentOperationRequest::SetTransform { scene_id, node_id, .. } => {
+        AgentOperationRequest::TranslateNode {
+            scene_id, node_id, ..
+        }
+        | AgentOperationRequest::SetTransform {
+            scene_id, node_id, ..
+        } => {
             let Some(scene_id) = EntityId::new(*scene_id) else {
                 return vec![*node_id];
             };
