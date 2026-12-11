@@ -167,7 +167,9 @@ These are initial architectural choices to validate with prototypes, not immutab
 - [Visual reconstruction](docs/reconstruction.md) — images, depth, camera recovery, multi-view fusion, semantic scenes, and uncertainty.
 - [Artistic authoring](docs/artistic-pipeline.md) — design language, hybrid geometry, sculpting, detail, materials, and production.
 - [Roadmap](docs/roadmap.md) — milestones, deliverables, and acceptance criteria.
+- [Quality and evaluation](docs/quality-and-evaluation.md) — artistic quality dimensions, diagnostics, and benchmark strategy.
 - [Agent contributor guide](AGENTS.md) — working rules for coding agents contributing to this repository.
+- [ADR 0001](docs/decisions/0001-rust-first-core-and-replaceable-inference.md) — why the product core is Rust-first while model inference remains replaceable.
 
 ## Roadmap at a glance
 
