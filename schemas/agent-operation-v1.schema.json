@@ -1,0 +1,278 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/aciderix/VRE/blob/main/schemas/agent-operation-v1.schema.json",
+  "title": "VRE Agent Operation Request v1",
+  "description": "Validated semantic operation request consumed by vre preview-op, vre apply-op, and the vre-agent session API.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "request": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "scene_id",
+            "name",
+            "transform"
+          ],
+          "properties": {
+            "type": {
+              "const": "create_asset"
+            },
+            "scene_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "transform": {
+              "$ref": "#/$defs/transform"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "scene_id",
+            "parent_id",
+            "name",
+            "geometry",
+            "transform"
+          ],
+          "properties": {
+            "type": {
+              "const": "create_component"
+            },
+            "scene_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "parent_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "transform": {
+              "$ref": "#/$defs/transform"
+            },
+            "geometry": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "size"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "cuboid"
+                    },
+                    "size": {
+                      "$ref": "#/$defs/vec3"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "points",
+                    "depth"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "extruded_polygon"
+                    },
+                    "points": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 128,
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "items": {
+                          "type": "number",
+                          "minimum": -10000,
+                          "maximum": 10000
+                        }
+                      }
+                    },
+                    "depth": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 10000
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "scene_id",
+            "node_id",
+            "name"
+          ],
+          "properties": {
+            "type": {
+              "const": "rename_node"
+            },
+            "scene_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "node_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "scene_id",
+            "node_id",
+            "delta"
+          ],
+          "properties": {
+            "type": {
+              "const": "translate_node"
+            },
+            "scene_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "node_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "delta": {
+              "$ref": "#/$defs/vec3"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "scene_id",
+            "node_id",
+            "transform"
+          ],
+          "properties": {
+            "type": {
+              "const": "set_transform"
+            },
+            "scene_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "node_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "transform": {
+              "$ref": "#/$defs/transform"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
+      }
+    },
+    "transform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "translation",
+        "rotation",
+        "scale"
+      ],
+      "properties": {
+        "translation": {
+          "$ref": "#/$defs/vec3"
+        },
+        "rotation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y",
+            "z",
+            "w"
+          ],
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            },
+            "w": {
+              "type": "number"
+            }
+          }
+        },
+        "scale": {
+          "$ref": "#/$defs/vec3"
+        }
+      }
+    }
+  }
+}

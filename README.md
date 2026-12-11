@@ -8,7 +8,7 @@ The goal is not to generate another primitive mesh with a procedural material. V
 
 > **Design thesis:** do not make an AI imitate a person clicking through a traditional 3D application. Give it a 3D workshop whose concepts, operations, feedback, and internal data are native to AI-driven creation.
 
-VRE is under active foundation development. The working code now includes shared spatial primitives, validated mesh construction, a semantic scene graph, reversible scene operations, versioned native project save/load, a CLI demonstration asset, and a read-only desktop viewport. A transport-independent Rust agent service now produces versioned JSON inspection reports with semantic hierarchy, full affine world transforms, bounds, geometry metrics, and optional deterministic multi-view PNG captures. Advanced authoring, GPU mesh rendering, MCP transport, and reconstruction workers remain future work.
+VRE is under active foundation development. The working code now includes shared spatial primitives, validated mesh construction, a semantic scene graph, reversible scene operations, versioned native project save/load, a CLI demonstration asset, and a read-only desktop viewport. A transport-independent Rust agent service now produces versioned JSON inspection reports and supports preview/apply/undo/redo for bounded semantic asset and geometry operations. The CLI can preview an operation or save an applied result to a new native project file. Advanced authoring, GPU mesh rendering, MCP transport, and reconstruction workers remain future work.
 
 ---
 
@@ -193,6 +193,10 @@ cargo run --release -p vre-cli -- create-demo ./AetherRelic.vre
 cargo run --release -p vre-cli -- inspect ./AetherRelic.vre
 cargo run --release -p vre-cli -- inspect-agent ./AetherRelic.vre
 cargo run --release -p vre-cli -- inspect-agent ./AetherRelic.vre --output ./inspection.json --render-dir ./inspection-views --size 512x512
+
+# Preview an agent operation, then apply it to a new project file
+cargo run --release -p vre-cli -- preview-op ./AetherRelic.vre ./examples/agent/create-component.json
+cargo run --release -p vre-cli -- apply-op ./AetherRelic.vre ./examples/agent/create-component.json ./AetherRelic-edited.vre
 cargo run --release -p vre-cli -- validate-project ./AetherRelic.vre
 cargo run --release -p vre-cli -- export-obj ./AetherRelic.vre ./AetherRelic.obj
 cargo run --release -p vre-cli -- export-glb ./AetherRelic.vre ./AetherRelic.glb
@@ -247,6 +251,8 @@ Versioned releases are tag-driven (`vMAJOR.MINOR.PATCH`). The release workflow v
 - [ADR 0003](docs/decisions/0003-initial-glb-export-profile.md) — the initial binary glTF 2.0 export profile.
 - [ADR 0004](docs/decisions/0004-headless-reference-viewport.md) — a deterministic headless reference renderer and separate desktop shell.
 - [ADR 0005](docs/decisions/0005-agent-inspection-contract.md) — versioned, transport-independent agent inspection and diagnostic views.
+- [ADR 0006](docs/decisions/0006-agent-operation-session.md) — semantic preview/apply operations and session-local undo/redo.
+- [Agent operation JSON Schema](schemas/agent-operation-v1.schema.json) — machine-readable semantic edit request schema version 1.
 
 ## Roadmap at a glance
 
@@ -274,6 +280,6 @@ These projects solve parts of the problem. VRE's value is the coherent, editable
 
 ## Project status
 
-**Status: Rust foundation, reference viewport, and first shared agent read path.** The native project model, first hierarchical GLB exporter, read-only desktop viewport, headless PNG preview path, and transport-independent agent inspection report are implemented and covered by CI. Full agent-driven editing, MCP transport, sculpting, materials, and visual reconstruction are not implemented yet.
+**Status: Rust foundation, reference viewport, and first shared agent read path.** The native project model, first hierarchical GLB exporter, read-only desktop viewport, headless PNG preview path, and transport-independent agent inspection report are implemented and covered by CI. The first bounded semantic editing operations and session-local undo/redo are implemented. Persistent history, MCP transport, broader sculpting/detail tools, materials, and visual reconstruction are not implemented yet.
 
 The first implementation should prove one complete, inspectable, agent-driven creation loop before expanding into a large collection of disconnected features.

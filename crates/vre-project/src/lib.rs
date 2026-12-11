@@ -68,6 +68,13 @@ impl Project {
         self.scenes.iter().find(|scene| scene.id() == id)
     }
 
+    /// Returns a mutable scene by stable identifier.
+    ///
+    /// Callers must validate the project before persistence after using this accessor.
+    pub fn scene_mut(&mut self, id: EntityId) -> Option<&mut Scene> {
+        self.scenes.iter_mut().find(|scene| scene.id() == id)
+    }
+
     /// Adds a scene if all project-wide identities remain unique.
     pub fn add_scene(&mut self, scene: Scene) -> Result<(), ProjectError> {
         self.scenes.push(scene);

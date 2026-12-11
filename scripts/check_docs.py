@@ -23,6 +23,7 @@ REQUIRED_FILES = (
     "docs/quality-and-evaluation.md",
     "docs/viewport.md",
     "docs/decisions/0005-agent-inspection-contract.md",
+    "docs/decisions/0006-agent-operation-session.md",
     "crates/vre-agent/src/lib.rs",
     "scripts/check_agent_inspection.py",
     "schemas/agent-inspection-v1.schema.json",
