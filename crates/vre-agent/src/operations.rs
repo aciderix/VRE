@@ -20,6 +20,7 @@ pub const AGENT_OPERATION_SCHEMA_VERSION: u32 = 1;
 pub const MAX_AGENT_NAME_BYTES: usize = 128;
 pub const MAX_PROFILE_POINTS: usize = 128;
 pub const MAX_SWEEP_PATH_POINTS: usize = 256;
+pub const MAX_REVOLUTION_SEGMENTS: usize = 256;
 pub const MAX_GEOMETRY_EXTENT_METERS: f64 = 10_000.0;
 pub const MAX_OPERATION_HISTORY: usize = 128;
 
@@ -35,6 +36,11 @@ pub enum GeometrySpec {
     SweptPolygon {
         profile: Vec<[f64; 2]>,
         path: Vec<Vec3>,
+    },
+    /// Meridian profile revolved around local Z; each station is [radius, z] in meters.
+    RevolvedProfile {
+        profile: Vec<[f64; 2]>,
+        segments: usize,
     },
 }
 
@@ -79,6 +85,31 @@ impl GeometrySpec {
                     )));
                 }
                 Mesh::extruded_polygon_xy(points, *depth)
+                    .map_err(|error| AgentOperationError::InvalidParameters(error.to_string()))
+            }
+            Self::RevolvedProfile { profile, segments } => {
+                if profile.len() < 2 || profile.len() > MAX_PROFILE_POINTS {
+                    return Err(AgentOperationError::InvalidParameters(format!(
+                        "revolved profile requires 2 to {MAX_PROFILE_POINTS} stations"
+                    )));
+                }
+                if !(3..=MAX_REVOLUTION_SEGMENTS).contains(segments) {
+                    return Err(AgentOperationError::InvalidParameters(format!(
+                        "revolution segments must be between 3 and {MAX_REVOLUTION_SEGMENTS}"
+                    )));
+                }
+                if profile.iter().any(|point| {
+                    !point[0].is_finite()
+                        || point[0] <= 0.0
+                        || point[0] > MAX_GEOMETRY_EXTENT_METERS
+                        || !point[1].is_finite()
+                        || point[1].abs() > MAX_GEOMETRY_EXTENT_METERS
+                }) {
+                    return Err(AgentOperationError::InvalidParameters(format!(
+                        "revolution stations require positive radii and finite heights within ±{MAX_GEOMETRY_EXTENT_METERS} meters"
+                    )));
+                }
+                Mesh::revolved_profile(profile, *segments)
                     .map_err(|error| AgentOperationError::InvalidParameters(error.to_string()))
             }
             Self::SweptPolygon { profile, path } => {
@@ -1271,6 +1302,77 @@ mod tests {
                 })
                 .is_err()
         );
+        assert_eq!(session.project(), &before);
+        assert_eq!(session.revision(), 0);
+        assert_eq!(session.undo_depth(), 0);
+    }
+
+    #[test]
+    fn revolved_profile_recipe_previews_applies_and_undoes_through_the_agent_session() {
+        let mut session = AgentSession::new(fixture_project()).expect("session");
+        let request = AgentOperationRequest::CreateComponent {
+            scene_id: 1,
+            parent_id: 2,
+            name: "ornate stone column".into(),
+            geometry: GeometrySpec::RevolvedProfile {
+                profile: vec![
+                    [0.22, 0.0],
+                    [0.34, 0.12],
+                    [0.25, 0.82],
+                    [0.18, 1.0],
+                ],
+                segments: 24,
+            },
+            transform: Transform::IDENTITY,
+        };
+        let document = AgentOperationDocument {
+            schema_version: AGENT_OPERATION_SCHEMA_VERSION,
+            request: request.clone(),
+        };
+        let encoded = serde_json::to_string(&document).expect("encode operation");
+        let decoded: AgentOperationDocument =
+            serde_json::from_str(&encoded).expect("decode operation");
+        decoded.validate_schema().expect("schema version");
+
+        let before = session.project().clone();
+        let plan = session.preview(&decoded.request).expect("revolution preview");
+        assert_eq!(session.revision(), 0);
+        assert_eq!(session.project(), &before);
+        let geometry = plan.geometry.expect("revolution metrics");
+        assert_eq!(geometry.vertex_count, 98);
+        assert_eq!(geometry.triangle_count, 192);
+        assert!(geometry.surface_area_world_square_meters > 0.0);
+
+        let receipt = session.apply(decoded.request).expect("revolution apply");
+        let created_id = receipt.created_node_id.expect("created component ID");
+        assert_eq!(session.revision(), 1);
+        session.undo_last().expect("undo revolution");
+        assert_eq!(session.revision(), 2);
+        assert_eq!(
+            session.project().scene(id(1)).expect("scene").node_count(),
+            2
+        );
+        let redo = session.redo_last().expect("redo revolution");
+        assert_eq!(redo.created_node_id, Some(created_id));
+        assert_eq!(session.revision(), 3);
+    }
+
+    #[test]
+    fn invalid_revolved_profile_is_rejected_without_mutating_the_session() {
+        let mut session = AgentSession::new(fixture_project()).expect("session");
+        let before = session.project().clone();
+        let request = AgentOperationRequest::CreateComponent {
+            scene_id: 1,
+            parent_id: 2,
+            name: "invalid column".into(),
+            geometry: GeometrySpec::RevolvedProfile {
+                profile: vec![[0.2, 0.0], [0.3, 0.8], [0.25, 0.4]],
+                segments: 24,
+            },
+            transform: Transform::IDENTITY,
+        };
+        assert!(session.preview(&request).is_err());
+        assert!(session.apply(request).is_err());
         assert_eq!(session.project(), &before);
         assert_eq!(session.revision(), 0);
         assert_eq!(session.undo_depth(), 0);

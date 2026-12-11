@@ -74,7 +74,7 @@ The scene graph should preserve component identity, relationships, and material 
 The engine must choose geometry representations by task.
 
 ### Mesh and subdivision
-Use explicit meshes for controlled surfaces, sharp hard-surface construction, detailed topology, and export. Support mesh operations, bevels, creases, remeshing, decimation, normals, and component separation.
+Use explicit meshes for controlled surfaces, sharp hard-surface construction, detailed topology, and export. Support mesh operations, bevels, creases, remeshing, decimation, normals, and component separation. Profile revolution provides bounded, capped radial forms such as columns, bases, handles, and turned ornamental parts.
 
 ### SDF and volumetric sculpting
 Use SDF/volume methods for organic masses, blending forms, boolean-like composition, and sculpting. Preserve resolution and conversion metadata. Remeshing to a production surface should be explicit and inspectable.

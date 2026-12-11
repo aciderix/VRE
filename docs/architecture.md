@@ -218,7 +218,7 @@ The headless renderer is deliberately deterministic and testable without a windo
 
 ### Implemented agent inspection service
 
-- `vre-agent`: transport-independent project inspection and a session-owned semantic operation API. It validates before preview/apply, returns bounded geometry measurements, allocates project-unique IDs, tracks revisions, and supports session-local undo/redo.
+- `vre-agent`: transport-independent project inspection and a session-owned semantic operation API. It validates before preview/apply, returns bounded geometry measurements, allocates project-unique IDs, tracks revisions, and supports session-local undo/redo. Geometry recipes currently include cuboids, convex extrusion, path sweeps, and capped profile revolution.
 - The same service exposes front, right, top, and three-quarter diagnostic captures with camera metadata and coverage statistics. The CLI writes PNGs as separate artifacts; reports remain compact and reproducible.
 - The transport-independent task registry now defines bounded task records, progress, cooperative cancellation, checkpoints, and restart recovery.
 - The MCP adapter runs bounded sequential operation batches on detached worker threads, updates the shared AgentSession task registry between operations, and exposes task list/status/cancel tools and resources. Batch steps use revision checks to detect interleaved writes. Durable task snapshots, automatic interrupted-worker recovery, and a persistent operation journal remain future work.

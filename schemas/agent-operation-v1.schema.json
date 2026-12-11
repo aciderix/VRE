@@ -161,6 +161,49 @@
                       }
                     }
                   }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "profile",
+                    "segments"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "revolved_profile"
+                    },
+                    "profile": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 128,
+                      "description": "Meridian stations [radius, z] in meters. Radii must be positive and z values strictly monotonic.",
+                      "items": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "prefixItems": [
+                          {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 10000
+                          },
+                          {
+                            "type": "number",
+                            "minimum": -10000,
+                            "maximum": 10000
+                          }
+                        ],
+                        "items": false
+                      }
+                    },
+                    "segments": {
+                      "type": "integer",
+                      "minimum": 3,
+                      "maximum": 256
+                    }
+                  }
                 }
               ]
             }
