@@ -417,56 +417,62 @@ mod tests {
     #[test]
     fn world_transform_composes_parent_and_child() {
         let mut scene = Scene::new(id(1));
-        scene.add_asset(
-            id(2),
-            "asset",
-            Transform {
-                translation: Vec3::new(1.0, 0.0, 0.0),
-                ..Transform::IDENTITY
-            },
-        ).expect("asset");
-        scene.add_component(
-            id(3),
-            id(2),
-            "part",
-            Transform {
-                translation: Vec3::new(0.0, 2.0, 0.0),
-                ..Transform::IDENTITY
-            },
-            Mesh::cuboid(Vec3::ONE).expect("mesh"),
-        ).expect("part");
+        scene
+            .add_asset(
+                id(2),
+                "asset",
+                Transform {
+                    translation: Vec3::new(1.0, 0.0, 0.0),
+                    ..Transform::IDENTITY
+                },
+            )
+            .expect("asset");
+        scene
+            .add_component(
+                id(3),
+                id(2),
+                "part",
+                Transform {
+                    translation: Vec3::new(0.0, 2.0, 0.0),
+                    ..Transform::IDENTITY
+                },
+                Mesh::cuboid(Vec3::ONE).expect("mesh"),
+            )
+            .expect("part");
 
         let world = scene.world_transform(id(3)).expect("world transform");
-        assert_eq!(
-            world.transform_point(Vec3::ZERO),
-            Vec3::new(1.0, 2.0, 0.0)
-        );
+        assert_eq!(world.transform_point(Vec3::ZERO), Vec3::new(1.0, 2.0, 0.0));
     }
 
     #[test]
     fn world_transform_preserves_shear_from_parent_scale_and_child_rotation() {
         let mut scene = Scene::new(id(1));
-        scene.add_asset(
-            id(2),
-            "scaled parent",
-            Transform {
-                scale: Vec3::new(2.0, 1.0, 1.0),
-                ..Transform::IDENTITY
-            },
-        ).expect("parent");
-        scene.add_component(
-            id(3),
-            id(2),
-            "rotated child",
-            Transform {
-                rotation: vre_core::Quat::from_axis_angle(
-                    Vec3::new(0.0, 0.0, 1.0),
-                    std::f64::consts::FRAC_PI_2,
-                ).expect("rotation"),
-                ..Transform::IDENTITY
-            },
-            Mesh::cuboid(Vec3::ONE).expect("mesh"),
-        ).expect("child");
+        scene
+            .add_asset(
+                id(2),
+                "scaled parent",
+                Transform {
+                    scale: Vec3::new(2.0, 1.0, 1.0),
+                    ..Transform::IDENTITY
+                },
+            )
+            .expect("parent");
+        scene
+            .add_component(
+                id(3),
+                id(2),
+                "rotated child",
+                Transform {
+                    rotation: vre_core::Quat::from_axis_angle(
+                        Vec3::new(0.0, 0.0, 1.0),
+                        std::f64::consts::FRAC_PI_2,
+                    )
+                    .expect("rotation"),
+                    ..Transform::IDENTITY
+                },
+                Mesh::cuboid(Vec3::ONE).expect("mesh"),
+            )
+            .expect("child");
 
         let world = scene.world_transform(id(3)).expect("world matrix");
         let transformed = world.transform_point(Vec3::new(1.0, 0.0, 0.0));
