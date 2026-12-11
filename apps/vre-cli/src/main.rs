@@ -4,6 +4,7 @@ use std::path::Path;
 
 use vre_cli::{build_demo_project, build_demo_scene, export_obj, scene_summary};
 use vre_project::ProjectStore;
+use vre_io::export_glb;
 
 fn print_usage() {
     println!(
@@ -89,6 +90,29 @@ fn run() -> Result<(), String> {
             let project = ProjectStore::load(&path).map_err(|error| error.to_string())?;
             project.validate().map_err(|error| error.to_string())?;
             println!("PASS: {}", project.summary());
+        }
+        "export-glb" => {
+            let project_path = required_path(&mut args, "export-glb")?;
+            let output_path = required_path(&mut args, "export-glb")?;
+            if args.next().is_some() {
+                return Err("export-glb accepts a project path and an output path".into());
+            }
+            let project =
+                ProjectStore::load(&project_path).map_err(|error| error.to_string())?;
+            let scene = project
+                .scenes()
+                .first()
+                .ok_or("project contains no scenes to export")?;
+            let bytes = export_glb(scene).map_err(|error| error.to_string())?;
+            let target = Path::new(&output_path);
+            if let Some(parent) = target
+                .parent()
+                .filter(|parent| !parent.as_os_str().is_empty())
+            {
+                fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+            }
+            fs::write(target, bytes).map_err(|error| error.to_string())?;
+            println!("Exported scene {} to {}", scene.id(), target.display());
         }
         "export-obj" => {
             let project_path = required_path(&mut args, "export-obj")?;
