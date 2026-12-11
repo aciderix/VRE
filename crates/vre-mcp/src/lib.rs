@@ -1123,7 +1123,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn operation_batch_runs_in_background_and_publishes_task_result() {
         let server = fixture_server();
@@ -1153,8 +1152,8 @@ mod tests {
         assert_eq!(checkpoint_value["next_operation_index"], 2);
         assert_eq!(checkpoint_value["receipts"].as_array().unwrap().len(), 2);
 
-        let result: Value =
-            serde_json::from_str(task.result.as_deref().expect("task result")).expect("result JSON");
+        let result: Value = serde_json::from_str(task.result.as_deref().expect("task result"))
+            .expect("result JSON");
         assert_eq!(result["total_operations"], 2);
         assert_eq!(result["completed_operations"], 2);
         assert_eq!(result["starting_revision"], 0);
@@ -1191,10 +1190,14 @@ mod tests {
         let task = wait_for_task_terminal(&server, started.task_id);
 
         assert_eq!(task.status, AgentTaskStatus::Failed);
-        assert!(task.error.as_deref().unwrap().contains("operation 2 of 2 failed"));
+        assert!(
+            task.error
+                .as_deref()
+                .unwrap()
+                .contains("operation 2 of 2 failed")
+        );
         let checkpoint = task.checkpoint.as_ref().expect("partial checkpoint");
-        let checkpoint: Value =
-            serde_json::from_str(&checkpoint.payload).expect("checkpoint JSON");
+        let checkpoint: Value = serde_json::from_str(&checkpoint.payload).expect("checkpoint JSON");
         assert_eq!(checkpoint["next_operation_index"], 1);
         assert_eq!(checkpoint["receipts"].as_array().unwrap().len(), 1);
 
@@ -1213,16 +1216,16 @@ mod tests {
 
         let document = VreMcpServer::parse_document(create_asset_document_named("stale batch"))
             .expect("operation document");
-        VreMcpServer::run_operation_batch(
-            Arc::clone(&server.state),
-            task_id,
-            vec![document],
-            0,
-        );
+        VreMcpServer::run_operation_batch(Arc::clone(&server.state), task_id, vec![document], 0);
 
         let task = server.task_record(task_id).expect("task");
         assert_eq!(task.status, AgentTaskStatus::Failed);
-        assert!(task.error.as_deref().unwrap().contains("session revision changed"));
+        assert!(
+            task.error
+                .as_deref()
+                .unwrap()
+                .contains("session revision changed")
+        );
         let state = server.lock_state().expect("state");
         assert_eq!(state.session.revision(), 1);
         assert_eq!(state.session.project().scenes()[0].asset_count(), 1);
@@ -1233,18 +1236,15 @@ mod tests {
         let server = fixture_server();
         let task_id = create_started_test_task(&server);
         assert_eq!(
-            server.request_task_cancellation(task_id).expect("request cancel"),
+            server
+                .request_task_cancellation(task_id)
+                .expect("request cancel"),
             AgentTaskStatus::CancelRequested
         );
 
-        let document = VreMcpServer::parse_document(create_asset_document())
-            .expect("operation document");
-        VreMcpServer::run_operation_batch(
-            Arc::clone(&server.state),
-            task_id,
-            vec![document],
-            0,
-        );
+        let document =
+            VreMcpServer::parse_document(create_asset_document()).expect("operation document");
+        VreMcpServer::run_operation_batch(Arc::clone(&server.state), task_id, vec![document], 0);
 
         let task = server.task_record(task_id).expect("task");
         assert_eq!(task.status, AgentTaskStatus::Cancelled);
@@ -1258,19 +1258,21 @@ mod tests {
         assert!(server.queue_operation_batch(Vec::new()).is_err());
         assert!(
             server
-                .queue_operation_batch(vec![create_asset_document(); MAX_OPERATION_BATCH_OPERATIONS + 1])
+                .queue_operation_batch(vec![
+                    create_asset_document();
+                    MAX_OPERATION_BATCH_OPERATIONS + 1
+                ])
                 .is_err()
         );
         assert!(
             server
-                .queue_operation_batch(vec![create_asset_document_named(&"x".repeat(
-                    MAX_OPERATION_BATCH_BYTES
-                ))])
+                .queue_operation_batch(vec![create_asset_document_named(
+                    &"x".repeat(MAX_OPERATION_BATCH_BYTES)
+                )])
                 .is_err()
         );
         assert!(server.task_summaries().expect("tasks").is_empty());
     }
-
 
     #[test]
     fn unsupported_operation_schema_is_rejected() {
