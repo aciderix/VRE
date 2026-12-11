@@ -25,7 +25,7 @@ This branch is implementing the first foundation increment. The following capabi
 - transport-independent `vre-agent` inspection API and CLI JSON report with semantic hierarchy, affine world transforms, bounds, and geometry metrics;
 - four deterministic diagnostic PNG captures per scene, with camera metadata and CI artifact validation;
 - transport-independent `AgentSession` with preview/apply/undo/redo for asset creation, component creation, rename, translation, and transform replacement;
-- bounded cuboid, convex-profile extrusion, and path-swept profile recipes with stable entity IDs and session revisions;
+- bounded cuboid, convex-profile extrusion, path-swept profiles, and capped revolved-profile recipes with stable entity IDs and session revisions;
 - CLI preview/apply commands that write edited projects to an explicit output file;
 - an MCP stdio server exposing project inspection, session status, operation preview/apply, undo/redo, and explicit revision-checked project saving;
 - a transport-independent, bounded agent task registry with progress, cooperative cancellation, pause/resume checkpoints, and restart recovery snapshots;
@@ -103,7 +103,7 @@ VRE can create and refine complex forms without reducing everything to primitive
 
 ### Work
 1. Evaluate and implement core mesh data structures and operations.
-2. Add curve/profile workflows for trim, borders, and repeated geometry.
+2. Add curve/profile workflows for trim, borders, revolved architectural details, and repeated geometry.
 3. Add SDF/volume sculpt prototype and explicit remeshing.
 4. Add bevel, crease, boolean, symmetry, and controlled deformation workflows.
 5. Add surface-constrained pattern and motif operations.
@@ -114,6 +114,7 @@ VRE can create and refine complex forms without reducing everything to primitive
 ### Exit criteria
 - at least two geometry representations can coexist in one asset;
 - an agent can add, edit, and remove a curve-based detail;
+- an agent can create capped revolved-profile components with bounded tessellation;
 - an agent can sculpt or blend a volume and convert it to a mesh with stated settings;
 - detail operations can target a component or surface region;
 - previews show the effect before commit for selected operations;

@@ -8,6 +8,9 @@ const AREA_EPSILON_SQUARED: f64 = 1.0e-20;
 const MAX_EXTRUDED_POLYGON_POINTS: usize = 4096;
 const MAX_SWEEP_PATH_POINTS: usize = 256;
 const MAX_SWEEP_VERTEX_COUNT: usize = 262_144;
+const MAX_REVOLUTION_PROFILE_POINTS: usize = 256;
+const MAX_REVOLUTION_SEGMENTS: usize = 256;
+const MAX_REVOLVED_VERTEX_COUNT: usize = 262_144;
 
 /// A triangle mesh using zero-based vertex indices.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -45,6 +48,10 @@ pub enum GeometryError {
     InvalidPolygon,
     /// The sweep path contains invalid, repeated, or reversing stations.
     InvalidPath,
+    /// A revolved profile has invalid radii or non-monotonic stations.
+    InvalidRevolutionProfile,
+    /// The requested revolution segment count is outside its supported range.
+    InvalidRevolutionSegments,
     /// A mesh is too large for 32-bit triangle indices.
     TooManyVertices,
     /// The transform is invalid.
@@ -74,6 +81,12 @@ impl fmt::Display for GeometryError {
             }
             Self::InvalidPath => formatter
                 .write_str("sweep path must contain finite, distinct stations without reversals"),
+            Self::InvalidRevolutionProfile => formatter.write_str(
+                "revolution profile must have finite positive radii and strictly monotonic heights",
+            ),
+            Self::InvalidRevolutionSegments => {
+                formatter.write_str("revolution segment count must be between 3 and 256")
+            }
             Self::TooManyVertices => {
                 formatter.write_str("mesh exceeds the supported vertex index range")
             }
@@ -214,6 +227,118 @@ impl Mesh {
             triangles.push([front_a, back_a, back_b]);
             triangles.push([front_a, back_b, front_b]);
         }
+        Self::new(vertices, triangles)
+    }
+
+    /// Revolves a meridian profile around the local Z axis to create a capped mesh.
+    ///
+    /// Each profile station is `[radius, z]` in meters. Heights must be strictly
+    /// monotonic (ascending or descending), radii must be positive, and the profile
+    /// must stay away from the axis. The first and last rings receive planar caps.
+    /// The segment count controls circumferential tessellation.
+    pub fn revolved_profile(profile: &[[f64; 2]], segments: usize) -> Result<Self, GeometryError> {
+        if !(2..=MAX_REVOLUTION_PROFILE_POINTS).contains(&profile.len()) {
+            return Err(GeometryError::InvalidRevolutionProfile);
+        }
+        if !(3..=MAX_REVOLUTION_SEGMENTS).contains(&segments) {
+            return Err(GeometryError::InvalidRevolutionSegments);
+        }
+
+        for point in profile {
+            if !point[0].is_finite() || point[0] <= 0.0 || !point[1].is_finite() {
+                return Err(GeometryError::InvalidRevolutionProfile);
+            }
+        }
+
+        let ascending = profile[1][1] > profile[0][1];
+        for pair in profile.windows(2) {
+            let height_delta = pair[1][1] - pair[0][1];
+            if !height_delta.is_finite()
+                || height_delta.abs() <= 1.0e-10
+                || (height_delta > 0.0) != ascending
+            {
+                return Err(GeometryError::InvalidRevolutionProfile);
+            }
+        }
+
+        let ring_vertex_count = profile
+            .len()
+            .checked_mul(segments)
+            .ok_or(GeometryError::TooManyVertices)?;
+        let vertex_count = ring_vertex_count
+            .checked_add(2)
+            .ok_or(GeometryError::TooManyVertices)?;
+        if vertex_count > MAX_REVOLVED_VERTEX_COUNT || vertex_count > u32::MAX as usize {
+            return Err(GeometryError::TooManyVertices);
+        }
+
+        let side_triangle_count = (profile.len() - 1)
+            .checked_mul(segments)
+            .and_then(|value| value.checked_mul(2))
+            .ok_or(GeometryError::TooManyVertices)?;
+        let cap_triangle_count = segments
+            .checked_mul(2)
+            .ok_or(GeometryError::TooManyVertices)?;
+        let triangle_count = side_triangle_count
+            .checked_add(cap_triangle_count)
+            .ok_or(GeometryError::TooManyVertices)?;
+
+        let mut vertices = Vec::with_capacity(vertex_count);
+        for station in profile {
+            for segment in 0..segments {
+                let angle = std::f64::consts::TAU * segment as f64 / segments as f64;
+                vertices.push(Vec3::new(
+                    station[0] * angle.cos(),
+                    station[0] * angle.sin(),
+                    station[1],
+                ));
+            }
+        }
+        let start_center = ring_vertex_count as u32;
+        let end_center = start_center + 1;
+        vertices.push(Vec3::new(0.0, 0.0, profile[0][1]));
+        vertices.push(Vec3::new(0.0, 0.0, profile[profile.len() - 1][1]));
+
+        let mut triangles = Vec::with_capacity(triangle_count);
+        for station_index in 0..(profile.len() - 1) {
+            let start = station_index * segments;
+            let end = (station_index + 1) * segments;
+            for segment in 0..segments {
+                let next = (segment + 1) % segments;
+                let a = (start + segment) as u32;
+                let b = (start + next) as u32;
+                let c = (end + next) as u32;
+                let d = (end + segment) as u32;
+                if ascending {
+                    triangles.push([a, b, c]);
+                    triangles.push([a, c, d]);
+                } else {
+                    triangles.push([a, c, b]);
+                    triangles.push([a, d, c]);
+                }
+            }
+        }
+
+        let end_start = ((profile.len() - 1) * segments) as u32;
+        for segment in 0..segments {
+            let next = (segment + 1) % segments;
+            if ascending {
+                triangles.push([start_center, next as u32, segment as u32]);
+                triangles.push([
+                    end_center,
+                    end_start + segment as u32,
+                    end_start + next as u32,
+                ]);
+            } else {
+                triangles.push([start_center, segment as u32, next as u32]);
+                triangles.push([
+                    end_center,
+                    end_start + next as u32,
+                    end_start + segment as u32,
+                ]);
+            }
+        }
+
         Self::new(vertices, triangles)
     }
 
@@ -574,6 +699,83 @@ mod tests {
         assert_eq!(mesh.vertices().len(), 10);
         assert_eq!(mesh.triangles().len(), 16);
         mesh.validate().expect("valid mesh");
+    }
+
+    #[test]
+    fn revolved_profile_builds_a_closed_manifold_with_outward_winding() {
+        let profile = [[0.5, 0.0], [0.5, 0.8], [0.32, 1.0], [0.32, 1.5]];
+        let segments = 16;
+        let mesh = Mesh::revolved_profile(&profile, segments).expect("revolved profile");
+
+        assert_eq!(mesh.vertices().len(), profile.len() * segments + 2);
+        let side_triangle_count = (profile.len() - 1) * segments * 2;
+        assert_eq!(mesh.triangles().len(), side_triangle_count + segments * 2);
+        mesh.validate().expect("valid revolution");
+
+        let mut edge_incidence = std::collections::BTreeMap::new();
+        for triangle in mesh.triangles() {
+            for (a, b) in [
+                (triangle[0], triangle[1]),
+                (triangle[1], triangle[2]),
+                (triangle[2], triangle[0]),
+            ] {
+                let edge = if a < b { (a, b) } else { (b, a) };
+                *edge_incidence.entry(edge).or_insert(0_u32) += 1;
+            }
+        }
+        assert!(edge_incidence.values().all(|count| *count == 2));
+
+        let first = mesh.triangles()[0];
+        let first_normal = (mesh.vertices()[first[1] as usize]
+            - mesh.vertices()[first[0] as usize])
+            .cross(mesh.vertices()[first[2] as usize] - mesh.vertices()[first[0] as usize]);
+        assert!(first_normal.dot(Vec3::new(1.0, 0.0, 0.0)) > 0.0);
+
+        let bottom = mesh.triangles()[side_triangle_count];
+        let bottom_normal = (mesh.vertices()[bottom[1] as usize]
+            - mesh.vertices()[bottom[0] as usize])
+            .cross(mesh.vertices()[bottom[2] as usize] - mesh.vertices()[bottom[0] as usize]);
+        assert!(bottom_normal.z < 0.0);
+
+        let top = *mesh.triangles().last().expect("top cap");
+        let top_normal = (mesh.vertices()[top[1] as usize] - mesh.vertices()[top[0] as usize])
+            .cross(mesh.vertices()[top[2] as usize] - mesh.vertices()[top[0] as usize]);
+        assert!(top_normal.z > 0.0);
+
+        let bounds = mesh.bounds().expect("bounds");
+        assert_eq!(bounds.min.z, 0.0);
+        assert_eq!(bounds.max.z, 1.5);
+    }
+
+    #[test]
+    fn revolved_profile_accepts_descending_heights() {
+        let mesh =
+            Mesh::revolved_profile(&[[0.4, 1.0], [0.4, 0.0]], 12).expect("descending profile");
+        assert_eq!(mesh.vertices().len(), 26);
+        assert_eq!(mesh.triangles().len(), 48);
+        mesh.validate().expect("valid descending revolution");
+
+        let first = mesh.triangles()[0];
+        let first_normal = (mesh.vertices()[first[1] as usize]
+            - mesh.vertices()[first[0] as usize])
+            .cross(mesh.vertices()[first[2] as usize] - mesh.vertices()[first[0] as usize]);
+        assert!(first_normal.dot(Vec3::new(1.0, 0.0, 0.0)) > 0.0);
+    }
+
+    #[test]
+    fn revolved_profile_rejects_invalid_stations_and_segments() {
+        assert_eq!(
+            Mesh::revolved_profile(&[[0.0, 0.0], [0.5, 1.0]], 12),
+            Err(GeometryError::InvalidRevolutionProfile)
+        );
+        assert_eq!(
+            Mesh::revolved_profile(&[[0.5, 0.0], [0.5, 1.0], [0.4, 0.5]], 12),
+            Err(GeometryError::InvalidRevolutionProfile)
+        );
+        assert_eq!(
+            Mesh::revolved_profile(&[[0.5, 0.0], [0.5, 1.0]], 2),
+            Err(GeometryError::InvalidRevolutionSegments)
+        );
     }
 
     #[test]

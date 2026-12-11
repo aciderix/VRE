@@ -245,6 +245,20 @@ Example: create_stylized_fantasy_relic
 
 The agent should be able to stop after any stage, change the design, swap a component, or replace a recipe step with direct operations.
 
+### Profile-revolved components
+
+Use a `revolved_profile` geometry recipe for rotationally symmetric parts such as columns, shafts, pedestal bases, handles, vases, and turned ornament. Each station is `[radius, z]` in meters around the component's local Z axis. Supply 2–128 stations and 3–256 circumferential segments. Heights must be strictly increasing or strictly decreasing; radii must be positive. VRE creates a capped mesh and returns normal preview geometry metrics. The profile does not touch the axis, so pointed poles and open-ended surfaces are not part of this first version.
+
+Example geometry payload:
+
+```json
+{
+  "kind": "revolved_profile",
+  "profile": [[0.22, 0.0], [0.34, 0.12], [0.25, 0.82], [0.18, 1.0]],
+  "segments": 48
+}
+```
+
 ## 11. Asynchronous tasks
 
 Reconstruction, remeshing, high-resolution sculpting, baking, and rendering may take longer than a single tool call.
