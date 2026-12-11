@@ -302,7 +302,7 @@ impl VreMcpServer {
             return Self::encode_resource(
                 uri,
                 &json!({
-                    "format": "vre.agent_inspection",
+                    "format": "vre.project_inspection",
                     "schema_version": 1,
                     "revision": state.session.revision(),
                     "inspection": inspection,
@@ -647,6 +647,38 @@ mod tests {
         assert_eq!(node_value["format"], "vre.node_inspection");
         assert_eq!(node_value["scene_id"], 2);
         assert_eq!(node_value["node"]["id"], 3);
+    }
+
+    #[test]
+    fn full_project_resource_uses_its_own_versioned_envelope() {
+        let server = fixture_server();
+        let content = server
+            .read_resource_text(PROJECT_INSPECTION_URI)
+            .expect("project inspection");
+        let value: Value = serde_json::from_str(&content).expect("inspection JSON");
+
+        assert_eq!(value["format"], "vre.project_inspection");
+        assert_eq!(value["schema_version"], 1);
+        assert_eq!(value["inspection"]["schema_version"], 1);
+        assert_eq!(value["revision"], 0);
+    }
+
+    #[test]
+    fn operation_schema_is_available_as_a_json_resource() {
+        let server = fixture_server();
+        let content = server
+            .read_resource_text(OPERATION_SCHEMA_URI)
+            .expect("operation schema");
+        let schema: Value = serde_json::from_str(&content).expect("schema JSON");
+
+        assert_eq!(schema["title"], "VRE Agent Operation Request v1");
+        assert_eq!(schema["type"], "object");
+    }
+
+    #[test]
+    fn serialized_resource_payloads_are_bounded() {
+        let oversized = "x".repeat(MAX_MCP_RESOURCE_BYTES + 1);
+        assert!(VreMcpServer::encode_resource("vre://test/oversized", &oversized).is_err());
     }
 
     #[test]
