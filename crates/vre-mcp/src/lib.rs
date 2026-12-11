@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use vre_agent::{
     AgentOperationDocument, AgentOperationPlan, AgentOperationReceipt, AgentSession,
-    AgentUndoReceipt, inspect_project,
+    AgentUndoReceipt, inspect_project, summarize_project,
 };
 use vre_project::ProjectStore;
 
@@ -241,62 +241,26 @@ impl VreMcpServer {
             .lock_state()
             .map_err(|error| McpError::internal_error(error, None))?;
         let project = state.session.project();
-        let inspection = inspect_project(project)
-            .map_err(|error| McpError::internal_error(error.to_string(), None))?;
         let status = Self::status_snapshot(&state);
 
         if uri == PROJECT_SUMMARY_URI {
-            let scenes = inspection
-                .scenes
-                .iter()
-                .map(|scene| {
-                    json!({
-                        "id": scene.id,
-                        "node_count": scene.node_count,
-                        "asset_count": scene.asset_count,
-                        "component_count": scene.component_count,
-                        "mesh_count": scene.mesh_count,
-                        "vertex_count": scene.vertex_count,
-                        "triangle_count": scene.triangle_count,
-                    })
-                })
-                .collect::<Vec<_>>();
-            let totals = inspection.scenes.iter().fold(
-                (0_usize, 0_usize, 0_usize, 0_usize, 0_usize, 0_usize),
-                |totals, scene| {
-                    (
-                        totals.0 + scene.node_count,
-                        totals.1 + scene.asset_count,
-                        totals.2 + scene.component_count,
-                        totals.3 + scene.mesh_count,
-                        totals.4 + scene.vertex_count,
-                        totals.5 + scene.triangle_count,
-                    )
-                },
-            );
+            let overview = summarize_project(project)
+                .map_err(|error| McpError::internal_error(error.to_string(), None))?;
             return Self::encode_resource(
                 uri,
                 &json!({
                     "format": "vre.project_summary",
                     "schema_version": 1,
-                    "project": {
-                        "id": project.id().get(),
-                        "name": project.name(),
-                        "scene_count": project.scenes().len(),
-                    },
+                    "project": overview.project,
                     "session": status,
-                    "totals": {
-                        "node_count": totals.0,
-                        "asset_count": totals.1,
-                        "component_count": totals.2,
-                        "mesh_count": totals.3,
-                        "vertex_count": totals.4,
-                        "triangle_count": totals.5,
-                    },
-                    "scenes": scenes,
+                    "totals": overview.totals,
+                    "scenes": overview.scenes,
                 }),
             );
         }
+
+        let inspection = inspect_project(project)
+            .map_err(|error| McpError::internal_error(error.to_string(), None))?;
 
         if uri == PROJECT_INSPECTION_URI {
             return Self::encode_resource(
