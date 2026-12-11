@@ -25,6 +25,27 @@ impl EntityId {
     }
 }
 
+impl serde::Serialize for EntityId {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_u64(self.0)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for EntityId {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let value = <u64 as serde::Deserialize>::deserialize(deserializer)?;
+        Self::new(value).ok_or_else(|| {
+            <D::Error as serde::de::Error>::custom("entity identifier must be non-zero")
+        })
+    }
+}
+
 impl fmt::Display for EntityId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}", self.0)
@@ -77,7 +98,8 @@ impl Default for IdAllocator {
 }
 
 /// Three-dimensional vector using meters for positions and unitless values for directions.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Vec3 {
     /// X component.
     pub x: f64,
@@ -162,7 +184,8 @@ impl std::ops::Mul<f64> for Vec3 {
 }
 
 /// Unit quaternion stored in XYZW order.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Quat {
     /// X component.
     pub x: f64,
@@ -255,7 +278,8 @@ impl Default for Quat {
 }
 
 /// Local transform. Linear units are meters and scale must be positive on all axes.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Transform {
     /// Translation in meters.
     pub translation: Vec3,
