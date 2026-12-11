@@ -347,7 +347,7 @@ fn append_u32_data(binary: &mut Vec<u8>, values: &[u32]) -> Result<(usize, usize
 }
 
 fn align_binary(binary: &mut Vec<u8>) {
-    while binary.len() % 4 != 0 {
+    while !binary.len().is_multiple_of(4) {
         binary.push(0);
     }
 }
@@ -383,7 +383,7 @@ fn encode_glb(document: Value, mut binary: Vec<u8>) -> Result<Vec<u8>, ExportErr
         json_chunk.push(b' ');
     }
 
-    while binary.len() % 4 != 0 {
+    while !binary.len().is_multiple_of(4) {
         binary.push(0);
     }
 
