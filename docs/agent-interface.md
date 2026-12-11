@@ -139,7 +139,7 @@ The first stdio server exposes the following stable read resources:
 - `vre://scenes/{scene_id}`: focused inspection of one scene;
 - `vre://nodes/{node_id}`: focused inspection of one semantic node.
 
-Scene and node URIs use stable numeric project IDs, never viewport coordinates or list positions. Resource payloads are JSON and capped at 1 MB; large projects should be inspected progressively through scene and node resources. The same validated `vre-agent` inspection data powers the tool and resource surfaces.
+Scene and node URIs use stable numeric project IDs, never viewport coordinates or list positions. Their `AgentSession` inspection methods compute geometry metrics only for the requested scene or node; they do not build a full-project report first. Resource payloads are JSON and capped at 1 MB; large projects should be inspected progressively through scene and node resources. The project summary, full report, and targeted reports all use the same validated `vre-agent` domain model.
 
 The Rust SDK should expose typed data structures and operations for native Rust integrations. It should not require an MCP server to be running.
 
