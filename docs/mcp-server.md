@@ -51,7 +51,7 @@ Call get_operation_schema to retrieve the exact versioned contract before
 constructing an operation document. preview_operation and apply_operation
 accept a document object matching that schema. It remains the source of truth
 for operation request fields and bounds. Coordinates and
-dimensions are in meters. The `revolved_profile` recipe describes ordered
+dimensions are in meters. The `bezier_patch` geometry recipe accepts exactly 16 finite control points in row-major order (four V rows by four U columns), plus bounded U/V subdivision counts from 2 to 128. It creates one open triangle surface; it does not automatically thicken, close, or weld adjacent patches. The `revolved_profile` recipe describes ordered
 `[radius, z]` stations around the component's local Z axis, with 2–128 stations
 and 3–256 radial segments. It creates a capped mesh; radii must be positive
 and station heights strictly monotonic.

@@ -86,7 +86,7 @@ Use curves for cables, trim, borders, seams, decorative paths, architectural mol
 Use parameters and feature graphs for repeated construction, symmetry, radial patterns, architectural systems, measured forms, and editable assemblies.
 
 ### Precise surface methods
-Keep room for NURBS or patch-based surfaces where smooth controlled transitions and precise geometry justify the complexity.
+Use bounded bicubic Bézier patches for smooth controlled open surfaces and transitions. Each patch is defined by a 4×4 control net and explicit U/V tessellation. Keep room for NURBS and multi-patch continuity tools where smooth controlled transitions and precise geometry justify the additional complexity. A single patch does not imply a closed solid; seams, thickness, and continuity must be authored explicitly.
 
 ### Representation transitions
 Every conversion should record:
