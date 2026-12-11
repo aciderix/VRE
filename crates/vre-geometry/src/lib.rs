@@ -7,7 +7,8 @@ use vre_core::{Mat4, Transform, Vec3};
 const AREA_EPSILON_SQUARED: f64 = 1.0e-20;
 
 /// A triangle mesh using zero-based vertex indices.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Mesh {
     vertices: Vec<Vec3>,
     triangles: Vec<[u32; 3]>,
