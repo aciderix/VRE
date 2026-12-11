@@ -20,7 +20,9 @@ impl EntityId {
 
     /// Returns the raw numeric value.
     #[must_use]
-    pub const fn get(self) -> u64 { self.0 }
+    pub const fn get(self) -> u64 {
+        self.0
+    }
 }
 
 impl fmt::Display for EntityId {
@@ -44,12 +46,16 @@ impl std::error::Error for IdExhausted {}
 /// Simple deterministic allocator. A project loader can later reserve IDs beyond
 /// the largest identifier already present in a persisted project.
 #[derive(Clone, Debug)]
-pub struct IdAllocator { next: u64 }
+pub struct IdAllocator {
+    next: u64,
+}
 
 impl IdAllocator {
     /// Creates an allocator whose first identifier is 1.
     #[must_use]
-    pub const fn new() -> Self { Self { next: 1 } }
+    pub const fn new() -> Self {
+        Self { next: 1 }
+    }
 
     /// Allocates the next identifier.
     pub fn allocate(&mut self) -> Result<EntityId, IdExhausted> {
@@ -65,7 +71,9 @@ impl IdAllocator {
 }
 
 impl Default for IdAllocator {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 /// Three-dimensional vector using meters for positions and unitless values for directions.
@@ -82,7 +90,9 @@ pub struct Vec3 {
 impl Vec3 {
     /// Creates a vector.
     #[must_use]
-    pub const fn new(x: f64, y: f64, z: f64) -> Self { Self { x, y, z } }
+    pub const fn new(x: f64, y: f64, z: f64) -> Self {
+        Self { x, y, z }
+    }
 
     /// Zero vector.
     pub const ZERO: Self = Self::new(0.0, 0.0, 0.0);
@@ -119,7 +129,9 @@ impl Vec3 {
 
     /// Squared vector length.
     #[must_use]
-    pub const fn length_squared(self) -> f64 { self.dot(self) }
+    pub const fn length_squared(self) -> f64 {
+        self.dot(self)
+    }
 }
 
 impl Add for Vec3 {
@@ -130,7 +142,9 @@ impl Add for Vec3 {
 }
 
 impl AddAssign for Vec3 {
-    fn add_assign(&mut self, rhs: Self) { *self = *self + rhs; }
+    fn add_assign(&mut self, rhs: Self) {
+        *self = *self + rhs;
+    }
 }
 
 impl Sub for Vec3 {
@@ -162,20 +176,36 @@ pub struct Quat {
 
 impl Quat {
     /// Identity rotation.
-    pub const IDENTITY: Self = Self { x: 0.0, y: 0.0, z: 0.0, w: 1.0 };
+    pub const IDENTITY: Self = Self {
+        x: 0.0,
+        y: 0.0,
+        z: 0.0,
+        w: 1.0,
+    };
 
     /// Creates a quaternion without normalizing it.
     #[must_use]
-    pub const fn new(x: f64, y: f64, z: f64, w: f64) -> Self { Self { x, y, z, w } }
+    pub const fn new(x: f64, y: f64, z: f64, w: f64) -> Self {
+        Self { x, y, z, w }
+    }
 
     /// Creates a normalized axis-angle rotation.
     pub fn from_axis_angle(axis: Vec3, radians: f64) -> Option<Self> {
-        if !axis.is_finite() || !radians.is_finite() { return None; }
+        if !axis.is_finite() || !radians.is_finite() {
+            return None;
+        }
         let length = axis.length_squared().sqrt();
-        if length <= f64::EPSILON { return None; }
+        if length <= f64::EPSILON {
+            return None;
+        }
         let half = radians * 0.5;
         let scale = half.sin() / length;
-        Some(Self::new(axis.x * scale, axis.y * scale, axis.z * scale, half.cos()))
+        Some(Self::new(
+            axis.x * scale,
+            axis.y * scale,
+            axis.z * scale,
+            half.cos(),
+        ))
     }
 
     /// Returns true when this quaternion is finite and approximately unit length.
@@ -194,11 +224,18 @@ impl Quat {
             self.w * rhs.z + self.x * rhs.y - self.y * rhs.x + self.z * rhs.w,
             self.w * rhs.w - self.x * rhs.x - self.y * rhs.y - self.z * rhs.z,
         );
-        let norm = (result.x * result.x + result.y * result.y + result.z * result.z + result.w * result.w).sqrt();
+        let norm =
+            (result.x * result.x + result.y * result.y + result.z * result.z + result.w * result.w)
+                .sqrt();
         if norm <= f64::EPSILON || !norm.is_finite() {
             Self::IDENTITY
         } else {
-            Self::new(result.x / norm, result.y / norm, result.z / norm, result.w / norm)
+            Self::new(
+                result.x / norm,
+                result.y / norm,
+                result.z / norm,
+                result.w / norm,
+            )
         }
     }
 
@@ -212,7 +249,9 @@ impl Quat {
 }
 
 impl Default for Quat {
-    fn default() -> Self { Self::IDENTITY }
+    fn default() -> Self {
+        Self::IDENTITY
+    }
 }
 
 /// Local transform. Linear units are meters and scale must be positive on all axes.
@@ -266,7 +305,9 @@ impl Transform {
 }
 
 impl Default for Transform {
-    fn default() -> Self { Self::IDENTITY }
+    fn default() -> Self {
+        Self::IDENTITY
+    }
 }
 
 /// Transform validation failure.
@@ -285,7 +326,9 @@ impl fmt::Display for TransformError {
         match self {
             Self::NonFinite => formatter.write_str("transform contains a non-finite value"),
             Self::NonPositiveScale => formatter.write_str("transform scale must be positive"),
-            Self::InvalidRotation => formatter.write_str("rotation must be a normalized quaternion"),
+            Self::InvalidRotation => {
+                formatter.write_str("rotation must be a normalized quaternion")
+            }
         }
     }
 }
@@ -323,7 +366,10 @@ mod tests {
             rotation: Quat::IDENTITY,
             scale: Vec3::new(2.0, 1.0, 1.0),
         };
-        assert_eq!(transform.transform_point(Vec3::new(1.0, 0.0, 0.0)), Vec3::new(4.0, 0.0, 0.0));
+        assert_eq!(
+            transform.transform_point(Vec3::new(1.0, 0.0, 0.0)),
+            Vec3::new(4.0, 0.0, 0.0)
+        );
     }
 
     #[test]
@@ -337,10 +383,8 @@ mod tests {
 
     #[test]
     fn quaternion_rotates_vector() {
-        let rotation = Quat::from_axis_angle(
-            Vec3::new(0.0, 0.0, 1.0),
-            std::f64::consts::FRAC_PI_2,
-        ).expect("valid axis-angle");
+        let rotation = Quat::from_axis_angle(Vec3::new(0.0, 0.0, 1.0), std::f64::consts::FRAC_PI_2)
+            .expect("valid axis-angle");
         let rotated = rotation.rotate(Vec3::new(1.0, 0.0, 0.0));
         assert!(rotated.x.abs() < 1.0e-10);
         assert!((rotated.y - 1.0).abs() < 1.0e-10);

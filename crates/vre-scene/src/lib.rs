@@ -37,38 +37,61 @@ impl SceneNode {
         transform: Transform,
         mesh: Option<Mesh>,
     ) -> Self {
-        Self { id, name: name.into(), kind, parent, transform, mesh }
+        Self {
+            id,
+            name: name.into(),
+            kind,
+            parent,
+            transform,
+            mesh,
+        }
     }
 
     /// Stable node identifier.
     #[must_use]
-    pub const fn id(&self) -> EntityId { self.id }
+    pub const fn id(&self) -> EntityId {
+        self.id
+    }
 
     /// Human-readable semantic name.
     #[must_use]
-    pub fn name(&self) -> &str { &self.name }
+    pub fn name(&self) -> &str {
+        &self.name
+    }
 
     /// Node role.
     #[must_use]
-    pub const fn kind(&self) -> NodeKind { self.kind }
+    pub const fn kind(&self) -> NodeKind {
+        self.kind
+    }
 
     /// Parent node ID.
     #[must_use]
-    pub const fn parent(&self) -> Option<EntityId> { self.parent }
+    pub const fn parent(&self) -> Option<EntityId> {
+        self.parent
+    }
 
     /// Local transform.
     #[must_use]
-    pub const fn transform(&self) -> Transform { self.transform }
+    pub const fn transform(&self) -> Transform {
+        self.transform
+    }
 
     /// Optional local mesh.
     #[must_use]
-    pub fn mesh(&self) -> Option<&Mesh> { self.mesh.as_ref() }
+    pub fn mesh(&self) -> Option<&Mesh> {
+        self.mesh.as_ref()
+    }
 
     /// Mutable local transform for validated domain operations.
-    pub fn transform_mut(&mut self) -> &mut Transform { &mut self.transform }
+    pub fn transform_mut(&mut self) -> &mut Transform {
+        &mut self.transform
+    }
 
     /// Mutable semantic name for validated domain operations.
-    pub fn name_mut(&mut self) -> &mut String { &mut self.name }
+    pub fn name_mut(&mut self) -> &mut String {
+        &mut self.name
+    }
 }
 
 /// Scene graph and its project-stable identity.
@@ -107,9 +130,13 @@ impl fmt::Display for SceneError {
             Self::InvalidParent(id) => write!(formatter, "node {id} cannot be used as a parent"),
             Self::AssetCannotHaveParent => formatter.write_str("asset nodes must be scene roots"),
             Self::EmptyName => formatter.write_str("node name cannot be empty"),
-            Self::InvalidTransform(message) => write!(formatter, "invalid node transform: {message}"),
+            Self::InvalidTransform(message) => {
+                write!(formatter, "invalid node transform: {message}")
+            }
             Self::InvalidMesh(message) => write!(formatter, "invalid node mesh: {message}"),
-            Self::HierarchyCycle(id) => write!(formatter, "hierarchy contains a cycle at node {id}"),
+            Self::HierarchyCycle(id) => {
+                write!(formatter, "hierarchy contains a cycle at node {id}")
+            }
         }
     }
 }
@@ -117,21 +144,32 @@ impl fmt::Display for SceneError {
 impl std::error::Error for SceneError {}
 
 impl From<TransformError> for SceneError {
-    fn from(value: TransformError) -> Self { Self::InvalidTransform(value.to_string()) }
+    fn from(value: TransformError) -> Self {
+        Self::InvalidTransform(value.to_string())
+    }
 }
 
 impl From<GeometryError> for SceneError {
-    fn from(value: GeometryError) -> Self { Self::InvalidMesh(value.to_string()) }
+    fn from(value: GeometryError) -> Self {
+        Self::InvalidMesh(value.to_string())
+    }
 }
 
 impl Scene {
     /// Creates an empty scene with a stable identifier.
     #[must_use]
-    pub fn new(id: EntityId) -> Self { Self { id, nodes: BTreeMap::new() } }
+    pub fn new(id: EntityId) -> Self {
+        Self {
+            id,
+            nodes: BTreeMap::new(),
+        }
+    }
 
     /// Scene identifier.
     #[must_use]
-    pub const fn id(&self) -> EntityId { self.id }
+    pub const fn id(&self) -> EntityId {
+        self.id
+    }
 
     /// Inserts a top-level asset node.
     pub fn add_asset(
@@ -140,7 +178,14 @@ impl Scene {
         name: impl Into<String>,
         transform: Transform,
     ) -> Result<(), SceneError> {
-        self.insert_node(SceneNode::new(id, name, NodeKind::Asset, None, transform, None))
+        self.insert_node(SceneNode::new(
+            id,
+            name,
+            NodeKind::Asset,
+            None,
+            transform,
+            None,
+        ))
     }
 
     /// Inserts a mesh-backed component under an existing asset or component.
@@ -153,22 +198,38 @@ impl Scene {
         mesh: Mesh,
     ) -> Result<(), SceneError> {
         self.insert_node(SceneNode::new(
-            id, name, NodeKind::Component, Some(parent), transform, Some(mesh),
+            id,
+            name,
+            NodeKind::Component,
+            Some(parent),
+            transform,
+            Some(mesh),
         ))
     }
 
     /// Inserts a prebuilt node after checking its structural invariants.
     pub fn insert_node(&mut self, node: SceneNode) -> Result<(), SceneError> {
-        if self.nodes.contains_key(&node.id) { return Err(SceneError::DuplicateNode(node.id)); }
-        if node.name.trim().is_empty() { return Err(SceneError::EmptyName); }
+        if self.nodes.contains_key(&node.id) {
+            return Err(SceneError::DuplicateNode(node.id));
+        }
+        if node.name.trim().is_empty() {
+            return Err(SceneError::EmptyName);
+        }
         node.transform.validate()?;
-        if let Some(mesh) = &node.mesh { mesh.validate()?; }
+        if let Some(mesh) = &node.mesh {
+            mesh.validate()?;
+        }
         match node.kind {
-            NodeKind::Asset if node.parent.is_some() => return Err(SceneError::AssetCannotHaveParent),
+            NodeKind::Asset if node.parent.is_some() => {
+                return Err(SceneError::AssetCannotHaveParent);
+            }
             NodeKind::Asset => {}
             NodeKind::Component => {
                 let parent = node.parent.ok_or(SceneError::InvalidParent(node.id))?;
-                let parent_node = self.nodes.get(&parent).ok_or(SceneError::MissingNode(parent))?;
+                let parent_node = self
+                    .nodes
+                    .get(&parent)
+                    .ok_or(SceneError::MissingNode(parent))?;
                 if !matches!(parent_node.kind, NodeKind::Asset | NodeKind::Component) {
                     return Err(SceneError::InvalidParent(parent));
                 }
@@ -180,7 +241,9 @@ impl Scene {
 
     /// Returns a node by stable ID.
     #[must_use]
-    pub fn node(&self, id: EntityId) -> Option<&SceneNode> { self.nodes.get(&id) }
+    pub fn node(&self, id: EntityId) -> Option<&SceneNode> {
+        self.nodes.get(&id)
+    }
 
     /// Returns a mutable node by stable ID.
     pub fn node_mut(&mut self, id: EntityId) -> Result<&mut SceneNode, SceneError> {
@@ -188,48 +251,71 @@ impl Scene {
     }
 
     /// Iterates nodes in stable ID order.
-    pub fn nodes(&self) -> impl Iterator<Item = &SceneNode> { self.nodes.values() }
+    pub fn nodes(&self) -> impl Iterator<Item = &SceneNode> {
+        self.nodes.values()
+    }
 
     /// Iterates direct children of a node.
     pub fn children(&self, parent: EntityId) -> impl Iterator<Item = &SceneNode> {
-        self.nodes.values().filter(move |node| node.parent == Some(parent))
+        self.nodes
+            .values()
+            .filter(move |node| node.parent == Some(parent))
     }
 
     /// Number of nodes in the scene.
     #[must_use]
-    pub fn node_count(&self) -> usize { self.nodes.len() }
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
 
     /// Number of top-level assets.
     #[must_use]
     pub fn asset_count(&self) -> usize {
-        self.nodes.values().filter(|node| node.kind == NodeKind::Asset).count()
+        self.nodes
+            .values()
+            .filter(|node| node.kind == NodeKind::Asset)
+            .count()
     }
 
     /// Number of component nodes.
     #[must_use]
     pub fn component_count(&self) -> usize {
-        self.nodes.values().filter(|node| node.kind == NodeKind::Component).count()
+        self.nodes
+            .values()
+            .filter(|node| node.kind == NodeKind::Component)
+            .count()
     }
 
     /// Resolves the transform from scene space to the node's local space.
     pub fn world_transform(&self, id: EntityId) -> Result<Transform, SceneError> {
         let node = self.nodes.get(&id).ok_or(SceneError::MissingNode(id))?;
-        let Some(parent) = node.parent else { return Ok(node.transform) };
+        let Some(parent) = node.parent else {
+            return Ok(node.transform);
+        };
         Ok(self.world_transform(parent)?.compose(node.transform))
     }
 
     /// Rechecks the complete hierarchy and all attached meshes.
     pub fn validate(&self) -> Result<(), SceneError> {
         for node in self.nodes.values() {
-            if node.name.trim().is_empty() { return Err(SceneError::EmptyName); }
+            if node.name.trim().is_empty() {
+                return Err(SceneError::EmptyName);
+            }
             node.transform.validate()?;
-            if let Some(mesh) = &node.mesh { mesh.validate()?; }
+            if let Some(mesh) = &node.mesh {
+                mesh.validate()?;
+            }
             match node.kind {
-                NodeKind::Asset if node.parent.is_some() => return Err(SceneError::AssetCannotHaveParent),
+                NodeKind::Asset if node.parent.is_some() => {
+                    return Err(SceneError::AssetCannotHaveParent);
+                }
                 NodeKind::Asset => {}
                 NodeKind::Component => {
                     let parent = node.parent.ok_or(SceneError::InvalidParent(node.id))?;
-                    let parent_node = self.nodes.get(&parent).ok_or(SceneError::MissingNode(parent))?;
+                    let parent_node = self
+                        .nodes
+                        .get(&parent)
+                        .ok_or(SceneError::MissingNode(parent))?;
                     if !matches!(parent_node.kind, NodeKind::Asset | NodeKind::Component) {
                         return Err(SceneError::InvalidParent(parent));
                     }
@@ -254,15 +340,25 @@ mod tests {
     use vre_core::Vec3;
     use vre_geometry::Mesh;
 
-    fn id(value: u64) -> EntityId { EntityId::new(value).expect("nonzero ID") }
+    fn id(value: u64) -> EntityId {
+        EntityId::new(value).expect("nonzero ID")
+    }
 
     #[test]
     fn scene_accepts_asset_with_mesh_component() {
         let mut scene = Scene::new(id(1));
-        scene.add_asset(id(2), "relic", Transform::IDENTITY).expect("asset");
-        scene.add_component(
-            id(3), id(2), "blade", Transform::IDENTITY, Mesh::cuboid(Vec3::ONE).expect("mesh"),
-        ).expect("component");
+        scene
+            .add_asset(id(2), "relic", Transform::IDENTITY)
+            .expect("asset");
+        scene
+            .add_component(
+                id(3),
+                id(2),
+                "blade",
+                Transform::IDENTITY,
+                Mesh::cuboid(Vec3::ONE).expect("mesh"),
+            )
+            .expect("component");
         scene.validate().expect("valid scene");
         assert_eq!(scene.asset_count(), 1);
         assert_eq!(scene.component_count(), 1);
@@ -272,7 +368,11 @@ mod tests {
     fn component_requires_existing_parent() {
         let mut scene = Scene::new(id(1));
         let result = scene.add_component(
-            id(3), id(2), "part", Transform::IDENTITY, Mesh::cuboid(Vec3::ONE).expect("mesh"),
+            id(3),
+            id(2),
+            "part",
+            Transform::IDENTITY,
+            Mesh::cuboid(Vec3::ONE).expect("mesh"),
         );
         assert!(matches!(result, Err(SceneError::MissingNode(_))));
     }
@@ -280,7 +380,9 @@ mod tests {
     #[test]
     fn duplicate_ids_are_rejected() {
         let mut scene = Scene::new(id(1));
-        scene.add_asset(id(2), "first", Transform::IDENTITY).expect("first");
+        scene
+            .add_asset(id(2), "first", Transform::IDENTITY)
+            .expect("first");
         assert_eq!(
             scene.add_asset(id(2), "second", Transform::IDENTITY),
             Err(SceneError::DuplicateNode(id(2)))
@@ -290,16 +392,33 @@ mod tests {
     #[test]
     fn world_transform_composes_parent_and_child() {
         let mut scene = Scene::new(id(1));
-        scene.add_asset(id(2), "asset", Transform {
-            translation: Vec3::new(1.0, 0.0, 0.0), ..Transform::IDENTITY
-        }).expect("asset");
-        scene.add_component(
-            id(3), id(2), "part",
-            Transform { translation: Vec3::new(0.0, 2.0, 0.0), ..Transform::IDENTITY },
-            Mesh::cuboid(Vec3::ONE).expect("mesh"),
-        ).expect("part");
+        scene
+            .add_asset(
+                id(2),
+                "asset",
+                Transform {
+                    translation: Vec3::new(1.0, 0.0, 0.0),
+                    ..Transform::IDENTITY
+                },
+            )
+            .expect("asset");
+        scene
+            .add_component(
+                id(3),
+                id(2),
+                "part",
+                Transform {
+                    translation: Vec3::new(0.0, 2.0, 0.0),
+                    ..Transform::IDENTITY
+                },
+                Mesh::cuboid(Vec3::ONE).expect("mesh"),
+            )
+            .expect("part");
         assert_eq!(
-            scene.world_transform(id(3)).expect("world transform").translation,
+            scene
+                .world_transform(id(3))
+                .expect("world transform")
+                .translation,
             Vec3::new(1.0, 2.0, 0.0)
         );
     }

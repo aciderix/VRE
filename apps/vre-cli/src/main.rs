@@ -36,7 +36,10 @@ fn run() -> Result<(), String> {
             if let Some(path) = output_path {
                 let obj = export_obj(&scene)?;
                 let target = Path::new(&path);
-                if let Some(parent) = target.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+                if let Some(parent) = target
+                    .parent()
+                    .filter(|parent| !parent.as_os_str().is_empty())
+                {
                     fs::create_dir_all(parent).map_err(|error| error.to_string())?;
                 }
                 fs::write(target, obj).map_err(|error| error.to_string())?;
@@ -48,7 +51,8 @@ fn run() -> Result<(), String> {
             scene.validate().map_err(|error| error.to_string())?;
             println!(
                 "PASS: {} nodes, {} components, all attached meshes valid",
-                scene.node_count(), scene.component_count()
+                scene.node_count(),
+                scene.component_count()
             );
         }
         other => {

@@ -52,12 +52,23 @@ impl fmt::Display for GeometryError {
             Self::NoTriangles => formatter.write_str("a mesh needs at least one triangle"),
             Self::NonFiniteVertex { index } => write!(formatter, "vertex {index} is not finite"),
             Self::IndexOutOfBounds { triangle, vertex } => {
-                write!(formatter, "triangle {triangle} references missing vertex {vertex}")
+                write!(
+                    formatter,
+                    "triangle {triangle} references missing vertex {vertex}"
+                )
             }
-            Self::DegenerateTriangle { triangle } => write!(formatter, "triangle {triangle} is degenerate"),
-            Self::InvalidDimensions => formatter.write_str("dimensions must be finite and positive"),
-            Self::InvalidPolygon => formatter.write_str("polygon must be simple, convex, and have nonzero area"),
-            Self::TooManyVertices => formatter.write_str("mesh exceeds the supported vertex index range"),
+            Self::DegenerateTriangle { triangle } => {
+                write!(formatter, "triangle {triangle} is degenerate")
+            }
+            Self::InvalidDimensions => {
+                formatter.write_str("dimensions must be finite and positive")
+            }
+            Self::InvalidPolygon => {
+                formatter.write_str("polygon must be simple, convex, and have nonzero area")
+            }
+            Self::TooManyVertices => {
+                formatter.write_str("mesh exceeds the supported vertex index range")
+            }
             Self::InvalidTransform(message) => write!(formatter, "invalid transform: {message}"),
         }
     }
@@ -68,7 +79,10 @@ impl std::error::Error for GeometryError {}
 impl Mesh {
     /// Creates a mesh and validates all vertices and triangle indices.
     pub fn new(vertices: Vec<Vec3>, triangles: Vec<[u32; 3]>) -> Result<Self, GeometryError> {
-        let mesh = Self { vertices, triangles };
+        let mesh = Self {
+            vertices,
+            triangles,
+        };
         mesh.validate()?;
         Ok(mesh)
     }
@@ -90,12 +104,18 @@ impl Mesh {
             Vec3::new(-half.x, half.y, half.z),
         ];
         let triangles = vec![
-            [0, 2, 1], [0, 3, 2],
-            [4, 5, 6], [4, 6, 7],
-            [0, 1, 5], [0, 5, 4],
-            [1, 2, 6], [1, 6, 5],
-            [2, 3, 7], [2, 7, 6],
-            [3, 0, 4], [3, 4, 7],
+            [0, 2, 1],
+            [0, 3, 2],
+            [4, 5, 6],
+            [4, 6, 7],
+            [0, 1, 5],
+            [0, 5, 4],
+            [1, 2, 6],
+            [1, 6, 5],
+            [2, 3, 7],
+            [2, 7, 6],
+            [3, 0, 4],
+            [3, 4, 7],
         ];
         Self::new(vertices, triangles)
     }
@@ -109,7 +129,10 @@ impl Mesh {
             return Err(GeometryError::InvalidPolygon);
         }
         let mut polygon = points.to_vec();
-        if polygon.iter().any(|point| !point[0].is_finite() || !point[1].is_finite()) {
+        if polygon
+            .iter()
+            .any(|point| !point[0].is_finite() || !point[1].is_finite())
+        {
             return Err(GeometryError::InvalidPolygon);
         }
 
@@ -129,15 +152,21 @@ impl Mesh {
             let b = polygon[(index + 1) % polygon.len()];
             let c = polygon[(index + 2) % polygon.len()];
             let cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
-            if cross.abs() <= 1.0e-10 { continue; }
+            if cross.abs() <= 1.0e-10 {
+                continue;
+            }
             let sign = if cross > 0.0 { 1 } else { -1 };
             if turn_sign != 0 && turn_sign != sign {
                 return Err(GeometryError::InvalidPolygon);
             }
             turn_sign = sign;
         }
-        if turn_sign == 0 { return Err(GeometryError::InvalidPolygon); }
-        if twice_area < 0.0 { polygon.reverse(); }
+        if turn_sign == 0 {
+            return Err(GeometryError::InvalidPolygon);
+        }
+        if twice_area < 0.0 {
+            polygon.reverse();
+        }
 
         let count = polygon.len();
         if count.checked_mul(2).is_none() || count * 2 > u32::MAX as usize {
@@ -145,13 +174,21 @@ impl Mesh {
         }
         let half_depth = depth * 0.5;
         let mut vertices = Vec::with_capacity(count * 2);
-        for point in &polygon { vertices.push(Vec3::new(point[0], point[1], half_depth)); }
-        for point in &polygon { vertices.push(Vec3::new(point[0], point[1], -half_depth)); }
+        for point in &polygon {
+            vertices.push(Vec3::new(point[0], point[1], half_depth));
+        }
+        for point in &polygon {
+            vertices.push(Vec3::new(point[0], point[1], -half_depth));
+        }
 
         let mut triangles = Vec::with_capacity(count * 4 - 4);
         for index in 1..(count - 1) {
             triangles.push([0, index as u32, (index + 1) as u32]);
-            triangles.push([count as u32, (count + index + 1) as u32, (count + index) as u32]);
+            triangles.push([
+                count as u32,
+                (count + index + 1) as u32,
+                (count + index) as u32,
+            ]);
         }
         for index in 0..count {
             let next = (index + 1) % count;
@@ -167,17 +204,24 @@ impl Mesh {
 
     /// Returns the vertex array.
     #[must_use]
-    pub fn vertices(&self) -> &[Vec3] { &self.vertices }
+    pub fn vertices(&self) -> &[Vec3] {
+        &self.vertices
+    }
 
     /// Returns the triangle index array.
     #[must_use]
-    pub fn triangles(&self) -> &[[u32; 3]] { &self.triangles }
+    pub fn triangles(&self) -> &[[u32; 3]] {
+        &self.triangles
+    }
 
     /// Returns the axis-aligned bounds.
     #[must_use]
     pub fn bounds(&self) -> Option<Bounds3> {
         let first = *self.vertices.first()?;
-        let mut bounds = Bounds3 { min: first, max: first };
+        let mut bounds = Bounds3 {
+            min: first,
+            max: first,
+        };
         for vertex in self.vertices.iter().skip(1) {
             bounds.min.x = bounds.min.x.min(vertex.x);
             bounds.min.y = bounds.min.y.min(vertex.y);
@@ -191,10 +235,16 @@ impl Mesh {
 
     /// Validates vertices, indices, and non-degenerate triangles.
     pub fn validate(&self) -> Result<(), GeometryError> {
-        if self.vertices.len() < 3 { return Err(GeometryError::TooFewVertices); }
-        if self.triangles.is_empty() { return Err(GeometryError::NoTriangles); }
+        if self.vertices.len() < 3 {
+            return Err(GeometryError::TooFewVertices);
+        }
+        if self.triangles.is_empty() {
+            return Err(GeometryError::NoTriangles);
+        }
         for (index, vertex) in self.vertices.iter().enumerate() {
-            if !vertex.is_finite() { return Err(GeometryError::NonFiniteVertex { index }); }
+            if !vertex.is_finite() {
+                return Err(GeometryError::NonFiniteVertex { index });
+            }
         }
         for (triangle_index, triangle) in self.triangles.iter().enumerate() {
             for vertex_index in triangle {
@@ -209,7 +259,9 @@ impl Mesh {
             let b = self.vertices[triangle[1] as usize];
             let c = self.vertices[triangle[2] as usize];
             if (b - a).cross(c - a).length_squared() <= AREA_EPSILON_SQUARED {
-                return Err(GeometryError::DegenerateTriangle { triangle: triangle_index });
+                return Err(GeometryError::DegenerateTriangle {
+                    triangle: triangle_index,
+                });
             }
         }
         Ok(())
@@ -217,8 +269,12 @@ impl Mesh {
 
     /// Returns a transformed copy of this mesh.
     pub fn transformed(&self, transform: Transform) -> Result<Self, GeometryError> {
-        transform.validate().map_err(|error| GeometryError::InvalidTransform(error.to_string()))?;
-        let vertices = self.vertices.iter()
+        transform
+            .validate()
+            .map_err(|error| GeometryError::InvalidTransform(error.to_string()))?;
+        let vertices = self
+            .vertices
+            .iter()
             .map(|vertex| transform.transform_point(*vertex))
             .collect();
         Self::new(vertices, self.triangles.clone())
@@ -226,18 +282,28 @@ impl Mesh {
 
     /// Merges two meshes without changing either source mesh.
     pub fn merged(&self, other: &Self) -> Result<Self, GeometryError> {
-        let offset = u32::try_from(self.vertices.len()).map_err(|_| GeometryError::TooManyVertices)?;
-        let total = self.vertices.len().checked_add(other.vertices.len())
+        let offset =
+            u32::try_from(self.vertices.len()).map_err(|_| GeometryError::TooManyVertices)?;
+        let total = self
+            .vertices
+            .len()
+            .checked_add(other.vertices.len())
             .ok_or(GeometryError::TooManyVertices)?;
-        if total > u32::MAX as usize { return Err(GeometryError::TooManyVertices); }
+        if total > u32::MAX as usize {
+            return Err(GeometryError::TooManyVertices);
+        }
         let mut vertices = Vec::with_capacity(total);
         vertices.extend_from_slice(&self.vertices);
         vertices.extend_from_slice(&other.vertices);
         let mut triangles = Vec::with_capacity(self.triangles.len() + other.triangles.len());
         triangles.extend_from_slice(&self.triangles);
-        triangles.extend(other.triangles.iter().map(|triangle| [
-            triangle[0] + offset, triangle[1] + offset, triangle[2] + offset,
-        ]));
+        triangles.extend(other.triangles.iter().map(|triangle| {
+            [
+                triangle[0] + offset,
+                triangle[1] + offset,
+                triangle[2] + offset,
+            ]
+        }));
         Self::new(vertices, triangles)
     }
 }
@@ -251,10 +317,13 @@ mod tests {
         let mesh = Mesh::cuboid(Vec3::new(2.0, 4.0, 6.0)).expect("valid cuboid");
         assert_eq!(mesh.vertices().len(), 8);
         assert_eq!(mesh.triangles().len(), 12);
-        assert_eq!(mesh.bounds(), Some(Bounds3 {
-            min: Vec3::new(-1.0, -2.0, -3.0),
-            max: Vec3::new(1.0, 2.0, 3.0),
-        }));
+        assert_eq!(
+            mesh.bounds(),
+            Some(Bounds3 {
+                min: Vec3::new(-1.0, -2.0, -3.0),
+                max: Vec3::new(1.0, 2.0, 3.0),
+            })
+        );
     }
 
     #[test]
@@ -262,7 +331,8 @@ mod tests {
         let mesh = Mesh::extruded_polygon_xy(
             &[[-1.0, 0.0], [1.0, 0.0], [0.8, 2.0], [0.0, 3.0], [-0.8, 2.0]],
             0.2,
-        ).expect("convex profile");
+        )
+        .expect("convex profile");
         assert_eq!(mesh.vertices().len(), 10);
         assert_eq!(mesh.triangles().len(), 16);
         mesh.validate().expect("valid mesh");
@@ -270,10 +340,9 @@ mod tests {
 
     #[test]
     fn clockwise_polygon_is_accepted() {
-        let mesh = Mesh::extruded_polygon_xy(
-            &[[-1.0, 0.0], [-0.8, 2.0], [0.8, 2.0], [1.0, 0.0]],
-            0.1,
-        ).expect("clockwise profile");
+        let mesh =
+            Mesh::extruded_polygon_xy(&[[-1.0, 0.0], [-0.8, 2.0], [0.8, 2.0], [1.0, 0.0]], 0.1)
+                .expect("clockwise profile");
         mesh.validate().expect("valid mesh");
     }
 
@@ -289,10 +358,17 @@ mod tests {
     #[test]
     fn invalid_triangle_index_is_rejected() {
         let result = Mesh::new(
-            vec![Vec3::ZERO, Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0)],
+            vec![
+                Vec3::ZERO,
+                Vec3::new(1.0, 0.0, 0.0),
+                Vec3::new(0.0, 1.0, 0.0),
+            ],
             vec![[0, 1, 3]],
         );
-        assert!(matches!(result, Err(GeometryError::IndexOutOfBounds { .. })));
+        assert!(matches!(
+            result,
+            Err(GeometryError::IndexOutOfBounds { .. })
+        ));
     }
 
     #[test]

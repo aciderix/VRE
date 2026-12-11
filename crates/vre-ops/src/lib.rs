@@ -13,7 +13,10 @@ pub enum SceneOperation {
     /// Changes a node's display and semantic name.
     Rename { target: EntityId, name: String },
     /// Replaces a node's complete local transform.
-    SetTransform { target: EntityId, transform: Transform },
+    SetTransform {
+        target: EntityId,
+        transform: Transform,
+    },
 }
 
 /// Result of a successfully committed operation.
@@ -42,7 +45,9 @@ impl fmt::Display for OperationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Scene(message) => write!(formatter, "scene operation failed: {message}"),
-            Self::InvalidParameters(message) => write!(formatter, "invalid operation parameters: {message}"),
+            Self::InvalidParameters(message) => {
+                write!(formatter, "invalid operation parameters: {message}")
+            }
             Self::NothingToUndo => formatter.write_str("there is no operation to undo"),
             Self::NothingToRedo => formatter.write_str("there is no operation to redo"),
         }
@@ -52,13 +57,21 @@ impl fmt::Display for OperationError {
 impl std::error::Error for OperationError {}
 
 impl From<SceneError> for OperationError {
-    fn from(value: SceneError) -> Self { Self::Scene(value.to_string()) }
+    fn from(value: SceneError) -> Self {
+        Self::Scene(value.to_string())
+    }
 }
 
 #[derive(Clone, Debug)]
 enum UndoToken {
-    Transform { target: EntityId, previous: Transform },
-    Name { target: EntityId, previous: String },
+    Transform {
+        target: EntityId,
+        previous: Transform,
+    },
+    Name {
+        target: EntityId,
+        previous: String,
+    },
 }
 
 impl UndoToken {
@@ -94,15 +107,21 @@ pub struct OperationEngine {
 impl OperationEngine {
     /// Creates an empty operation history.
     #[must_use]
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     /// Number of operations that can currently be undone.
     #[must_use]
-    pub fn undo_depth(&self) -> usize { self.undo_stack.len() }
+    pub fn undo_depth(&self) -> usize {
+        self.undo_stack.len()
+    }
 
     /// Number of operations that can currently be redone.
     #[must_use]
-    pub fn redo_depth(&self) -> usize { self.redo_stack.len() }
+    pub fn redo_depth(&self) -> usize {
+        self.redo_stack.len()
+    }
 
     /// Validates and commits an operation. A new edit clears the redo branch.
     pub fn apply(
@@ -122,7 +141,9 @@ impl OperationEngine {
         let (receipt, undo) = match &operation {
             SceneOperation::Translate { target, delta } => {
                 if !delta.is_finite() {
-                    return Err(OperationError::InvalidParameters("translation must be finite".into()));
+                    return Err(OperationError::InvalidParameters(
+                        "translation must be finite".into(),
+                    ));
                 }
                 let node = scene.node(*target).ok_or_else(|| {
                     OperationError::Scene(format!("node {target} does not exist"))
@@ -130,44 +151,61 @@ impl OperationEngine {
                 let previous = node.transform();
                 let mut next = previous;
                 next.translation += *delta;
-                next.validate().map_err(|error| OperationError::InvalidParameters(error.to_string()))?;
+                next.validate()
+                    .map_err(|error| OperationError::InvalidParameters(error.to_string()))?;
                 scene.node_mut(*target)?.transform_mut().translation = next.translation;
                 (
                     OperationReceipt {
                         summary: format!("Translated node {target}"),
                         affected_nodes: vec![*target],
                     },
-                    UndoToken::Transform { target: *target, previous },
+                    UndoToken::Transform {
+                        target: *target,
+                        previous,
+                    },
                 )
             }
             SceneOperation::Rename { target, name } => {
                 if name.trim().is_empty() {
-                    return Err(OperationError::InvalidParameters("name cannot be empty".into()));
+                    return Err(OperationError::InvalidParameters(
+                        "name cannot be empty".into(),
+                    ));
                 }
-                let previous = scene.node(*target).ok_or_else(|| {
-                    OperationError::Scene(format!("node {target} does not exist"))
-                })?.name().to_owned();
+                let previous = scene
+                    .node(*target)
+                    .ok_or_else(|| OperationError::Scene(format!("node {target} does not exist")))?
+                    .name()
+                    .to_owned();
                 *scene.node_mut(*target)?.name_mut() = name.clone();
                 (
                     OperationReceipt {
                         summary: format!("Renamed node {target}"),
                         affected_nodes: vec![*target],
                     },
-                    UndoToken::Name { target: *target, previous },
+                    UndoToken::Name {
+                        target: *target,
+                        previous,
+                    },
                 )
             }
             SceneOperation::SetTransform { target, transform } => {
-                transform.validate().map_err(|error| OperationError::InvalidParameters(error.to_string()))?;
-                let previous = scene.node(*target).ok_or_else(|| {
-                    OperationError::Scene(format!("node {target} does not exist"))
-                })?.transform();
+                transform
+                    .validate()
+                    .map_err(|error| OperationError::InvalidParameters(error.to_string()))?;
+                let previous = scene
+                    .node(*target)
+                    .ok_or_else(|| OperationError::Scene(format!("node {target} does not exist")))?
+                    .transform();
                 *scene.node_mut(*target)?.transform_mut() = *transform;
                 (
                     OperationReceipt {
                         summary: format!("Updated transform for node {target}"),
                         affected_nodes: vec![*target],
                     },
-                    UndoToken::Transform { target: *target, previous },
+                    UndoToken::Transform {
+                        target: *target,
+                        previous,
+                    },
                 )
             }
         };
@@ -178,7 +216,9 @@ impl OperationEngine {
         }
 
         self.undo_stack.push(HistoryEntry { operation, undo });
-        if clear_redo { self.redo_stack.clear(); }
+        if clear_redo {
+            self.redo_stack.clear();
+        }
         Ok(receipt)
     }
 
@@ -191,7 +231,9 @@ impl OperationEngine {
             | SceneOperation::SetTransform { target, .. } => vec![*target],
         };
         entry.undo.restore(scene)?;
-        scene.validate().map_err(|error| OperationError::Scene(error.to_string()))?;
+        scene
+            .validate()
+            .map_err(|error| OperationError::Scene(error.to_string()))?;
         self.redo_stack.push(entry.operation);
         Ok(OperationReceipt {
             summary: "Reverted the most recent operation".into(),
@@ -213,15 +255,24 @@ mod tests {
     use vre_geometry::Mesh;
     use vre_scene::Scene;
 
-    fn id(value: u64) -> EntityId { EntityId::new(value).expect("nonzero ID") }
+    fn id(value: u64) -> EntityId {
+        EntityId::new(value).expect("nonzero ID")
+    }
 
     fn sample_scene() -> Scene {
         let mut scene = Scene::new(id(1));
-        scene.add_asset(id(2), "asset", Transform::IDENTITY).expect("asset");
-        scene.add_component(
-            id(3), id(2), "blade", Transform::IDENTITY,
-            Mesh::cuboid(Vec3::new(1.0, 1.0, 0.1)).expect("mesh"),
-        ).expect("component");
+        scene
+            .add_asset(id(2), "asset", Transform::IDENTITY)
+            .expect("asset");
+        scene
+            .add_component(
+                id(3),
+                id(2),
+                "blade",
+                Transform::IDENTITY,
+                Mesh::cuboid(Vec3::new(1.0, 1.0, 0.1)).expect("mesh"),
+            )
+            .expect("component");
         scene
     }
 
@@ -229,23 +280,54 @@ mod tests {
     fn translate_can_be_undone_and_redone() {
         let mut scene = sample_scene();
         let mut engine = OperationEngine::new();
-        engine.apply(&mut scene, SceneOperation::Translate {
-            target: id(3), delta: Vec3::new(1.0, 2.0, 3.0),
-        }).expect("translate");
-        assert_eq!(scene.node(id(3)).expect("node").transform().translation, Vec3::new(1.0, 2.0, 3.0));
+        engine
+            .apply(
+                &mut scene,
+                SceneOperation::Translate {
+                    target: id(3),
+                    delta: Vec3::new(1.0, 2.0, 3.0),
+                },
+            )
+            .expect("translate");
+        assert_eq!(
+            scene.node(id(3)).expect("node").transform().translation,
+            Vec3::new(1.0, 2.0, 3.0)
+        );
         engine.undo_last(&mut scene).expect("undo");
-        assert_eq!(scene.node(id(3)).expect("node").transform(), Transform::IDENTITY);
+        assert_eq!(
+            scene.node(id(3)).expect("node").transform(),
+            Transform::IDENTITY
+        );
         engine.redo_last(&mut scene).expect("redo");
-        assert_eq!(scene.node(id(3)).expect("node").transform().translation, Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(
+            scene.node(id(3)).expect("node").transform().translation,
+            Vec3::new(1.0, 2.0, 3.0)
+        );
     }
 
     #[test]
     fn new_edit_clears_redo_history() {
         let mut scene = sample_scene();
         let mut engine = OperationEngine::new();
-        engine.apply(&mut scene, SceneOperation::Rename { target: id(3), name: "edge".into() }).expect("rename");
+        engine
+            .apply(
+                &mut scene,
+                SceneOperation::Rename {
+                    target: id(3),
+                    name: "edge".into(),
+                },
+            )
+            .expect("rename");
         engine.undo_last(&mut scene).expect("undo");
-        engine.apply(&mut scene, SceneOperation::Rename { target: id(3), name: "blade".into() }).expect("rename");
+        engine
+            .apply(
+                &mut scene,
+                SceneOperation::Rename {
+                    target: id(3),
+                    name: "blade".into(),
+                },
+            )
+            .expect("rename");
         assert_eq!(engine.redo_depth(), 0);
     }
 
@@ -253,7 +335,13 @@ mod tests {
     fn invalid_rename_does_not_change_scene() {
         let mut scene = sample_scene();
         let mut engine = OperationEngine::new();
-        let result = engine.apply(&mut scene, SceneOperation::Rename { target: id(3), name: "  ".into() });
+        let result = engine.apply(
+            &mut scene,
+            SceneOperation::Rename {
+                target: id(3),
+                name: "  ".into(),
+            },
+        );
         assert!(matches!(result, Err(OperationError::InvalidParameters(_))));
         assert_eq!(scene.node(id(3)).expect("node").name(), "blade");
         assert_eq!(engine.undo_depth(), 0);
@@ -263,9 +351,13 @@ mod tests {
     fn unknown_targets_are_rejected_without_history() {
         let mut scene = sample_scene();
         let mut engine = OperationEngine::new();
-        let result = engine.apply(&mut scene, SceneOperation::Translate {
-            target: id(99), delta: Vec3::ONE,
-        });
+        let result = engine.apply(
+            &mut scene,
+            SceneOperation::Translate {
+                target: id(99),
+                delta: Vec3::ONE,
+            },
+        );
         assert!(result.is_err());
         assert_eq!(engine.undo_depth(), 0);
     }
