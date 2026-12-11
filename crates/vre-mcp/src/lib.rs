@@ -190,7 +190,9 @@ impl VreMcpServer {
 
 #[tool_router]
 impl VreMcpServer {
-    #[tool(description = "Inspect the loaded VRE project. Returns a versioned, bounded semantic report with scene hierarchy, stable IDs, transforms, bounds, and mesh metrics. Does not modify the project.")]
+    #[tool(
+        description = "Inspect the loaded VRE project. Returns a versioned, bounded semantic report with scene hierarchy, stable IDs, transforms, bounds, and mesh metrics. Does not modify the project."
+    )]
     fn get_project_inspection(&self) -> CallToolResult {
         let state = match self.lock_state() {
             Ok(state) => state,
@@ -202,7 +204,9 @@ impl VreMcpServer {
         }
     }
 
-    #[tool(description = "Return the current VRE session revision, saved revision, undo and redo depth, and whether edits are unsaved.")]
+    #[tool(
+        description = "Return the current VRE session revision, saved revision, undo and redo depth, and whether edits are unsaved."
+    )]
     fn get_session_status(&self) -> CallToolResult {
         let state = match self.lock_state() {
             Ok(state) => state,
@@ -211,7 +215,9 @@ impl VreMcpServer {
         Self::json_result(&Self::status_snapshot(&state))
     }
 
-    #[tool(description = "Validate and preview one semantic operation without changing the project or consuming an entity ID. Pass the complete schema-versioned document in the document parameter; see schemas/agent-operation-v1.schema.json. Preview reports expected effects and geometry metrics.")]
+    #[tool(
+        description = "Validate and preview one semantic operation without changing the project or consuming an entity ID. Pass the complete schema-versioned document in the document parameter; see schemas/agent-operation-v1.schema.json. Preview reports expected effects and geometry metrics."
+    )]
     fn preview_operation(&self, Parameters(args): Parameters<OperationParams>) -> CallToolResult {
         match self.preview_document(args.document) {
             Ok(plan) => Self::json_result(&plan),
@@ -219,7 +225,9 @@ impl VreMcpServer {
         }
     }
 
-    #[tool(description = "Apply one validated semantic operation to the in-memory VRE session. The change receives stable IDs and an undo record, but is not written to disk until save_project is called.")]
+    #[tool(
+        description = "Apply one validated semantic operation to the in-memory VRE session. The change receives stable IDs and an undo record, but is not written to disk until save_project is called."
+    )]
     fn apply_operation(&self, Parameters(args): Parameters<OperationParams>) -> CallToolResult {
         match self.apply_document(args.document) {
             Ok(receipt) => Self::json_result(&receipt),
@@ -227,7 +235,9 @@ impl VreMcpServer {
         }
     }
 
-    #[tool(description = "Undo the most recently applied operation in this live MCP session. Undo advances the session revision; call save_project to persist the reverted state.")]
+    #[tool(
+        description = "Undo the most recently applied operation in this live MCP session. Undo advances the session revision; call save_project to persist the reverted state."
+    )]
     fn undo_last_operation(&self) -> CallToolResult {
         match self.undo() {
             Ok(receipt) => Self::json_result(&receipt),
@@ -235,7 +245,9 @@ impl VreMcpServer {
         }
     }
 
-    #[tool(description = "Redo the most recently undone operation in this live MCP session. Redo preserves the original created node ID; call save_project to persist the result.")]
+    #[tool(
+        description = "Redo the most recently undone operation in this live MCP session. Redo preserves the original created node ID; call save_project to persist the result."
+    )]
     fn redo_last_operation(&self) -> CallToolResult {
         match self.redo() {
             Ok(receipt) => Self::json_result(&receipt),
@@ -243,7 +255,9 @@ impl VreMcpServer {
         }
     }
 
-    #[tool(description = "Persist the current session to the exact project file selected when this MCP process was launched. This explicitly overwrites that project using VRE's validated atomic save. expected_revision must equal the current session revision.")]
+    #[tool(
+        description = "Persist the current session to the exact project file selected when this MCP process was launched. This explicitly overwrites that project using VRE's validated atomic save. expected_revision must equal the current session revision."
+    )]
     fn save_project(&self, Parameters(args): Parameters<SaveProjectParams>) -> CallToolResult {
         match self.save_if_revision(args.expected_revision) {
             Ok(receipt) => Self::json_result(&receipt),
@@ -266,7 +280,7 @@ mod tests {
         fs,
         sync::atomic::{AtomicU64, Ordering},
     };
-    use vre_agent::{AgentOperationRequest, AGENT_OPERATION_SCHEMA_VERSION};
+    use vre_agent::{AGENT_OPERATION_SCHEMA_VERSION, AgentOperationRequest};
     use vre_core::{EntityId, Transform};
     use vre_project::Project;
     use vre_scene::Scene;
@@ -286,10 +300,7 @@ mod tests {
 
     fn temp_path() -> PathBuf {
         let number = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-        std::env::temp_dir().join(format!(
-            "vre-mcp-test-{}-{number}.vre",
-            std::process::id()
-        ))
+        std::env::temp_dir().join(format!("vre-mcp-test-{}-{number}.vre", std::process::id()))
     }
 
     fn create_asset_document() -> Value {
@@ -309,9 +320,7 @@ mod tests {
         let server = fixture_server();
         let document = create_asset_document();
 
-        let plan = server
-            .preview_document(document.clone())
-            .expect("preview");
+        let plan = server.preview_document(document.clone()).expect("preview");
         assert_eq!(plan.revision, 0);
         assert_eq!(server.lock_state().expect("state").session.revision(), 0);
 
