@@ -287,26 +287,229 @@ impl Transform {
         Ok(())
     }
 
-    /// Applies this transform to a point.
+    /// Converts this TRS transform to an affine matrix.
+    ///
+    /// Matrix storage is row-major and points are treated as column vectors. The
+    /// resulting matrix applies scale, then rotation, then translation.
+    pub fn to_matrix(self) -> Result<Mat4, TransformError> {
+        self.validate()?;
+        let x = self.rotation.x;
+        let y = self.rotation.y;
+        let z = self.rotation.z;
+        let w = self.rotation.w;
+
+        let xx = x * x;
+        let yy = y * y;
+        let zz = z * z;
+        let xy = x * y;
+        let xz = x * z;
+        let yz = y * z;
+        let wx = w * x;
+        let wy = w * y;
+        let wz = w * z;
+
+        let sx = self.scale.x;
+        let sy = self.scale.y;
+        let sz = self.scale.z;
+
+        let matrix = Mat4::from_rows([
+            [
+                (1.0 - 2.0 * (yy + zz)) * sx,
+                (2.0 * (xy - wz)) * sy,
+                (2.0 * (xz + wy)) * sz,
+                self.translation.x,
+            ],
+            [
+                (2.0 * (xy + wz)) * sx,
+                (1.0 - 2.0 * (xx + zz)) * sy,
+                (2.0 * (yz - wx)) * sz,
+                self.translation.y,
+            ],
+            [
+                (2.0 * (xz - wy)) * sx,
+                (2.0 * (yz + wx)) * sy,
+                (1.0 - 2.0 * (xx + yy)) * sz,
+                self.translation.z,
+            ],
+            [0.0, 0.0, 0.0, 1.0],
+        ]);
+
+        if matrix.is_valid() {
+            Ok(matrix)
+        } else {
+            Err(TransformError::NonFinite)
+        }
+    }
+
+    /// Applies this local transform to a point.
     #[must_use]
     pub fn transform_point(self, point: Vec3) -> Vec3 {
         self.translation + self.rotation.rotate(point.component_mul(self.scale))
-    }
-
-    /// Composes this parent transform with a child-local transform.
-    #[must_use]
-    pub fn compose(self, child: Self) -> Self {
-        Self {
-            translation: self.transform_point(child.translation),
-            rotation: self.rotation.multiply(child.rotation),
-            scale: self.scale.component_mul(child.scale),
-        }
     }
 }
 
 impl Default for Transform {
     fn default() -> Self {
         Self::IDENTITY
+    }
+}
+
+/// A row-major 4x4 affine matrix.
+///
+/// VRE uses column-vector multiplication. Translation occupies the fourth column.
+/// Keeping world transforms as matrices is important: composing non-uniform scale
+/// with child rotations can introduce shear that cannot be represented by a TRS tuple.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mat4 {
+    rows: [[f64; 4]; 4],
+}
+
+impl Mat4 {
+    /// Identity matrix.
+    pub const IDENTITY: Self = Self::from_rows([
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ]);
+
+    /// Creates a matrix from row-major values.
+    #[must_use]
+    pub const fn from_rows(rows: [[f64; 4]; 4]) -> Self {
+        Self { rows }
+    }
+
+    /// Returns the row-major matrix values.
+    #[must_use]
+    pub const fn rows(self) -> [[f64; 4]; 4] {
+        self.rows
+    }
+
+    /// Returns true for finite affine matrices with the expected homogeneous row.
+    #[must_use]
+    pub fn is_valid(self) -> bool {
+        self.rows.iter().flatten().all(|value| value.is_finite())
+            && self.rows[3] == [0.0, 0.0, 0.0, 1.0]
+    }
+
+    /// Multiplies two matrices (self multiplied by rhs).
+    #[must_use]
+    pub fn multiply(self, rhs: Self) -> Self {
+        let mut rows = [[0.0; 4]; 4];
+        for (row_index, row) in rows.iter_mut().enumerate() {
+            for (column_index, value) in row.iter_mut().enumerate() {
+                *value = (0..4)
+                    .map(|inner| self.rows[row_index][inner] * rhs.rows[inner][column_index])
+                    .sum();
+            }
+        }
+        Self::from_rows(rows)
+    }
+
+    /// Applies this affine matrix to a point.
+    #[must_use]
+    pub fn transform_point(self, point: Vec3) -> Vec3 {
+        Vec3::new(
+            self.rows[0][0] * point.x
+                + self.rows[0][1] * point.y
+                + self.rows[0][2] * point.z
+                + self.rows[0][3],
+            self.rows[1][0] * point.x
+                + self.rows[1][1] * point.y
+                + self.rows[1][2] * point.z
+                + self.rows[1][3],
+            self.rows[2][0] * point.x
+                + self.rows[2][1] * point.y
+                + self.rows[2][2] * point.z
+                + self.rows[2][3],
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ids_start_at_one_and_are_monotonic() {
+        let mut ids = IdAllocator::new();
+        assert_eq!(ids.allocate().expect("first id").get(), 1);
+        assert_eq!(ids.allocate().expect("second id").get(), 2);
+    }
+
+    #[test]
+    fn zero_is_not_a_valid_entity_id() {
+        assert!(EntityId::new(0).is_none());
+        assert_eq!(EntityId::new(7).map(EntityId::get), Some(7));
+    }
+
+    #[test]
+    fn reserve_through_skips_existing_ids() {
+        let mut ids = IdAllocator::new();
+        ids.reserve_through(EntityId::new(40).expect("nonzero id"));
+        assert_eq!(ids.allocate().expect("reserved id").get(), 41);
+    }
+
+    #[test]
+    fn transform_applies_scale_then_translation() {
+        let transform = Transform {
+            translation: Vec3::new(2.0, 0.0, 0.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::new(2.0, 1.0, 1.0),
+        };
+        assert_eq!(
+            transform.transform_point(Vec3::new(1.0, 0.0, 0.0)),
+            Vec3::new(4.0, 0.0, 0.0)
+        );
+        assert_eq!(
+            transform.to_matrix().expect("valid transform").transform_point(Vec3::new(1.0, 0.0, 0.0)),
+            Vec3::new(4.0, 0.0, 0.0)
+        );
+    }
+
+    #[test]
+    fn transform_rejects_zero_scale() {
+        let transform = Transform {
+            scale: Vec3::new(1.0, 0.0, 1.0),
+            ..Transform::IDENTITY
+        };
+        assert_eq!(transform.validate(), Err(TransformError::NonPositiveScale));
+    }
+
+    #[test]
+    fn quaternion_rotates_vector() {
+        let rotation = Quat::from_axis_angle(
+            Vec3::new(0.0, 0.0, 1.0),
+            std::f64::consts::FRAC_PI_2,
+        )
+        .expect("valid axis-angle");
+        let rotated = rotation.rotate(Vec3::new(1.0, 0.0, 0.0));
+        assert!(rotated.x.abs() < 1.0e-10);
+        assert!((rotated.y - 1.0).abs() < 1.0e-10);
+    }
+
+    #[test]
+    fn affine_matrix_composition_preserves_hierarchical_shear() {
+        let parent = Transform {
+            scale: Vec3::new(2.0, 1.0, 1.0),
+            ..Transform::IDENTITY
+        };
+        let child = Transform {
+            rotation: Quat::from_axis_angle(
+                Vec3::new(0.0, 0.0, 1.0),
+                std::f64::consts::FRAC_PI_2,
+            )
+            .expect("valid rotation"),
+            ..Transform::IDENTITY
+        };
+        let world = parent
+            .to_matrix()
+            .expect("parent matrix")
+            .multiply(child.to_matrix().expect("child matrix"));
+
+        let result = world.transform_point(Vec3::new(1.0, 0.0, 0.0));
+        assert!(result.x.abs() < 1.0e-10);
+        assert!((result.y - 1.0).abs() < 1.0e-10);
     }
 }
 
