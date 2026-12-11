@@ -210,9 +210,7 @@ pub fn summarize_project(project: &Project) -> Result<ProjectOverview, Inspectio
         totals.vertex_count = totals
             .vertex_count
             .checked_add(summary.vertex_count)
-            .ok_or_else(|| {
-                InspectionError::InvalidProject("vertex count overflowed".to_owned())
-            })?;
+            .ok_or_else(|| InspectionError::InvalidProject("vertex count overflowed".to_owned()))?;
         totals.triangle_count = totals
             .triangle_count
             .checked_add(summary.triangle_count)
