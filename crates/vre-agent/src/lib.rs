@@ -149,12 +149,15 @@ fn inspect_scene(scene: &Scene) -> Result<SceneInspection, InspectionError> {
             .world_transform(node.id())
             .map_err(|error| scene_error(scene.id(), error.to_string()))?;
 
-        let mesh = node.mesh().map(|mesh| {
-            mesh_count += 1;
-            vertex_count += mesh.vertices().len();
-            triangle_count += mesh.triangles().len();
-            inspect_mesh(mesh, world, scene.id())
-        }).transpose()?;
+        let mesh = node
+            .mesh()
+            .map(|mesh| {
+                mesh_count += 1;
+                vertex_count += mesh.vertices().len();
+                triangle_count += mesh.triangles().len();
+                inspect_mesh(mesh, world, scene.id())
+            })
+            .transpose()?;
 
         nodes.push(NodeInspection {
             id: node.id().get(),
@@ -209,11 +212,16 @@ fn inspect_mesh(
     let local_bounds = bounds(mesh.vertices().iter().copied());
     let world_bounds = bounds(world_vertices.iter().copied());
     if local_bounds.is_none() || world_bounds.is_none() {
-        return Err(scene_error(scene_id, "mesh has no finite bounds".to_owned()));
+        return Err(scene_error(
+            scene_id,
+            "mesh has no finite bounds".to_owned(),
+        ));
     }
-    if local_bounds.iter().chain(world_bounds.iter()).any(|bounds| {
-        !bounds.center.is_finite() || !bounds.size.is_finite()
-    }) {
+    if local_bounds
+        .iter()
+        .chain(world_bounds.iter())
+        .any(|bounds| !bounds.center.is_finite() || !bounds.size.is_finite())
+    {
         return Err(scene_error(
             scene_id,
             "mesh bounds overflowed during inspection".to_owned(),
@@ -434,7 +442,10 @@ mod tests {
             report.scenes[0].nodes[1].world_position,
             Vec3::new(2.0, 3.0, 0.0)
         );
-        let mesh = report.scenes[0].nodes[1].mesh.as_ref().expect("mesh report");
+        let mesh = report.scenes[0].nodes[1]
+            .mesh
+            .as_ref()
+            .expect("mesh report");
         assert_eq!(mesh.vertex_count, 8);
         assert_eq!(mesh.degenerate_triangle_count, 0);
         let local_bounds = mesh.local_bounds.expect("local bounds");
@@ -449,10 +460,10 @@ mod tests {
     #[test]
     fn report_serialization_is_deterministic() {
         let project = fixture_project();
-        let first = serde_json::to_string(&inspect_project(&project).expect("report"))
-            .expect("JSON");
-        let second = serde_json::to_string(&inspect_project(&project).expect("report"))
-            .expect("JSON");
+        let first =
+            serde_json::to_string(&inspect_project(&project).expect("report")).expect("JSON");
+        let second =
+            serde_json::to_string(&inspect_project(&project).expect("report")).expect("JSON");
         assert_eq!(first, second);
     }
 

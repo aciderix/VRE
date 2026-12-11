@@ -101,7 +101,10 @@ fn run_agent_inspection(args: &mut impl Iterator<Item = String>) -> Result<(), S
                     image::ColorType::Rgba8,
                 )
                 .map_err(|error| {
-                    format!("cannot write diagnostic image {}: {error}", target.display())
+                    format!(
+                        "cannot write diagnostic image {}: {error}",
+                        target.display()
+                    )
                 })?;
 
                 visual_diagnostics.push(json!({
@@ -123,8 +126,7 @@ fn run_agent_inspection(args: &mut impl Iterator<Item = String>) -> Result<(), S
         "inspection": inspection,
         "visual_diagnostics": visual_diagnostics,
     });
-    let serialized =
-        serde_json::to_string_pretty(&document).map_err(|error| error.to_string())?;
+    let serialized = serde_json::to_string_pretty(&document).map_err(|error| error.to_string())?;
 
     if let Some(path) = output_path {
         let target = Path::new(&path);
@@ -135,7 +137,10 @@ fn run_agent_inspection(args: &mut impl Iterator<Item = String>) -> Result<(), S
             fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
         fs::write(target, &serialized).map_err(|error| {
-            format!("cannot write inspection report {}: {error}", target.display())
+            format!(
+                "cannot write inspection report {}: {error}",
+                target.display()
+            )
         })?;
     }
 
