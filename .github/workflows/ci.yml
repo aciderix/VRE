@@ -60,13 +60,21 @@ jobs:
         run: cargo test --workspace --all-targets --locked
       - name: Run the end-to-end demo validation
         run: cargo run --locked -p vre-cli -- validate-demo
-      - name: Export a demo asset
+      - name: Create native VRE project
+        run: cargo run --locked -p vre-cli -- create-demo target/ci-artifacts/aether-relic.vre
+      - name: Validate saved native project
+        run: cargo run --locked -p vre-cli -- validate-project target/ci-artifacts/aether-relic.vre
+      - name: Inspect saved native project
+        run: cargo run --locked -p vre-cli -- inspect target/ci-artifacts/aether-relic.vre
+      - name: Export mesh from saved project
+        run: cargo run --locked -p vre-cli -- export-obj target/ci-artifacts/aether-relic.vre target/ci-artifacts/aether-relic-from-project.obj
+      - name: Export direct demo asset
         run: cargo run --locked -p vre-cli -- demo --output target/ci-artifacts/aether-relic.obj
-      - name: Upload demo artifact
+      - name: Upload demo and native project artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: vre-demo-obj
-          path: target/ci-artifacts/aether-relic.obj
+          name: vre-native-project-and-exports
+          path: target/ci-artifacts/*
           if-no-files-found: error
           retention-days: 7
 
