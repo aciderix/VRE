@@ -169,6 +169,7 @@ The first workspace contains:
 | `vre-geometry` | Validated triangle meshes, cuboids, convex polygon extrusion, merge, bounds, and transforms |
 | `vre-scene` | Semantic asset/component hierarchy, transforms, validation, and traversal |
 | `vre-project` | Versioned JSON-based `.vre` project files, schema checks, and safe save/load |
+| `vre-io` | Binary glTF 2.0 export with hierarchy, local transforms, positions, indices, and generated normals |
 | `vre-ops` | Typed translation/rename/transform operations with in-memory undo/redo |
 | `vre-cli` | Deterministic demo scene, scene summary, validation, and OBJ smoke-test export |
 
@@ -189,9 +190,10 @@ cargo run --release -p vre-cli -- create-demo ./AetherRelic.vre
 cargo run --release -p vre-cli -- inspect ./AetherRelic.vre
 cargo run --release -p vre-cli -- validate-project ./AetherRelic.vre
 cargo run --release -p vre-cli -- export-obj ./AetherRelic.vre ./AetherRelic.obj
+cargo run --release -p vre-cli -- export-glb ./AetherRelic.vre ./AetherRelic.glb
 ```
 
-The current OBJ exporter is a first interoperability smoke test. GLB export, materials, textures, and the complete native asset pipeline remain future milestones.
+The GLB exporter now writes a binary glTF 2.0 scene with semantic node hierarchy, local transforms, triangle indices, float32 positions, and generated vertex normals. Materials, UVs, textures, and a complete round-trip importer remain future milestones. OBJ remains available as a lightweight smoke-test format.
 
 Run local quality gates:
 
