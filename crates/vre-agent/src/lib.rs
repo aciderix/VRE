@@ -8,9 +8,9 @@ use std::fmt;
 use serde::Serialize;
 use vre_core::{EntityId, Mat4, Transform, Vec3};
 use vre_geometry::Mesh;
+use vre_project::Project;
 use vre_project::ProjectError;
 use vre_scene::SceneError;
-use vre_project::Project;
 use vre_scene::{NodeKind, Scene};
 use vre_viewport::{Camera, RenderError, ViewMode, ViewportFrame, ViewportSettings, render_scene};
 
@@ -342,7 +342,9 @@ pub enum AuthoringError {
 impl fmt::Display for AuthoringError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidParameters(message) => write!(formatter, "invalid authoring parameters: {message}"),
+            Self::InvalidParameters(message) => {
+                write!(formatter, "invalid authoring parameters: {message}")
+            }
             Self::MissingScene(id) => write!(formatter, "scene {id} does not exist"),
             Self::Scene(message) => write!(formatter, "scene authoring failed: {message}"),
             Self::Project(message) => write!(formatter, "project validation failed: {message}"),
@@ -353,11 +355,15 @@ impl fmt::Display for AuthoringError {
 impl std::error::Error for AuthoringError {}
 
 impl From<SceneError> for AuthoringError {
-    fn from(error: SceneError) -> Self { Self::Scene(error.to_string()) }
+    fn from(error: SceneError) -> Self {
+        Self::Scene(error.to_string())
+    }
 }
 
 impl From<ProjectError> for AuthoringError {
-    fn from(error: ProjectError) -> Self { Self::Project(error.to_string()) }
+    fn from(error: ProjectError) -> Self {
+        Self::Project(error.to_string())
+    }
 }
 
 /// Validates a cuboid creation request without changing the source project.
@@ -369,8 +375,7 @@ pub fn preview_create_cuboid_component(
 ) -> Result<ProjectInspection, AuthoringError> {
     let mut candidate = project.clone();
     apply_create_cuboid_component(&mut candidate, request.clone())?;
-    inspect_project(&candidate)
-        .map_err(|error| AuthoringError::Project(error.to_string()))
+    inspect_project(&candidate).map_err(|error| AuthoringError::Project(error.to_string()))
 }
 
 /// Atomically creates a mesh-backed component under an existing semantic parent.
@@ -382,7 +387,9 @@ pub fn apply_create_cuboid_component(
     request: CreateCuboidComponent,
 ) -> Result<AuthoringReceipt, AuthoringError> {
     if request.name.trim().is_empty() {
-        return Err(AuthoringError::InvalidParameters("component name cannot be empty".into()));
+        return Err(AuthoringError::InvalidParameters(
+            "component name cannot be empty".into(),
+        ));
     }
     if !request.size_meters.is_finite()
         || request.size_meters.x <= 0.0
@@ -393,9 +400,10 @@ pub fn apply_create_cuboid_component(
             "cuboid dimensions must be finite and positive meters".into(),
         ));
     }
-    request.transform.validate().map_err(|error| {
-        AuthoringError::InvalidParameters(error.to_string())
-    })?;
+    request
+        .transform
+        .validate()
+        .map_err(|error| AuthoringError::InvalidParameters(error.to_string()))?;
 
     let mesh = Mesh::cuboid(request.size_meters)
         .map_err(|error| AuthoringError::InvalidParameters(error.to_string()))?;
@@ -597,7 +605,13 @@ mod tests {
         assert_eq!(receipt.vertex_count, 8);
         assert_eq!(receipt.triangle_count, 12);
         assert_eq!(project.scenes()[0].node_count(), 3);
-        assert_eq!(project.scenes()[0].node(id(4)).expect("new component").name(), "pommel");
+        assert_eq!(
+            project.scenes()[0]
+                .node(id(4))
+                .expect("new component")
+                .name(),
+            "pommel"
+        );
         project.validate().expect("valid project");
     }
 
