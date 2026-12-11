@@ -207,7 +207,26 @@ It should support:
 - camera layouts and contact sheets;
 - bounding boxes, scale references, and measurement annotations.
 
-The renderer should be usable headlessly for deterministic preview generation and regression tests. A wgpu-based renderer is a reasonable Rust-first direction, subject to a small technical spike before committing to a large renderer abstraction.
+### Implemented reference viewport
+
+The initial viewport is split into two packages:
+
+- `vre-viewport`: a headless CPU reference renderer with perspective camera, Z-up orbit/pan/zoom, depth buffer, per-pixel component picking, solid, wireframe, and face-normal modes.
+- `vre-viewer`: a native eframe/egui desktop shell with native project loading, semantic hierarchy selection, property inspection, and viewport interaction.
+
+The headless renderer is deliberately deterministic and testable without a window or graphics driver. The desktop shell displays its RGBA output as a texture. It is a small/medium-scene reference implementation, not the intended high-density GPU renderer.
+
+### Target renderer
+
+The target remains a dedicated GPU mesh backend (likely wgpu) with:
+- proper near-plane clipping and robust camera/frustum handling;
+- GPU mesh upload and indexed drawing;
+- PBR materials, authored normals, UVs, textures, and tone mapping;
+- diagnostic passes for depth, normal, curvature, material IDs, silhouette, and topology;
+- offscreen/headless rendering with deterministic golden-image fixtures;
+- stable picking IDs and later component/region selection.
+
+Keep camera, render settings, scene inspection, and picking contracts independent of the windowing framework so the desktop shell and future agent tools can reuse them.
 
 ## 7. Operation system and history
 

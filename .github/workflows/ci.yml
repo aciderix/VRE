@@ -25,6 +25,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Install Linux desktop build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libssl-dev
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -38,6 +43,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Install Linux desktop build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libssl-dev
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -54,6 +64,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Install Linux desktop build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libssl-dev
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Run tests
@@ -70,6 +85,12 @@ jobs:
         run: cargo run --locked -p vre-cli -- export-obj target/ci-artifacts/aether-relic.vre target/ci-artifacts/aether-relic-from-project.obj
       - name: Export GLB from saved project
         run: cargo run --locked -p vre-cli -- export-glb target/ci-artifacts/aether-relic.vre target/ci-artifacts/aether-relic.glb
+      - name: Headless viewport verification
+        run: cargo run --locked -p vre-viewer -- --check-project target/ci-artifacts/aether-relic.vre
+      - name: Render viewport PNG preview
+        run: cargo run --locked -p vre-viewer -- --render-preview target/ci-artifacts/aether-relic.vre target/ci-artifacts/aether-relic-viewport.png
+      - name: Validate viewport PNG artifact
+        run: python3 scripts/check_png.py target/ci-artifacts/aether-relic-viewport.png
       - name: Export direct demo asset
         run: cargo run --locked -p vre-cli -- demo --output target/ci-artifacts/aether-relic.obj
       - name: Upload demo and native project artifacts
@@ -91,6 +112,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Install Linux desktop build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libssl-dev
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Build all workspace targets
@@ -103,3 +129,6 @@ jobs:
           cargo run --locked -p vre-cli -- create-demo target/platform-check.vre
           cargo run --locked -p vre-cli -- validate-project target/platform-check.vre
           cargo run --locked -p vre-cli -- export-glb target/platform-check.vre target/platform-check.glb
+          cargo run --locked -p vre-viewer -- --check-project target/platform-check.vre
+          cargo run --locked -p vre-viewer -- --render-preview target/platform-check.vre target/platform-viewport.png
+          python3 scripts/check_png.py target/platform-viewport.png

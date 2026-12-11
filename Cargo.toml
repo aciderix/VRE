@@ -7,7 +7,9 @@ members = [
     "crates/vre-ops",
     "crates/vre-project",
     "crates/vre-io",
+    "crates/vre-viewport",
     "apps/vre-cli",
+    "apps/vre-viewer",
 ]
 default-members = [
     "crates/vre-core",
@@ -16,12 +18,16 @@ default-members = [
     "crates/vre-ops",
     "crates/vre-project",
     "crates/vre-io",
+    "crates/vre-viewport",
     "apps/vre-cli",
+    "apps/vre-viewer",
 ]
 
 [workspace.dependencies]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+eframe = "0.31.1"
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [workspace.package]
 version = "0.1.0"

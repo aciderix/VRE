@@ -1,0 +1,20 @@
+[package]
+name = "vre-viewer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "vre-viewer"
+path = "src/main.rs"
+
+[dependencies]
+eframe.workspace = true
+image.workspace = true
+vre-core = { path = "../../crates/vre-core" }
+vre-project = { path = "../../crates/vre-project" }
+vre-scene = { path = "../../crates/vre-scene" }
+vre-viewport = { path = "../../crates/vre-viewport" }
+
+[lints]
+workspace = true

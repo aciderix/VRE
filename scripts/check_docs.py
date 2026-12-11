@@ -21,6 +21,7 @@ REQUIRED_FILES = (
     "docs/artistic-pipeline.md",
     "docs/roadmap.md",
     "docs/quality-and-evaluation.md",
+    "docs/viewport.md",
 )
 
 
