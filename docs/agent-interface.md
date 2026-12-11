@@ -73,7 +73,13 @@ The first editing surface is a transport-independent `AgentSession` in the `vre-
 | `translate_node` | Moves a node in its parent-local frame, in meters |
 | `set_transform` | Replaces the complete local translation, rotation, and scale |
 
-The first geometry recipes are a centered cuboid and a convex 2D profile extruded along local Z. Extrusion profiles are capped at 128 points; dimensions and coordinates are finite and bounded. Node names are limited to 128 UTF-8 bytes.
+The first geometry recipes are centered cuboids, convex 2D profiles extruded along local Z, and convex profiles swept along an open 3D polyline. Profile sections are capped at 128 points; sweep paths are capped at 256 stations; dimensions and coordinates are finite and bounded to 10,000 meters. Node names are limited to 128 UTF-8 bytes.
+
+### Swept profile geometry
+
+The GeometrySpec::SweptPolygon variant accepts a convex 2D cross-section and a sequence of 3D path stations, all in meters. The profile's X/Y coordinates are mapped to a frame perpendicular to each local path tangent. A minimum-rotation parallel-transport step carries the frame between stations to reduce unwanted twisting. Adjacent rings are connected with quad strips split into triangles, and both ends are capped.
+
+The first version uses a piecewise-linear open path and one constant profile. It rejects repeated stations, near-180-degree reversals, invalid/concave/self-intersecting profiles, and oversized input. It does not yet support closed loops, varying cross-sections, hollow profiles, automatic corner fillets, or path self-intersection resolution.
 
 ### Preview, apply, undo, redo
 

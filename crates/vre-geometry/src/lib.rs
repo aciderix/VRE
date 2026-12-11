@@ -5,6 +5,9 @@ use std::fmt;
 use vre_core::{Mat4, Transform, Vec3};
 
 const AREA_EPSILON_SQUARED: f64 = 1.0e-20;
+const MAX_EXTRUDED_POLYGON_POINTS: usize = 4096;
+const MAX_SWEEP_PATH_POINTS: usize = 256;
+const MAX_SWEEP_VERTEX_COUNT: usize = 262_144;
 
 /// A triangle mesh using zero-based vertex indices.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -40,6 +43,8 @@ pub enum GeometryError {
     InvalidDimensions,
     /// The polygon is not a simple convex polygon with nonzero area.
     InvalidPolygon,
+    /// The sweep path contains invalid, repeated, or reversing stations.
+    InvalidPath,
     /// A mesh is too large for 32-bit triangle indices.
     TooManyVertices,
     /// The transform is invalid.
@@ -67,6 +72,8 @@ impl fmt::Display for GeometryError {
             Self::InvalidPolygon => {
                 formatter.write_str("polygon must be simple, convex, and have nonzero area")
             }
+            Self::InvalidPath => formatter
+                .write_str("sweep path must contain finite, distinct stations without reversals"),
             Self::TooManyVertices => {
                 formatter.write_str("mesh exceeds the supported vertex index range")
             }
@@ -125,8 +132,12 @@ impl Mesh {
     ///
     /// The polygon may be supplied in either winding direction. Convexity is required
     /// because the deterministic fan triangulator is intentionally small at this stage.
+    /// Profiles are bounded to 4096 points to keep validation work predictable.
     pub fn extruded_polygon_xy(points: &[[f64; 2]], depth: f64) -> Result<Self, GeometryError> {
-        if points.len() < 3 || !depth.is_finite() || depth <= 0.0 {
+        if !(3..=MAX_EXTRUDED_POLYGON_POINTS).contains(&points.len())
+            || !depth.is_finite()
+            || depth <= 0.0
+        {
             return Err(GeometryError::InvalidPolygon);
         }
         let mut polygon = points.to_vec();
@@ -143,7 +154,7 @@ impl Mesh {
             let next = polygon[(index + 1) % polygon.len()];
             twice_area += current[0] * next[1] - next[0] * current[1];
         }
-        if twice_area.abs() <= 1.0e-10 {
+        if !twice_area.is_finite() || twice_area.abs() <= 1.0e-10 {
             return Err(GeometryError::InvalidPolygon);
         }
 
@@ -153,6 +164,9 @@ impl Mesh {
             let b = polygon[(index + 1) % polygon.len()];
             let c = polygon[(index + 2) % polygon.len()];
             let cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+            if !cross.is_finite() {
+                return Err(GeometryError::InvalidPolygon);
+            }
             if cross.abs() <= 1.0e-10 {
                 continue;
             }
@@ -162,7 +176,7 @@ impl Mesh {
             }
             turn_sign = sign;
         }
-        if turn_sign == 0 {
+        if turn_sign == 0 || polygon_has_self_intersections(&polygon) {
             return Err(GeometryError::InvalidPolygon);
         }
         if twice_area < 0.0 {
@@ -199,6 +213,122 @@ impl Mesh {
             let back_b = (count + next) as u32;
             triangles.push([front_a, back_a, back_b]);
             triangles.push([front_a, back_b, front_b]);
+        }
+        Self::new(vertices, triangles)
+    }
+
+    /// Sweeps a convex 2D profile along an open 3D polyline.
+    ///
+    /// Profile X/Y coordinates are measured in meters in a cross-section frame.
+    /// The frame is perpendicular to the local path tangent and is parallel-transported
+    /// between stations to avoid arbitrary twist. Both ends are capped.
+    pub fn swept_polygon_along_path(
+        profile: &[[f64; 2]],
+        path: &[Vec3],
+    ) -> Result<Self, GeometryError> {
+        if !(2..=MAX_SWEEP_PATH_POINTS).contains(&path.len()) {
+            return Err(GeometryError::InvalidPath);
+        }
+        let _validated_profile = Self::extruded_polygon_xy(profile, 1.0)?;
+        let mut normalized_profile = profile.to_vec();
+        let twice_area = polygon_twice_signed_area(&normalized_profile);
+        if !twice_area.is_finite() || twice_area.abs() <= 1.0e-10 {
+            return Err(GeometryError::InvalidPolygon);
+        }
+        if twice_area < 0.0 {
+            normalized_profile.reverse();
+        }
+
+        let profile_count = normalized_profile.len();
+        let vertex_count = profile_count
+            .checked_mul(path.len())
+            .ok_or(GeometryError::TooManyVertices)?;
+        if vertex_count > MAX_SWEEP_VERTEX_COUNT || vertex_count > u32::MAX as usize {
+            return Err(GeometryError::TooManyVertices);
+        }
+
+        let mut segment_directions = Vec::with_capacity(path.len() - 1);
+        for pair in path.windows(2) {
+            if !pair[0].is_finite() || !pair[1].is_finite() {
+                return Err(GeometryError::InvalidPath);
+            }
+            let delta = pair[1] - pair[0];
+            let length_squared = delta.length_squared();
+            if !length_squared.is_finite() || length_squared <= 1.0e-20 {
+                return Err(GeometryError::InvalidPath);
+            }
+            segment_directions.push(delta * (1.0 / length_squared.sqrt()));
+        }
+        if !path[path.len() - 1].is_finite() {
+            return Err(GeometryError::InvalidPath);
+        }
+
+        let mut tangents = Vec::with_capacity(path.len());
+        tangents.push(segment_directions[0]);
+        for index in 1..(path.len() - 1) {
+            let bisector = segment_directions[index - 1] + segment_directions[index];
+            let tangent = normalize_vector(bisector).ok_or(GeometryError::InvalidPath)?;
+            tangents.push(tangent);
+        }
+        tangents.push(
+            *segment_directions
+                .last()
+                .ok_or(GeometryError::InvalidPath)?,
+        );
+
+        let (first_normal, first_binormal) =
+            initial_sweep_frame(tangents[0]).ok_or(GeometryError::InvalidPath)?;
+        let mut frames = Vec::with_capacity(path.len());
+        frames.push((first_normal, first_binormal));
+        for index in 1..tangents.len() {
+            let previous_tangent = tangents[index - 1];
+            let tangent = tangents[index];
+            let previous_normal = frames[index - 1].0;
+            let normal = transport_sweep_normal(previous_normal, previous_tangent, tangent)
+                .ok_or(GeometryError::InvalidPath)?;
+            let binormal =
+                normalize_vector(tangent.cross(normal)).ok_or(GeometryError::InvalidPath)?;
+            frames.push((normal, binormal));
+        }
+
+        let mut vertices = Vec::with_capacity(vertex_count);
+        for (station, (normal, binormal)) in path.iter().zip(frames.iter()) {
+            for point in &normalized_profile {
+                vertices.push(*station + *normal * point[0] + *binormal * point[1]);
+            }
+        }
+
+        let side_triangle_count = (path.len() - 1)
+            .checked_mul(profile_count)
+            .and_then(|value| value.checked_mul(2))
+            .ok_or(GeometryError::TooManyVertices)?;
+        let cap_triangle_count = (profile_count - 2)
+            .checked_mul(2)
+            .ok_or(GeometryError::TooManyVertices)?;
+        let triangle_count = side_triangle_count
+            .checked_add(cap_triangle_count)
+            .ok_or(GeometryError::TooManyVertices)?;
+        let mut triangles = Vec::with_capacity(triangle_count);
+
+        for index in 1..(profile_count - 1) {
+            triangles.push([0, (index + 1) as u32, index as u32]);
+        }
+        for station_index in 0..(path.len() - 1) {
+            let start = station_index * profile_count;
+            let end = (station_index + 1) * profile_count;
+            for profile_index in 0..profile_count {
+                let next_profile_index = (profile_index + 1) % profile_count;
+                let a = (start + profile_index) as u32;
+                let b = (start + next_profile_index) as u32;
+                let c = (end + next_profile_index) as u32;
+                let d = (end + profile_index) as u32;
+                triangles.push([a, b, c]);
+                triangles.push([a, c, d]);
+            }
+        }
+        let end = ((path.len() - 1) * profile_count) as u32;
+        for index in 1..(profile_count - 1) {
+            triangles.push([end, end + index as u32, end + (index + 1) as u32]);
         }
         Self::new(vertices, triangles)
     }
@@ -322,6 +452,100 @@ impl Mesh {
     }
 }
 
+fn polygon_twice_signed_area(points: &[[f64; 2]]) -> f64 {
+    let mut twice_area = 0.0;
+    for index in 0..points.len() {
+        let current = points[index];
+        let next = points[(index + 1) % points.len()];
+        twice_area += current[0] * next[1] - next[0] * current[1];
+    }
+    twice_area
+}
+
+fn polygon_has_self_intersections(points: &[[f64; 2]]) -> bool {
+    let count = points.len();
+    for first in 0..count {
+        let first_next = (first + 1) % count;
+        for second in (first + 1)..count {
+            let second_next = (second + 1) % count;
+            if second == first_next || second_next == first {
+                continue;
+            }
+            if segments_intersect(
+                points[first],
+                points[first_next],
+                points[second],
+                points[second_next],
+            ) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn segments_intersect(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {
+    const EPSILON: f64 = 1.0e-10;
+    let orient = |p: [f64; 2], q: [f64; 2], r: [f64; 2]| {
+        (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    };
+    let on_segment = |p: [f64; 2], q: [f64; 2], r: [f64; 2]| {
+        r[0] >= p[0].min(q[0]) - EPSILON
+            && r[0] <= p[0].max(q[0]) + EPSILON
+            && r[1] >= p[1].min(q[1]) - EPSILON
+            && r[1] <= p[1].max(q[1]) + EPSILON
+    };
+    let o1 = orient(a, b, c);
+    let o2 = orient(a, b, d);
+    let o3 = orient(c, d, a);
+    let o4 = orient(c, d, b);
+    if !o1.is_finite() || !o2.is_finite() || !o3.is_finite() || !o4.is_finite() {
+        return true;
+    }
+    let proper_crossing = ((o1 > EPSILON && o2 < -EPSILON) || (o1 < -EPSILON && o2 > EPSILON))
+        && ((o3 > EPSILON && o4 < -EPSILON) || (o3 < -EPSILON && o4 > EPSILON));
+    proper_crossing
+        || (o1.abs() <= EPSILON && on_segment(a, b, c))
+        || (o2.abs() <= EPSILON && on_segment(a, b, d))
+        || (o3.abs() <= EPSILON && on_segment(c, d, a))
+        || (o4.abs() <= EPSILON && on_segment(c, d, b))
+}
+
+fn normalize_vector(vector: Vec3) -> Option<Vec3> {
+    let length_squared = vector.length_squared();
+    if !length_squared.is_finite() || length_squared <= 1.0e-20 {
+        return None;
+    }
+    Some(vector * (1.0 / length_squared.sqrt()))
+}
+
+fn initial_sweep_frame(tangent: Vec3) -> Option<(Vec3, Vec3)> {
+    let reference = if tangent.x.abs() <= tangent.y.abs() && tangent.x.abs() <= tangent.z.abs() {
+        Vec3::new(1.0, 0.0, 0.0)
+    } else if tangent.y.abs() <= tangent.z.abs() {
+        Vec3::new(0.0, 1.0, 0.0)
+    } else {
+        Vec3::new(0.0, 0.0, 1.0)
+    };
+    let normal = normalize_vector(reference.cross(tangent))?;
+    let binormal = normalize_vector(tangent.cross(normal))?;
+    Some((normal, binormal))
+}
+
+fn transport_sweep_normal(normal: Vec3, from: Vec3, to: Vec3) -> Option<Vec3> {
+    let cosine = from.dot(to).clamp(-1.0, 1.0);
+    if cosine <= -1.0 + 1.0e-10 {
+        return None;
+    }
+    let cross = from.cross(to);
+    let rotated = if cross.length_squared() <= 1.0e-20 {
+        normal
+    } else {
+        normal + cross.cross(normal) + cross.cross(cross.cross(normal)) * (1.0 / (1.0 + cosine))
+    };
+    normalize_vector(rotated - to * rotated.dot(to))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -350,6 +574,105 @@ mod tests {
         assert_eq!(mesh.vertices().len(), 10);
         assert_eq!(mesh.triangles().len(), 16);
         mesh.validate().expect("valid mesh");
+    }
+
+    #[test]
+    fn swept_profile_builds_a_capped_closed_mesh_along_a_curved_path() {
+        let profile = [[-0.05, -0.03], [0.05, -0.03], [0.05, 0.03], [-0.05, 0.03]];
+        let path = [
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, 0.5),
+            Vec3::new(0.2, 0.0, 1.0),
+            Vec3::new(0.5, 0.2, 1.3),
+        ];
+        let mesh = Mesh::swept_polygon_along_path(&profile, &path).expect("sweep");
+        assert_eq!(mesh.vertices().len(), 16);
+        assert_eq!(mesh.triangles().len(), 28);
+        mesh.validate().expect("valid swept mesh");
+        let mut edge_incidence = std::collections::BTreeMap::new();
+        for triangle in mesh.triangles() {
+            for (a, b) in [
+                (triangle[0], triangle[1]),
+                (triangle[1], triangle[2]),
+                (triangle[2], triangle[0]),
+            ] {
+                let edge = if a < b { (a, b) } else { (b, a) };
+                *edge_incidence.entry(edge).or_insert(0_u32) += 1;
+            }
+        }
+        assert!(edge_incidence.values().all(|count| *count == 2));
+        let first = mesh.triangles()[0];
+        let first_normal = (mesh.vertices()[first[1] as usize]
+            - mesh.vertices()[first[0] as usize])
+            .cross(mesh.vertices()[first[2] as usize] - mesh.vertices()[first[0] as usize]);
+        assert!(first_normal.dot(path[1] - path[0]) < 0.0);
+        let last = *mesh.triangles().last().expect("end cap");
+        let last_normal = (mesh.vertices()[last[1] as usize] - mesh.vertices()[last[0] as usize])
+            .cross(mesh.vertices()[last[2] as usize] - mesh.vertices()[last[0] as usize]);
+        assert!(last_normal.dot(path[3] - path[2]) > 0.0);
+        let bounds = mesh.bounds().expect("bounds");
+        assert!(bounds.min.x < 0.0);
+        assert!(bounds.max.x > 0.0);
+        assert!(bounds.max.z > 1.0);
+    }
+
+    #[test]
+    fn swept_profile_accepts_clockwise_cross_sections() {
+        let profile = [[-0.05, -0.03], [-0.05, 0.03], [0.05, 0.03], [0.05, -0.03]];
+        let path = [Vec3::ZERO, Vec3::new(0.0, 0.0, 1.0)];
+        let mesh = Mesh::swept_polygon_along_path(&profile, &path).expect("clockwise sweep");
+        assert_eq!(mesh.vertices().len(), 8);
+        assert_eq!(mesh.triangles().len(), 12);
+    }
+
+    #[test]
+    fn swept_profile_rejects_repeated_or_reversing_path_stations() {
+        let profile = [[-0.1, -0.1], [0.1, -0.1], [0.0, 0.1]];
+        let repeated = [
+            Vec3::ZERO,
+            Vec3::new(0.0, 0.0, 1.0),
+            Vec3::new(0.0, 0.0, 1.0),
+        ];
+        assert_eq!(
+            Mesh::swept_polygon_along_path(&profile, &repeated),
+            Err(GeometryError::InvalidPath)
+        );
+        let reversing = [
+            Vec3::ZERO,
+            Vec3::new(0.0, 0.0, 1.0),
+            Vec3::new(0.0, 0.0, 0.1),
+        ];
+        assert_eq!(
+            Mesh::swept_polygon_along_path(&profile, &reversing),
+            Err(GeometryError::InvalidPath)
+        );
+    }
+
+    #[test]
+    fn sweep_path_station_count_is_bounded() {
+        let profile = [[-0.1, -0.1], [0.1, -0.1], [0.0, 0.1]];
+        let path = (0..=MAX_SWEEP_PATH_POINTS)
+            .map(|index| Vec3::new(0.0, 0.0, index as f64))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            Mesh::swept_polygon_along_path(&profile, &path),
+            Err(GeometryError::InvalidPath)
+        );
+    }
+
+    #[test]
+    fn self_intersecting_star_profile_is_rejected() {
+        let star = [
+            [0.0, 1.0],
+            [0.588, -0.809],
+            [-0.951, 0.309],
+            [0.951, 0.309],
+            [-0.588, -0.809],
+        ];
+        assert_eq!(
+            Mesh::extruded_polygon_xy(&star, 0.1),
+            Err(GeometryError::InvalidPolygon)
+        );
     }
 
     #[test]
