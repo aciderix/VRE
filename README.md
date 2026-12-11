@@ -224,6 +224,7 @@ Versioned releases are tag-driven (`vMAJOR.MINOR.PATCH`). The release workflow v
 - [Agent contributor guide](AGENTS.md) — working rules for coding agents contributing to this repository.
 - [ADR 0001](docs/decisions/0001-rust-first-core-and-replaceable-inference.md) — why the product core is Rust-first while model inference remains replaceable.
 - [ADR 0002](docs/decisions/0002-versioned-json-project-format.md) — the initial versioned `.vre` project format.
+- [ADR 0003](docs/decisions/0003-initial-glb-export-profile.md) — the initial binary glTF 2.0 export profile.
 
 ## Roadmap at a glance
 
