@@ -25,12 +25,12 @@ use rmcp::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use vre_agent::tasks::MAX_AGENT_TASK_CHECKPOINT_BYTES;
 use vre_agent::{
     AgentOperationDocument, AgentOperationPlan, AgentOperationReceipt, AgentSession,
     AgentTaskProgress, AgentTaskRecord, AgentTaskStatus, AgentUndoReceipt, inspect_project,
     summarize_project,
 };
-use vre_agent::tasks::MAX_AGENT_TASK_CHECKPOINT_BYTES;
 use vre_project::ProjectStore;
 
 const PROJECT_SUMMARY_URI: &str = "vre://project/summary";
@@ -52,8 +52,6 @@ pub struct OperationParams {
     /// Complete versioned VRE operation document.
     pub document: Value,
 }
-
-
 
 /// Bounded list of operation documents to execute sequentially in a background task.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -265,8 +263,6 @@ impl VreMcpServer {
         })
     }
 
-
-
     fn start_operation_batch(
         &self,
         raw_documents: Vec<Value>,
@@ -326,12 +322,7 @@ impl VreMcpServer {
         let spawn_result = thread::Builder::new()
             .name(format!("vre-operation-batch-{task_id}"))
             .spawn(move || {
-                Self::run_operation_batch(
-                    shared_state,
-                    task_id,
-                    documents,
-                    starting_revision,
-                );
+                Self::run_operation_batch(shared_state, task_id, documents, starting_revision);
             });
 
         if let Err(error) = spawn_result {
@@ -525,7 +516,6 @@ impl VreMcpServer {
             .request_cancel(task_id)
             .map_err(|error| error.to_string())
     }
-
 
     fn encode_resource<T: Serialize>(uri: &str, value: &T) -> Result<String, McpError> {
         let serialized = serde_json::to_string_pretty(value)
