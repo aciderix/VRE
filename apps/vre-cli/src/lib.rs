@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 use vre_core::{EntityId, Transform, Vec3};
 use vre_geometry::Mesh;
 use vre_scene::Scene;
+use vre_project::Project;
 
 fn id(value: u64) -> EntityId {
     EntityId::new(value).expect("demo identifiers are nonzero")
@@ -179,6 +180,16 @@ fn add_part(
         .map_err(|error| error.to_string())
 }
 
+/// Builds a saveable native VRE project containing the demonstration relic.
+pub fn build_demo_project() -> Result<Project, String> {
+    let mut project = Project::new(id(100), "Aether Relic Demo")
+        .map_err(|error| error.to_string())?;
+    project
+        .add_scene(build_demo_scene()?)
+        .map_err(|error| error.to_string())?;
+    Ok(project)
+}
+
 /// Exports mesh-backed components to a basic Wavefront OBJ file.
 pub fn export_obj(scene: &Scene) -> Result<String, String> {
     scene.validate().map_err(|error| error.to_string())?;
@@ -271,6 +282,15 @@ mod tests {
         scene.validate().expect("scene validation");
         assert!(scene.node(id(3)).is_some());
         assert!(scene.node(id(13)).is_some());
+    }
+
+    #[test]
+    fn demo_project_contains_the_validated_scene() {
+        let project = build_demo_project().expect("demo project");
+        project.validate().expect("project validation");
+        assert_eq!(project.name(), "Aether Relic Demo");
+        assert_eq!(project.scenes().len(), 1);
+        assert_eq!(project.scenes()[0].component_count(), 11);
     }
 
     #[test]
