@@ -8,6 +8,7 @@ use vre_core::{EntityId, Vec3};
 use vre_scene::{NodeKind, Scene};
 
 const GLB_MAGIC: &[u8; 4] = b"glTF";
+const GLB_VERSION: u32 = 2;
 const JSON_CHUNK_TYPE: u32 = 0x4E4F534A;
 const BIN_CHUNK_TYPE: u32 = 0x004E4942;
 const ARRAY_BUFFER_TARGET: u32 = 34962;
