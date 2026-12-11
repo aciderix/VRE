@@ -166,7 +166,7 @@ The first workspace contains:
 | Crate / app | Responsibility |
 |---|---|
 | `vre-core` | Stable entity IDs, vectors, quaternions, and validated transforms |
-| `vre-geometry` | Validated triangle meshes, cuboids, convex polygon extrusion, swept profiles, revolved profiles, merge, bounds, and transforms |
+| `vre-geometry` | Validated triangle meshes, cuboids, convex polygon extrusion, swept profiles, revolved profiles, bicubic Bézier surface patches, merge, bounds, and transforms |
 | `vre-scene` | Semantic asset/component hierarchy, transforms, validation, and traversal |
 | `vre-project` | Versioned JSON-based `.vre` project files, schema checks, and safe save/load |
 | `vre-io` | Binary glTF 2.0 export with hierarchy, local transforms, positions, indices, and generated normals |
@@ -202,6 +202,8 @@ cargo run --release -p vre-cli -- preview-op ./AetherRelic.vre ./examples/agent/
 cargo run --release -p vre-cli -- apply-op ./AetherRelic.vre ./examples/agent/create-sweep-component.json ./AetherRelic-swept.vre
 cargo run --release -p vre-cli -- preview-op ./AetherRelic.vre ./examples/agent/create-revolved-component.json
 cargo run --release -p vre-cli -- apply-op ./AetherRelic.vre ./examples/agent/create-revolved-component.json ./AetherRelic-revolved.vre
+cargo run --release -p vre-cli -- preview-op ./AetherRelic.vre ./examples/agent/create-bezier-surface-component.json
+cargo run --release -p vre-cli -- apply-op ./AetherRelic.vre ./examples/agent/create-bezier-surface-component.json ./AetherRelic-bezier.vre
 cargo run --release -p vre-cli -- validate-project ./AetherRelic.vre
 cargo run --release -p vre-cli -- export-obj ./AetherRelic.vre ./AetherRelic.obj
 cargo run --release -p vre-cli -- export-glb ./AetherRelic.vre ./AetherRelic.glb
