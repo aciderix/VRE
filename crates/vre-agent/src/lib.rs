@@ -259,9 +259,7 @@ pub fn inspect_project(project: &Project) -> Result<ProjectInspection, Inspectio
 }
 
 /// Inspects one scene whose owning project has already been validated.
-pub(crate) fn inspect_scene_validated(
-    scene: &Scene,
-) -> Result<SceneInspection, InspectionError> {
+pub(crate) fn inspect_scene_validated(scene: &Scene) -> Result<SceneInspection, InspectionError> {
     let mut nodes = Vec::with_capacity(scene.node_count());
     let mut mesh_count = 0;
     let mut vertex_count = 0;

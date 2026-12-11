@@ -11,7 +11,10 @@ use vre_core::{EntityId, IdAllocator, Mat4, Transform, Vec3};
 use vre_geometry::Mesh;
 use vre_project::Project;
 
-use crate::{InspectionError, MeshInspection, NodeInspection, SceneInspection, inspect_mesh, inspect_node_validated, inspect_scene_validated};
+use crate::{
+    InspectionError, MeshInspection, NodeInspection, SceneInspection, inspect_mesh,
+    inspect_node_validated, inspect_scene_validated,
+};
 
 pub const AGENT_OPERATION_SCHEMA_VERSION: u32 = 1;
 pub const MAX_AGENT_NAME_BYTES: usize = 128;
@@ -331,10 +334,7 @@ impl AgentSession {
     ///
     /// The session owns a validated project and does not expose mutable access, so
     /// this targeted path can safely skip a full-project validation pass.
-    pub fn inspect_scene(
-        &self,
-        scene_id: u64,
-    ) -> Result<Option<SceneInspection>, InspectionError> {
+    pub fn inspect_scene(&self, scene_id: u64) -> Result<Option<SceneInspection>, InspectionError> {
         let Some(scene) = self
             .project
             .scenes()
