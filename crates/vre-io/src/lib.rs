@@ -269,7 +269,7 @@ fn generate_vertex_normals(
         let c = vertices[triangle[2] as usize];
         let face_normal = (b - a).cross(c - a);
 
-        if !face_normal.is_finite() || face_normal.length_squared() <= f64::EPSILON {
+        if !face_normal.is_finite() || face_normal.length_squared() <= 1.0e-20 {
             return Err(ExportError::UnsupportedGeometry(
                 "mesh contains a face with an unusable normal".to_owned(),
             ));
@@ -284,7 +284,7 @@ fn generate_vertex_normals(
         .into_iter()
         .map(|normal| {
             let length = normal.length_squared().sqrt();
-            if !length.is_finite() || length <= f64::EPSILON {
+            if !length.is_finite() || length <= 1.0e-15 {
                 return Err(ExportError::UnsupportedGeometry(
                     "mesh contains a vertex with an undefined averaged normal".to_owned(),
                 ));
