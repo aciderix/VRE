@@ -1315,12 +1315,7 @@ mod tests {
             parent_id: 2,
             name: "ornate stone column".into(),
             geometry: GeometrySpec::RevolvedProfile {
-                profile: vec![
-                    [0.22, 0.0],
-                    [0.34, 0.12],
-                    [0.25, 0.82],
-                    [0.18, 1.0],
-                ],
+                profile: vec![[0.22, 0.0], [0.34, 0.12], [0.25, 0.82], [0.18, 1.0]],
                 segments: 24,
             },
             transform: Transform::IDENTITY,
@@ -1335,7 +1330,9 @@ mod tests {
         decoded.validate_schema().expect("schema version");
 
         let before = session.project().clone();
-        let plan = session.preview(&decoded.request).expect("revolution preview");
+        let plan = session
+            .preview(&decoded.request)
+            .expect("revolution preview");
         assert_eq!(session.revision(), 0);
         assert_eq!(session.project(), &before);
         let geometry = plan.geometry.expect("revolution metrics");

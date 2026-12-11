@@ -84,9 +84,9 @@ impl fmt::Display for GeometryError {
             Self::InvalidRevolutionProfile => formatter.write_str(
                 "revolution profile must have finite positive radii and strictly monotonic heights",
             ),
-            Self::InvalidRevolutionSegments => formatter.write_str(
-                "revolution segment count must be between 3 and 256",
-            ),
+            Self::InvalidRevolutionSegments => {
+                formatter.write_str("revolution segment count must be between 3 and 256")
+            }
             Self::TooManyVertices => {
                 formatter.write_str("mesh exceeds the supported vertex index range")
             }
@@ -236,10 +236,7 @@ impl Mesh {
     /// monotonic (ascending or descending), radii must be positive, and the profile
     /// must stay away from the axis. The first and last rings receive planar caps.
     /// The segment count controls circumferential tessellation.
-    pub fn revolved_profile(
-        profile: &[[f64; 2]],
-        segments: usize,
-    ) -> Result<Self, GeometryError> {
+    pub fn revolved_profile(profile: &[[f64; 2]], segments: usize) -> Result<Self, GeometryError> {
         if !(2..=MAX_REVOLUTION_PROFILE_POINTS).contains(&profile.len()) {
             return Err(GeometryError::InvalidRevolutionProfile);
         }
@@ -248,10 +245,7 @@ impl Mesh {
         }
 
         for point in profile {
-            if !point[0].is_finite()
-                || point[0] <= 0.0
-                || !point[1].is_finite()
-            {
+            if !point[0].is_finite() || point[0] <= 0.0 || !point[1].is_finite() {
                 return Err(GeometryError::InvalidRevolutionProfile);
             }
         }
@@ -303,11 +297,7 @@ impl Mesh {
         let start_center = ring_vertex_count as u32;
         let end_center = start_center + 1;
         vertices.push(Vec3::new(0.0, 0.0, profile[0][1]));
-        vertices.push(Vec3::new(
-            0.0,
-            0.0,
-            profile[profile.len() - 1][1],
-        ));
+        vertices.push(Vec3::new(0.0, 0.0, profile[profile.len() - 1][1]));
 
         let mut triangles = Vec::with_capacity(triangle_count);
         for station_index in 0..(profile.len() - 1) {
@@ -759,8 +749,8 @@ mod tests {
 
     #[test]
     fn revolved_profile_accepts_descending_heights() {
-        let mesh = Mesh::revolved_profile(&[[0.4, 1.0], [0.4, 0.0]], 12)
-            .expect("descending profile");
+        let mesh =
+            Mesh::revolved_profile(&[[0.4, 1.0], [0.4, 0.0]], 12).expect("descending profile");
         assert_eq!(mesh.vertices().len(), 26);
         assert_eq!(mesh.triangles().len(), 48);
         mesh.validate().expect("valid descending revolution");
