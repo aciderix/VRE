@@ -208,7 +208,7 @@ The demonstration scene and native project round-trip are integration fixtures, 
 
 GitHub Actions applies rustfmt on development branches, then runs formatting checks, Clippy, tests, end-to-end demo validation, documentation checks, and workspace builds on Linux, Windows, and macOS for every pull request and relevant branch push. When the formatter changes source files, it commits the formatting-only change to the development branch and dispatches fresh CI and documentation runs for that new commit.
 
-Versioned releases are tag-driven (`vMAJOR.MINOR.PATCH`). The release workflow repeats the quality gates, builds platform binaries, uploads artifacts, and only then publishes a GitHub Release. No release is created from an unverified build.
+Versioned releases are tag-driven (`vMAJOR.MINOR.PATCH`). The release workflow verifies the tag matches the Cargo workspace version and points to a commit reachable from `main`, repeats the quality gates, builds platform binaries, uploads artifacts, and only then publishes a GitHub Release. No release is created from an unverified build.
 
 ## Documentation
 
