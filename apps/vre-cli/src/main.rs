@@ -20,7 +20,8 @@ fn print_usage() {
 }
 
 fn required_path(args: &mut impl Iterator<Item = String>, name: &str) -> Result<String, String> {
-    args.next().ok_or_else(|| format!("{name} requires a file path"))
+    args.next()
+        .ok_or_else(|| format!("{name} requires a file path"))
 }
 
 fn run() -> Result<(), String> {
@@ -95,8 +96,7 @@ fn run() -> Result<(), String> {
             if args.next().is_some() {
                 return Err("export-obj accepts a project path and an output path".into());
             }
-            let project =
-                ProjectStore::load(&project_path).map_err(|error| error.to_string())?;
+            let project = ProjectStore::load(&project_path).map_err(|error| error.to_string())?;
             let scene = project
                 .scenes()
                 .first()
