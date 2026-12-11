@@ -16,6 +16,7 @@ use crate::{MeshInspection, inspect_mesh};
 pub const AGENT_OPERATION_SCHEMA_VERSION: u32 = 1;
 pub const MAX_AGENT_NAME_BYTES: usize = 128;
 pub const MAX_PROFILE_POINTS: usize = 128;
+pub const MAX_SWEEP_PATH_POINTS: usize = 256;
 pub const MAX_GEOMETRY_EXTENT_METERS: f64 = 10_000.0;
 pub const MAX_OPERATION_HISTORY: usize = 128;
 
@@ -27,6 +28,11 @@ pub enum GeometrySpec {
     Cuboid { size: Vec3 },
     /// Convex profile extruded along local Z; coordinates and depth are in meters.
     ExtrudedPolygon { points: Vec<[f64; 2]>, depth: f64 },
+    /// Convex profile swept along an open 3D polyline; all coordinates are in meters.
+    SweptPolygon {
+        profile: Vec<[f64; 2]>,
+        path: Vec<Vec3>,
+    },
 }
 
 impl GeometrySpec {
@@ -70,6 +76,40 @@ impl GeometrySpec {
                     )));
                 }
                 Mesh::extruded_polygon_xy(points, *depth)
+                    .map_err(|error| AgentOperationError::InvalidParameters(error.to_string()))
+            }
+            Self::SweptPolygon { profile, path } => {
+                if profile.len() < 3 || profile.len() > MAX_PROFILE_POINTS {
+                    return Err(AgentOperationError::InvalidParameters(format!(
+                        "swept polygon requires 3 to {MAX_PROFILE_POINTS} profile points"
+                    )));
+                }
+                if path.len() < 2 || path.len() > MAX_SWEEP_PATH_POINTS {
+                    return Err(AgentOperationError::InvalidParameters(format!(
+                        "sweep path requires 2 to {MAX_SWEEP_PATH_POINTS} stations"
+                    )));
+                }
+                if profile.iter().any(|point| {
+                    !point[0].is_finite()
+                        || !point[1].is_finite()
+                        || point[0].abs() > MAX_GEOMETRY_EXTENT_METERS
+                        || point[1].abs() > MAX_GEOMETRY_EXTENT_METERS
+                }) {
+                    return Err(AgentOperationError::InvalidParameters(format!(
+                        "sweep profile coordinates must be finite and within ±{MAX_GEOMETRY_EXTENT_METERS} meters"
+                    )));
+                }
+                if path.iter().any(|point| {
+                    !point.is_finite()
+                        || point.x.abs() > MAX_GEOMETRY_EXTENT_METERS
+                        || point.y.abs() > MAX_GEOMETRY_EXTENT_METERS
+                        || point.z.abs() > MAX_GEOMETRY_EXTENT_METERS
+                }) {
+                    return Err(AgentOperationError::InvalidParameters(format!(
+                        "sweep path coordinates must be finite and within ±{MAX_GEOMETRY_EXTENT_METERS} meters"
+                    )));
+                }
+                Mesh::swept_polygon_along_path(profile, path)
                     .map_err(|error| AgentOperationError::InvalidParameters(error.to_string()))
             }
         }
@@ -1142,6 +1182,67 @@ mod tests {
                 })
                 .is_err()
         );
+        assert_eq!(session.project(), &before);
+        assert_eq!(session.revision(), 0);
+        assert_eq!(session.undo_depth(), 0);
+    }
+
+    #[test]
+    fn swept_polygon_recipe_previews_applies_and_undoes_through_the_agent_session() {
+        let mut session = AgentSession::new(fixture_project()).expect("session");
+        let request = AgentOperationRequest::CreateComponent {
+            scene_id: 1,
+            parent_id: 2,
+            name: "arched stone molding".into(),
+            geometry: GeometrySpec::SweptPolygon {
+                profile: vec![[-0.05, -0.03], [0.05, -0.03], [0.05, 0.03], [-0.05, 0.03]],
+                path: vec![
+                    Vec3::new(0.0, 0.0, 0.0),
+                    Vec3::new(0.0, 0.0, 0.5),
+                    Vec3::new(0.2, 0.0, 1.0),
+                    Vec3::new(0.5, 0.2, 1.3),
+                ],
+            },
+            transform: Transform::IDENTITY,
+        };
+        let before = session.project().clone();
+        let plan = session.preview(&request).expect("sweep preview");
+        assert_eq!(session.revision(), 0);
+        assert_eq!(session.project(), &before);
+        let geometry = plan.geometry.expect("sweep metrics");
+        assert_eq!(geometry.vertex_count, 16);
+        assert_eq!(geometry.triangle_count, 28);
+        assert!(geometry.surface_area_world_square_meters > 0.0);
+
+        let receipt = session.apply(request).expect("sweep apply");
+        let created_id = receipt.created_node_id.expect("created component ID");
+        assert_eq!(session.revision(), 1);
+        assert_eq!(session.project().scene(id(1)).expect("scene").node_count(), 3);
+        session.undo_last().expect("undo sweep");
+        assert_eq!(session.revision(), 2);
+        assert_eq!(session.project().scene(id(1)).expect("scene").node_count(), 2);
+        let redo = session.redo_last().expect("redo sweep");
+        assert_eq!(redo.created_node_id, Some(created_id));
+        assert_eq!(session.revision(), 3);
+        assert_eq!(session.project().scene(id(1)).expect("scene").node_count(), 3);
+    }
+
+    #[test]
+    fn invalid_sweep_path_does_not_change_project_or_history() {
+        let mut session = AgentSession::new(fixture_project()).expect("session");
+        let before = session.project().clone();
+        let request = AgentOperationRequest::CreateComponent {
+            scene_id: 1,
+            parent_id: 2,
+            name: "invalid sweep".into(),
+            geometry: GeometrySpec::SweptPolygon {
+                profile: vec![[-0.1, -0.1], [0.1, -0.1], [0.0, 0.1]],
+                path: vec![Vec3::ZERO, Vec3::new(0.0, 0.0, 1.0), Vec3::new(0.0, 0.0, 1.0)],
+            },
+            transform: Transform::IDENTITY,
+        };
+        assert!(session.preview(&request).is_err());
+        assert!(session.apply(request).is_err());
         assert_eq!(session.project(), &before);
         assert_eq!(session.revision(), 0);
         assert_eq!(session.undo_depth(), 0);
