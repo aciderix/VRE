@@ -8,7 +8,7 @@ The goal is not to generate another primitive mesh with a procedural material. V
 
 > **Design thesis:** do not make an AI imitate a person clicking through a traditional 3D application. Give it a 3D workshop whose concepts, operations, feedback, and internal data are native to AI-driven creation.
 
-VRE is under active foundation development. The working code now includes shared spatial primitives, validated mesh construction, a semantic scene graph, reversible scene operations, and a CLI demonstration asset. The broader reconstruction, authoring, rendering, and agent systems remain planned work.
+VRE is under active foundation development. The working code now includes shared spatial primitives, validated mesh construction, a semantic scene graph, reversible scene operations, versioned native project save/load, and a CLI demonstration asset. The broader reconstruction, authoring, rendering, and agent systems remain planned work.
 
 ---
 
@@ -168,6 +168,7 @@ The first workspace contains:
 | `vre-core` | Stable entity IDs, vectors, quaternions, and validated transforms |
 | `vre-geometry` | Validated triangle meshes, cuboids, convex polygon extrusion, merge, bounds, and transforms |
 | `vre-scene` | Semantic asset/component hierarchy, transforms, validation, and traversal |
+| `vre-project` | Versioned JSON-based `.vre` project files, schema checks, and safe save/load |
 | `vre-ops` | Typed translation/rename/transform operations with in-memory undo/redo |
 | `vre-cli` | Deterministic demo scene, scene summary, validation, and OBJ smoke-test export |
 
@@ -179,6 +180,19 @@ cargo run --release -p vre-cli -- demo
 cargo run --release -p vre-cli -- demo --output ./target/aether-relic.obj
 ```
 
+### Native VRE projects
+
+The native `.vre` file is currently a versioned JSON document. It stores project metadata, semantic scenes, component hierarchy, local transforms, and mesh geometry. The loader rejects unsupported schema versions, duplicate project-wide IDs, malformed scenes, unknown fields, and files over the configured size limit. Saves validate and serialize before writing through a temporary file.
+
+```bash
+cargo run --release -p vre-cli -- create-demo ./AetherRelic.vre
+cargo run --release -p vre-cli -- inspect ./AetherRelic.vre
+cargo run --release -p vre-cli -- validate-project ./AetherRelic.vre
+cargo run --release -p vre-cli -- export-obj ./AetherRelic.vre ./AetherRelic.obj
+```
+
+The current OBJ exporter is a first interoperability smoke test. GLB export, materials, textures, and the complete native asset pipeline remain future milestones.
+
 Run local quality gates:
 
 ```bash
@@ -188,7 +202,7 @@ cargo test --workspace --all-targets --locked
 python3 scripts/check_docs.py
 ```
 
-The demonstration scene is an integration fixture, not a claim that the full sculpting, renderer, native project store, or image reconstruction engine is already implemented.
+The demonstration scene and native project round-trip are integration fixtures, not a claim that the full sculpting, renderer, MCP server, or image reconstruction engine is already implemented.
 
 ## CI and release discipline
 
