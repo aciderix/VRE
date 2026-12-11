@@ -6,6 +6,7 @@ members = [
     "crates/vre-scene",
     "crates/vre-ops",
     "crates/vre-project",
+    "crates/vre-io",
     "apps/vre-cli",
 ]
 default-members = [
@@ -14,6 +15,7 @@ default-members = [
     "crates/vre-scene",
     "crates/vre-ops",
     "crates/vre-project",
+    "crates/vre-io",
     "apps/vre-cli",
 ]
 
