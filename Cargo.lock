@@ -8,7 +8,6 @@ version = "0.1.0"
 dependencies = [
  "vre-core",
  "vre-geometry",
- "vre-ops",
  "vre-scene",
 ]
 
@@ -28,6 +27,7 @@ name = "vre-ops"
 version = "0.1.0"
 dependencies = [
  "vre-core",
+ "vre-geometry",
  "vre-scene",
 ]
 
