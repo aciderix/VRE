@@ -220,7 +220,7 @@ The headless renderer is deliberately deterministic and testable without a windo
 
 - `vre-agent`: transport-independent project inspection and a session-owned semantic operation API. It validates before preview/apply, returns bounded geometry measurements, allocates project-unique IDs, tracks revisions, and supports session-local undo/redo.
 - The same service exposes front, right, top, and three-quarter diagnostic captures with camera metadata and coverage statistics. The CLI writes PNGs as separate artifacts; reports remain compact and reproducible.
-- MCP transport, editing operations, task lifecycle, and a persistent operation journal are not part of this first read-only service.
+- The transport-independent task registry now defines bounded task records, progress, cooperative cancellation, checkpoints, and restart recovery. Worker scheduling, MCP task tools, durable snapshot storage, and a persistent operation journal remain separate follow-up work.
 
 ### Target renderer
 
@@ -251,7 +251,7 @@ All important edits should be represented as typed operations. An operation shou
 
 Operations should create a history record. The system should support undo, redo, branchable revisions, diffs, and replay for the subset of operations that can be made deterministic.
 
-Long-running jobs belong in a task graph with dependency tracking, progress, cancellation, and resumable checkpoints where practical.
+Long-running jobs belong in a task graph with dependency tracking, progress, cancellation, and resumable checkpoints where practical. The initial AgentTaskRegistry is deliberately a lifecycle contract, not a scheduler: it records task transitions and bounded checkpoints while host-owned executors perform the work. Host adapters may persist AgentTaskRegistrySnapshot; restoring a snapshot marks previously running tasks as interrupted so an executor must explicitly decide whether the retained checkpoint is safe to resume.
 
 ## 8. Inference and external tools
 

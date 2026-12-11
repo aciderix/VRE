@@ -13,10 +13,16 @@ use vre_scene::{NodeKind, Scene, SceneNode};
 use vre_viewport::{Camera, RenderError, ViewMode, ViewportFrame, ViewportSettings, render_scene};
 
 pub mod operations;
+pub mod tasks;
 
 pub use operations::{
     AgentOperationDocument, AgentOperationError, AgentOperationPlan, AgentOperationReceipt,
     AgentOperationRequest, AgentSession, AgentUndoReceipt, GeometrySpec,
+};
+pub use tasks::{
+    AGENT_TASK_CHECKPOINT_SCHEMA_VERSION, AGENT_TASK_SCHEMA_VERSION, MAX_AGENT_TASKS,
+    AgentTaskCheckpoint, AgentTaskError, AgentTaskProgress, AgentTaskRecord,
+    AgentTaskRegistry, AgentTaskRegistrySnapshot, AgentTaskStatus,
 };
 
 /// Version of the serialized project inspection contract.
