@@ -11,6 +11,8 @@ const MAX_SWEEP_VERTEX_COUNT: usize = 262_144;
 const MAX_REVOLUTION_PROFILE_POINTS: usize = 256;
 const MAX_REVOLUTION_SEGMENTS: usize = 256;
 const MAX_REVOLVED_VERTEX_COUNT: usize = 262_144;
+const MAX_BEZIER_PATCH_SEGMENTS: usize = 128;
+const MAX_BEZIER_PATCH_VERTICES: usize = 262_144;
 
 /// A triangle mesh using zero-based vertex indices.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -50,6 +52,10 @@ pub enum GeometryError {
     InvalidPath,
     /// A revolved profile has invalid radii or non-monotonic stations.
     InvalidRevolutionProfile,
+    /// A bicubic Bézier patch has invalid control points.
+    InvalidBezierPatch,
+    /// A bicubic Bézier patch resolution is outside its supported range.
+    InvalidBezierPatchResolution,
     /// The requested revolution segment count is outside its supported range.
     InvalidRevolutionSegments,
     /// A mesh is too large for 32-bit triangle indices.
@@ -87,6 +93,10 @@ impl fmt::Display for GeometryError {
             Self::InvalidRevolutionSegments => {
                 formatter.write_str("revolution segment count must be between 3 and 256")
             }
+            Self::InvalidBezierPatch => formatter
+                .write_str("bicubic Bézier patch requires exactly 16 finite control points"),
+            Self::InvalidBezierPatchResolution => formatter
+                .write_str("Bézier patch subdivisions must be between 2 and 128 on each axis"),
             Self::TooManyVertices => {
                 formatter.write_str("mesh exceeds the supported vertex index range")
             }
@@ -336,6 +346,85 @@ impl Mesh {
                     end_start + next as u32,
                     end_start + segment as u32,
                 ]);
+            }
+        }
+
+        Self::new(vertices, triangles)
+    }
+
+    /// Tessellates one bicubic Bézier surface patch into an open triangle mesh.
+    ///
+    /// Control points are supplied as four rows along V, each containing four
+    /// columns along U (row-major order). Coordinates are in meters. Segment
+    /// counts are the number of subdivisions on each parametric axis, not the
+    /// number of vertices. Boundary corners interpolate the outer control net.
+    /// The returned mesh is a single surface, not a closed solid.
+    pub fn bezier_patch(
+        control_points: &[Vec3],
+        u_segments: usize,
+        v_segments: usize,
+    ) -> Result<Self, GeometryError> {
+        if control_points.len() != 16 || control_points.iter().any(|point| !point.is_finite()) {
+            return Err(GeometryError::InvalidBezierPatch);
+        }
+        if !(2..=MAX_BEZIER_PATCH_SEGMENTS).contains(&u_segments)
+            || !(2..=MAX_BEZIER_PATCH_SEGMENTS).contains(&v_segments)
+        {
+            return Err(GeometryError::InvalidBezierPatchResolution);
+        }
+
+        let width = u_segments
+            .checked_add(1)
+            .ok_or(GeometryError::TooManyVertices)?;
+        let height = v_segments
+            .checked_add(1)
+            .ok_or(GeometryError::TooManyVertices)?;
+        let vertex_count = width
+            .checked_mul(height)
+            .ok_or(GeometryError::TooManyVertices)?;
+        if vertex_count > MAX_BEZIER_PATCH_VERTICES || vertex_count > u32::MAX as usize {
+            return Err(GeometryError::TooManyVertices);
+        }
+        let triangle_count = u_segments
+            .checked_mul(v_segments)
+            .and_then(|count| count.checked_mul(2))
+            .ok_or(GeometryError::TooManyVertices)?;
+
+        fn cubic_bernstein(t: f64) -> [f64; 4] {
+            let inverse = 1.0 - t;
+            [
+                inverse * inverse * inverse,
+                3.0 * t * inverse * inverse,
+                3.0 * t * t * inverse,
+                t * t * t,
+            ]
+        }
+
+        let mut vertices = Vec::with_capacity(vertex_count);
+        for v_index in 0..=v_segments {
+            let v_weights = cubic_bernstein(v_index as f64 / v_segments as f64);
+            for u_index in 0..=u_segments {
+                let u_weights = cubic_bernstein(u_index as f64 / u_segments as f64);
+                let mut point = Vec3::ZERO;
+                for row in 0..4 {
+                    for column in 0..4 {
+                        let weight = v_weights[row] * u_weights[column];
+                        point += control_points[row * 4 + column] * weight;
+                    }
+                }
+                vertices.push(point);
+            }
+        }
+
+        let mut triangles = Vec::with_capacity(triangle_count);
+        for row in 0..v_segments {
+            for column in 0..u_segments {
+                let a = (row * width + column) as u32;
+                let b = a + 1;
+                let d = a + width as u32;
+                let c = d + 1;
+                triangles.push([a, b, c]);
+                triangles.push([a, c, d]);
             }
         }
 
@@ -699,6 +788,60 @@ mod tests {
         assert_eq!(mesh.vertices().len(), 10);
         assert_eq!(mesh.triangles().len(), 16);
         mesh.validate().expect("valid mesh");
+    }
+
+    #[test]
+    fn bezier_patch_tessellates_a_curved_surface_with_consistent_winding() {
+        let mut control_points = Vec::with_capacity(16);
+        for row in 0..4 {
+            for column in 0..4 {
+                let z = if (1..=2).contains(&row) && (1..=2).contains(&column) {
+                    0.25
+                } else {
+                    0.0
+                };
+                control_points.push(Vec3::new(column as f64 / 3.0, row as f64 / 3.0, z));
+            }
+        }
+
+        let mesh = Mesh::bezier_patch(&control_points, 2, 2).expect("curved Bézier patch");
+        assert_eq!(mesh.vertices().len(), 9);
+        assert_eq!(mesh.triangles().len(), 8);
+        mesh.validate().expect("valid patch mesh");
+        assert_eq!(mesh.vertices()[0], control_points[0]);
+        assert_eq!(mesh.vertices()[8], control_points[15]);
+        let center = mesh.vertices()[4];
+        assert!((center.x - 0.5).abs() < 1.0e-12);
+        assert!((center.y - 0.5).abs() < 1.0e-12);
+        assert!((center.z - 0.140625).abs() < 1.0e-12);
+
+        let first = mesh.triangles()[0];
+        let normal = (mesh.vertices()[first[1] as usize] - mesh.vertices()[first[0] as usize])
+            .cross(mesh.vertices()[first[2] as usize] - mesh.vertices()[first[0] as usize]);
+        assert!(normal.z > 0.0);
+    }
+
+    #[test]
+    fn bezier_patch_rejects_invalid_control_points_and_resolution() {
+        let controls = vec![Vec3::ZERO; 16];
+        assert_eq!(
+            Mesh::bezier_patch(&controls[..15], 8, 8),
+            Err(GeometryError::InvalidBezierPatch)
+        );
+        assert_eq!(
+            Mesh::bezier_patch(&controls, 1, 8),
+            Err(GeometryError::InvalidBezierPatchResolution)
+        );
+        assert_eq!(
+            Mesh::bezier_patch(&controls, 8, 129),
+            Err(GeometryError::InvalidBezierPatchResolution)
+        );
+        let mut non_finite = controls;
+        non_finite[7].x = f64::NAN;
+        assert_eq!(
+            Mesh::bezier_patch(&non_finite, 8, 8),
+            Err(GeometryError::InvalidBezierPatch)
+        );
     }
 
     #[test]

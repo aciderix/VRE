@@ -204,6 +204,42 @@
                       "maximum": 256
                     }
                   }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "control_points",
+                    "u_segments",
+                    "v_segments"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "bezier_patch"
+                    },
+                    "control_points": {
+                      "type": "array",
+                      "minItems": 16,
+                      "maxItems": 16,
+                      "description": "Exactly 16 control points in row-major order: four V rows, each with four U columns. Coordinates are in meters.",
+                      "items": {
+                        "$ref": "#/$defs/vec3"
+                      }
+                    },
+                    "u_segments": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 128,
+                      "description": "Number of parametric subdivisions along U."
+                    },
+                    "v_segments": {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 128,
+                      "description": "Number of parametric subdivisions along V."
+                    }
+                  }
                 }
               ]
             }
