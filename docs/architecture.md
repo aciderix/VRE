@@ -91,7 +91,8 @@ Suggested target layout:
 │   ├── vre-render/           # Viewport, render passes, diagnostic views
 │   ├── vre-pipeline/         # Job graph, dependencies, progress, cancellation
 │   ├── vre-reconstruction/   # Image analysis and geometry reconstruction
-│   ├── vre-agent/            # Shared inspection service and future agent operations
+│   ├── vre-agent/            # Shared inspection and semantic operation service
+│   ├── vre-mcp/              # MCP stdio transport adapter
 │   ├── vre-mcp/              # MCP transport and tool/resource registration
 │   ├── vre-validation/       # Geometry, visual, and export diagnostics
 │   ├── vre-io/               # Import/export adapters
@@ -118,7 +119,7 @@ This is a target map. Early milestones may combine related crates (for example, 
 - Reconstruction adapters may depend on external processes and model runtimes, but the canonical scene model must not depend on a particular model.
 - Renderer and UI consume scene snapshots; they do not own project truth.
 - Import/export adapters translate between external formats and VRE's domain model.
-- The MCP server is a thin transport over the same agent operation service used by other integrations.
+- The vre-mcp server is a thin stdio transport over the same agent operation service used by other integrations. It must not implement independent scene or geometry behavior.
 
 Avoid circular crate dependencies. If two systems need to communicate, define a small domain contract in the lower-level layer.
 

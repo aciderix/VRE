@@ -8,7 +8,7 @@ The goal is not to generate another primitive mesh with a procedural material. V
 
 > **Design thesis:** do not make an AI imitate a person clicking through a traditional 3D application. Give it a 3D workshop whose concepts, operations, feedback, and internal data are native to AI-driven creation.
 
-VRE is under active foundation development. The working code now includes shared spatial primitives, validated mesh construction, a semantic scene graph, reversible scene operations, versioned native project save/load, a CLI demonstration asset, and a read-only desktop viewport. A transport-independent Rust agent service now produces versioned JSON inspection reports and supports preview/apply/undo/redo for bounded semantic asset and geometry operations. The CLI can preview an operation or save an applied result to a new native project file. Advanced authoring, GPU mesh rendering, MCP transport, and reconstruction workers remain future work.
+VRE is under active foundation development. The working code now includes shared spatial primitives, validated mesh construction, a semantic scene graph, reversible scene operations, versioned native project save/load, a CLI demonstration asset, and a read-only desktop viewport. A transport-independent Rust agent service now produces versioned JSON inspection reports and supports preview/apply/undo/redo for bounded semantic asset and geometry operations. The CLI can preview an operation or save an applied result to a new native project file. A stdio MCP server now exposes project inspection, semantic operation preview/apply, session history, and explicit revision-checked saving. Advanced authoring, GPU mesh rendering, MCP transport, and reconstruction workers remain future work.
 
 ---
 
@@ -128,7 +128,7 @@ AI agents / human artists
   glTF / GLB · scene package · other formats
 ```
 
-See [Architecture](docs/architecture.md) for the proposed Rust workspace and subsystem boundaries.
+See [Architecture](docs/architecture.md) for the Rust workspace and subsystem boundaries, and [MCP server setup](docs/mcp-server.md) for connecting an agent to a native VRE project.
 
 ## Core design principles
 
@@ -171,10 +171,11 @@ The first workspace contains:
 | `vre-project` | Versioned JSON-based `.vre` project files, schema checks, and safe save/load |
 | `vre-io` | Binary glTF 2.0 export with hierarchy, local transforms, positions, indices, and generated normals |
 | `vre-viewport` | Headless perspective renderer, depth buffer, diagnostic modes, and per-pixel component picking |
-| `vre-agent` | Versioned project inspection reports and four deterministic diagnostic camera views |
+| `vre-agent` | Versioned project inspection reports and bounded semantic operation sessions |
 | `vre-viewer` | Native eframe desktop application with scene hierarchy, properties inspector, and camera controls |
 | `vre-ops` | Typed translation/rename/transform operations with in-memory undo/redo |
 | `vre-cli` | Demo, native project lifecycle, validation, exports, and JSON agent inspection |
+| `vre-mcp` | MCP stdio server delegating to the shared `vre-agent` service |
 
 Run the demo:
 

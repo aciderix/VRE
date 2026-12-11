@@ -1,0 +1,20 @@
+[package]
+name = "vre-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rmcp = { version = "3.13.0", default-features = false, features = ["macros", "schemars", "server", "transport-io"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["io-std", "macros", "rt-multi-thread"] }
+vre-agent = { path = "../vre-agent" }
+vre-project = { path = "../vre-project" }
+
+[dev-dependencies]
+vre-core = { path = "../vre-core" }
+vre-scene = { path = "../vre-scene" }
+
+[lints]
+workspace = true
