@@ -61,6 +61,14 @@ The coordinate convention is explicit: linear units are meters and the world up 
 
 The report is read-only and validates the project before inspection. Diagnostic frames use the bounded CPU reference renderer, not a PBR pipeline. Their colors are intended for spatial review and geometry coverage, not material approval. Limits remain 4096 pixels per dimension and 2,097,152 pixels per frame.
 
+## 3.1 First bounded geometry write path
+
+The vre-agent Rust API now exposes a semantic profile-extrusion operation in addition to cuboid creation. CreateExtrudedPolygonComponent accepts stable scene, parent, and component IDs; a name; an ordered XY profile in meters; a positive extrusion depth in meters; and a local transform.
+
+The first version deliberately accepts only simple convex profiles with 3 to 256 points. The resulting prism is centered around local Z = 0. preview_create_extruded_polygon_component builds and inspects a candidate project clone without mutating the source. apply_create_extruded_polygon_component validates the mesh and complete candidate project before atomically replacing the source model. Invalid profiles, dimensions, transforms, or identities leave the original project unchanged.
+
+This is a Rust domain API only at this stage. The CLI JSON operation endpoint and MCP tool are not implemented yet; they should be thin adapters over this same typed operation rather than duplicate geometry logic.
+
 ## 4. Interface surfaces
 
 The CLI provides deterministic automation and a human-debuggable escape hatch. It should support project inspection, imports and exports, pipeline invocation, operation execution from JSON, diagnostic report generation, task status, and cancellation.

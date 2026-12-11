@@ -143,7 +143,7 @@ impl Mesh {
             let next = polygon[(index + 1) % polygon.len()];
             twice_area += current[0] * next[1] - next[0] * current[1];
         }
-        if twice_area.abs() <= 1.0e-10 {
+        if !twice_area.is_finite() || twice_area.abs() <= 1.0e-10 {
             return Err(GeometryError::InvalidPolygon);
         }
 
@@ -153,6 +153,9 @@ impl Mesh {
             let b = polygon[(index + 1) % polygon.len()];
             let c = polygon[(index + 2) % polygon.len()];
             let cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+            if !cross.is_finite() {
+                return Err(GeometryError::InvalidPolygon);
+            }
             if cross.abs() <= 1.0e-10 {
                 continue;
             }
@@ -162,7 +165,7 @@ impl Mesh {
             }
             turn_sign = sign;
         }
-        if turn_sign == 0 {
+        if turn_sign == 0 || polygon_has_self_intersections(&polygon) {
             return Err(GeometryError::InvalidPolygon);
         }
         if twice_area < 0.0 {
@@ -322,6 +325,55 @@ impl Mesh {
     }
 }
 
+fn polygon_has_self_intersections(points: &[[f64; 2]]) -> bool {
+    let count = points.len();
+    for first in 0..count {
+        let first_next = (first + 1) % count;
+        let a = points[first];
+        let b = points[first_next];
+        for second in (first + 1)..count {
+            let second_next = (second + 1) % count;
+            if second == first_next || second_next == first {
+                continue;
+            }
+            if segments_intersect(a, b, points[second], points[second_next]) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn segments_intersect(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {
+    const EPSILON: f64 = 1.0e-10;
+    let orient = |p: [f64; 2], q: [f64; 2], r: [f64; 2]| {
+        (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    };
+    let on_segment = |p: [f64; 2], q: [f64; 2], r: [f64; 2]| {
+        r[0] >= p[0].min(q[0]) - EPSILON
+            && r[0] <= p[0].max(q[0]) + EPSILON
+            && r[1] >= p[1].min(q[1]) - EPSILON
+            && r[1] <= p[1].max(q[1]) + EPSILON
+    };
+
+    let o1 = orient(a, b, c);
+    let o2 = orient(a, b, d);
+    let o3 = orient(c, d, a);
+    let o4 = orient(c, d, b);
+    if !o1.is_finite() || !o2.is_finite() || !o3.is_finite() || !o4.is_finite() {
+        return true;
+    }
+
+    let proper_crossing = ((o1 > EPSILON && o2 < -EPSILON)
+        || (o1 < -EPSILON && o2 > EPSILON))
+        && ((o3 > EPSILON && o4 < -EPSILON) || (o3 < -EPSILON && o4 > EPSILON));
+    proper_crossing
+        || (o1.abs() <= EPSILON && on_segment(a, b, c))
+        || (o2.abs() <= EPSILON && on_segment(a, b, d))
+        || (o3.abs() <= EPSILON && on_segment(c, d, a))
+        || (o4.abs() <= EPSILON && on_segment(c, d, b))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -367,6 +419,21 @@ mod tests {
             0.1,
         );
         assert_eq!(result, Err(GeometryError::InvalidPolygon));
+    }
+
+    #[test]
+    fn self_intersecting_star_profile_is_rejected() {
+        let star = [
+            [0.0, 1.0],
+            [0.588, -0.809],
+            [-0.951, 0.309],
+            [0.951, 0.309],
+            [-0.588, -0.809],
+        ];
+        assert_eq!(
+            Mesh::extruded_polygon_xy(&star, 0.1),
+            Err(GeometryError::InvalidPolygon)
+        );
     }
 
     #[test]

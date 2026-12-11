@@ -308,6 +308,9 @@ fn bounds(points: impl Iterator<Item = Vec3>) -> Option<Bounds3> {
     }
 }
 
+/// Maximum number of vertices accepted in an agent-authored extrusion profile.
+pub const MAX_EXTRUSION_PROFILE_POINTS: usize = 256;
+
 /// A deterministic request to add a cuboid-backed semantic component.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CreateCuboidComponent {
@@ -430,6 +433,100 @@ pub fn apply_create_cuboid_component(
         vertex_count,
         triangle_count,
         summary: format!("Created cuboid component '{}'", request.name),
+    })
+}
+
+/// A deterministic request to extrude a convex polygon into a semantic component.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CreateExtrudedPolygonComponent {
+    pub scene_id: EntityId,
+    pub parent_id: EntityId,
+    pub component_id: EntityId,
+    pub name: String,
+    /// Ordered XY profile points in meters. The profile is centered around the local origin.
+    pub profile_points_meters: Vec<[f64; 2]>,
+    /// Full extrusion depth in meters, centered around local Z = 0.
+    pub depth_meters: f64,
+    pub transform: Transform,
+}
+
+/// Validates an extrusion request without changing the source project.
+///
+/// The candidate is built on a clone and checked against project-wide ID uniqueness.
+pub fn preview_create_extruded_polygon_component(
+    project: &Project,
+    request: &CreateExtrudedPolygonComponent,
+) -> Result<ProjectInspection, AuthoringError> {
+    let mut candidate = project.clone();
+    apply_create_extruded_polygon_component(&mut candidate, request.clone())?;
+    inspect_project(&candidate).map_err(|error| AuthoringError::Project(error.to_string()))
+}
+
+/// Atomically extrudes a convex profile and attaches its mesh to an existing semantic parent.
+///
+/// The caller supplies the stable ID. A failed operation leaves the original project unchanged.
+pub fn apply_create_extruded_polygon_component(
+    project: &mut Project,
+    request: CreateExtrudedPolygonComponent,
+) -> Result<AuthoringReceipt, AuthoringError> {
+    if request.name.trim().is_empty() {
+        return Err(AuthoringError::InvalidParameters(
+            "component name cannot be empty".into(),
+        ));
+    }
+    if !(3..=MAX_EXTRUSION_PROFILE_POINTS).contains(&request.profile_points_meters.len()) {
+        return Err(AuthoringError::InvalidParameters(format!(
+            "extrusion profile must contain between 3 and {MAX_EXTRUSION_PROFILE_POINTS} points"
+        )));
+    }
+    if request
+        .profile_points_meters
+        .iter()
+        .any(|point| !point[0].is_finite() || !point[1].is_finite())
+    {
+        return Err(AuthoringError::InvalidParameters(
+            "extrusion profile coordinates must be finite meters".into(),
+        ));
+    }
+    if !request.depth_meters.is_finite() || request.depth_meters <= 0.0 {
+        return Err(AuthoringError::InvalidParameters(
+            "extrusion depth must be finite and positive meters".into(),
+        ));
+    }
+    request
+        .transform
+        .validate()
+        .map_err(|error| AuthoringError::InvalidParameters(error.to_string()))?;
+
+    let mesh = Mesh::extruded_polygon_xy(&request.profile_points_meters, request.depth_meters)
+        .map_err(|error| AuthoringError::InvalidParameters(error.to_string()))?;
+    let vertex_count = mesh.vertices().len();
+    let triangle_count = mesh.triangles().len();
+
+    let mut candidate = project.clone();
+    let scene = candidate
+        .scene_mut(request.scene_id)
+        .ok_or(AuthoringError::MissingScene(request.scene_id.get()))?;
+    scene.add_component(
+        request.component_id,
+        request.parent_id,
+        request.name.clone(),
+        request.transform,
+        mesh,
+    )?;
+    candidate.validate()?;
+    *project = candidate;
+
+    Ok(AuthoringReceipt {
+        scene_id: request.scene_id.get(),
+        component_id: request.component_id.get(),
+        vertex_count,
+        triangle_count,
+        summary: format!(
+            "Created extruded polygon component '{}' from {} profile points",
+            request.name,
+            request.profile_points_meters.len()
+        ),
     })
 }
 
@@ -645,6 +742,93 @@ mod tests {
         };
         assert!(matches!(
             apply_create_cuboid_component(&mut project, request),
+            Err(AuthoringError::InvalidParameters(_))
+        ));
+        assert_eq!(project, before);
+    }
+
+    #[test]
+    fn extruded_polygon_authoring_preview_does_not_mutate_and_apply_commits() {
+        let mut project = fixture_project();
+        let request = CreateExtrudedPolygonComponent {
+            scene_id: id(1),
+            parent_id: id(2),
+            component_id: id(4),
+            name: "arched stone trim".into(),
+            profile_points_meters: vec![
+                [-0.5, -0.5],
+                [0.5, -0.5],
+                [0.7, 0.2],
+                [0.0, 0.7],
+                [-0.7, 0.2],
+            ],
+            depth_meters: 0.08,
+            transform: Transform::IDENTITY,
+        };
+
+        let preview =
+            preview_create_extruded_polygon_component(&project, &request).expect("preview");
+        assert_eq!(project.scenes()[0].node_count(), 2);
+        assert_eq!(preview.scenes[0].node_count, 3);
+        let preview_mesh = preview.scenes[0].nodes[2]
+            .mesh
+            .as_ref()
+            .expect("extruded mesh summary");
+        assert_eq!(preview_mesh.vertex_count, 10);
+        assert_eq!(preview_mesh.triangle_count, 16);
+
+        let receipt =
+            apply_create_extruded_polygon_component(&mut project, request).expect("apply");
+        assert_eq!(receipt.component_id, 4);
+        assert_eq!(receipt.vertex_count, 10);
+        assert_eq!(receipt.triangle_count, 16);
+        assert_eq!(project.scenes()[0].node_count(), 3);
+        project.validate().expect("valid project");
+    }
+
+    #[test]
+    fn invalid_extrusion_profile_is_rejected_without_mutation() {
+        let mut project = fixture_project();
+        let before = project.clone();
+        let request = CreateExtrudedPolygonComponent {
+            scene_id: id(1),
+            parent_id: id(2),
+            component_id: id(4),
+            name: "invalid profile".into(),
+            profile_points_meters: vec![
+                [0.0, 0.0],
+                [2.0, 0.0],
+                [1.0, 1.0],
+                [2.0, 2.0],
+                [0.0, 2.0],
+            ],
+            depth_meters: 0.1,
+            transform: Transform::IDENTITY,
+        };
+
+        assert!(matches!(
+            apply_create_extruded_polygon_component(&mut project, request),
+            Err(AuthoringError::InvalidParameters(_))
+        ));
+        assert_eq!(project, before);
+    }
+
+    #[test]
+    fn extrusion_profile_point_limit_is_enforced_before_mesh_creation() {
+        let mut project = fixture_project();
+        let before = project.clone();
+        let request = CreateExtrudedPolygonComponent {
+            scene_id: id(1),
+            parent_id: id(2),
+            component_id: id(4),
+            name: "oversized profile".into(),
+            profile_points_meters: vec![[0.0, 0.0]; MAX_EXTRUSION_PROFILE_POINTS + 1],
+            depth_meters: 0.1,
+            transform: Transform::IDENTITY,
+        };
+
+        assert!(matches!(
+            apply_create_extruded_polygon_component(&mut project, request),
             Err(AuthoringError::InvalidParameters(_))
         ));
         assert_eq!(project, before);

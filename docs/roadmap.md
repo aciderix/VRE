@@ -12,10 +12,10 @@ The roadmap is organized around outcomes and exit criteria, not calendar estimat
 
 ## Current implementation status
 
-This branch is implementing the first foundation increment. The following capabilities have working code and CI coverage:
+The foundation and early authoring increments establish the first end-to-end technical layers. The following capabilities have working code and CI coverage:
 - Rust workspace and CI/release automation;
 - stable entity IDs, vector/quaternion math, and affine world transforms;
-- validated triangle meshes and convex profile extrusion;
+- validated triangle meshes and convex profile extrusion with explicit self-intersection rejection;
 - semantic asset/component scene graph;
 - typed in-memory transform/name operations with undo/redo;
 - versioned JSON `.vre` project save/load with validation;
@@ -25,7 +25,7 @@ This branch is implementing the first foundation increment. The following capabi
 - transport-independent `vre-agent` inspection API and CLI JSON report with semantic hierarchy, affine world transforms, bounds, and geometry metrics;
 - four deterministic diagnostic PNG captures per scene, with camera metadata and CI artifact validation.
 
-The read-only viewport, desktop viewer, headless preview path, and first shared agent inspection read path are implemented and covered by CI. Agents can inspect a native project through the Rust API or CLI and request four repeatable reference views. This is not yet a full agent-driven creation loop: the persistent operation journal, semantic edit service, plan/preview/apply flow, MCP server, SDK, task lifecycle, sculpting, materials, production GPU renderer, and reconstruction workers remain unimplemented.
+The read-only viewport, desktop viewer, headless preview path, and first shared agent inspection read path are implemented and covered by CI. The vre-agent Rust API also supports atomic preview/apply creation of cuboid and extruded convex-profile components, with project-wide identity checks and bounded profile input. This is not yet a full agent-driven creation loop: CLI operation dispatch, the persistent operation journal, general composed transactions, MCP server, SDK, task lifecycle, sculpting, materials, production GPU renderer, and reconstruction workers remain unimplemented.
 
 
 
