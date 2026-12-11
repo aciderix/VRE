@@ -280,7 +280,8 @@ mod tests {
         fs,
         sync::atomic::{AtomicU64, Ordering},
     };
-    use vre_agent::{AGENT_OPERATION_SCHEMA_VERSION, AgentOperationRequest};
+    use vre_agent::AgentOperationRequest;
+    use vre_agent::operations::AGENT_OPERATION_SCHEMA_VERSION;
     use vre_core::{EntityId, Transform};
     use vre_project::Project;
     use vre_scene::Scene;
