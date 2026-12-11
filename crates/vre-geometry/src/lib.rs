@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use vre_core::{Transform, Vec3};
+use vre_core::{Mat4, Transform, Vec3};
 
 const AREA_EPSILON_SQUARED: f64 = 1.0e-20;
 
@@ -267,15 +267,28 @@ impl Mesh {
         Ok(())
     }
 
-    /// Returns a transformed copy of this mesh.
+    /// Returns a transformed copy of this mesh using a local TRS transform.
     pub fn transformed(&self, transform: Transform) -> Result<Self, GeometryError> {
-        transform
-            .validate()
+        let matrix = transform
+            .to_matrix()
             .map_err(|error| GeometryError::InvalidTransform(error.to_string()))?;
+        self.transformed_by(matrix)
+    }
+
+    /// Returns a transformed copy of this mesh using an affine matrix.
+    ///
+    /// Matrix transforms are required for scene hierarchies because parent non-uniform
+    /// scales combined with child rotations can produce shear.
+    pub fn transformed_by(&self, matrix: Mat4) -> Result<Self, GeometryError> {
+        if !matrix.is_valid() {
+            return Err(GeometryError::InvalidTransform(
+                "matrix must be finite and affine".to_owned(),
+            ));
+        }
         let vertices = self
             .vertices
             .iter()
-            .map(|vertex| transform.transform_point(*vertex))
+            .map(|vertex| matrix.transform_point(*vertex))
             .collect();
         Self::new(vertices, self.triangles.clone())
     }
