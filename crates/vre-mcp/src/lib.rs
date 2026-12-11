@@ -10,19 +10,32 @@ use std::{
 };
 
 use rmcp::{
-    ServerHandler,
+    ErrorData as McpError, RoleServer, ServerHandler,
     handler::server::wrapper::Parameters,
-    model::{CallToolResult, ContentBlock},
+    model::{
+        CallToolResult, ContentBlock, Implementation, ListResourceTemplatesResult,
+        ListResourcesResult, PaginatedRequestParams, ReadResourceRequestParams,
+        ReadResourceResponse, ReadResourceResult, Resource, ResourceContents, ResourceTemplate,
+        ServerCapabilities, ServerConfig,
+    },
     schemars::JsonSchema,
+    service::RequestContext,
     tool, tool_handler, tool_router,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use vre_agent::{
     AgentOperationDocument, AgentOperationPlan, AgentOperationReceipt, AgentSession,
-    AgentUndoReceipt, inspect_project,
+    AgentUndoReceipt, inspect_project, summarize_project,
 };
 use vre_project::ProjectStore;
+
+const PROJECT_SUMMARY_URI: &str = "vre://project/summary";
+const PROJECT_INSPECTION_URI: &str = "vre://project/inspection";
+const OPERATION_SCHEMA_URI: &str = "vre://schemas/agent-operation-v1";
+const SCENE_URI_PREFIX: &str = "vre://scenes/";
+const NODE_URI_PREFIX: &str = "vre://nodes/";
+const MAX_MCP_RESOURCE_BYTES: usize = 1_000_000;
 
 /// Parameters for operations. The nested document follows the VRE
 /// agent-operation-v1 JSON Schema published in the repository.
@@ -176,6 +189,138 @@ impl VreMcpServer {
         })
     }
 
+    fn encode_resource<T: Serialize>(uri: &str, value: &T) -> Result<String, McpError> {
+        let serialized = serde_json::to_string_pretty(value)
+            .map_err(|error| McpError::internal_error(error.to_string(), None))?;
+        if serialized.len() > MAX_MCP_RESOURCE_BYTES {
+            return Err(McpError::internal_error(
+                format!(
+                    "resource {uri} is {} bytes; the MCP resource limit is {MAX_MCP_RESOURCE_BYTES} bytes. Read a more specific scene or node resource instead.",
+                    serialized.len()
+                ),
+                None,
+            ));
+        }
+        Ok(serialized)
+    }
+
+    fn resource_templates() -> Vec<ResourceTemplate> {
+        vec![
+            ResourceTemplate::new("vre://scenes/{scene_id}", "vre-scene-inspection")
+                .with_title("VRE scene inspection")
+                .with_description("Read one scene by its stable numeric scene ID. The response includes scene counts and semantic nodes with world transforms and geometry metrics.")
+                .with_mime_type("application/json"),
+            ResourceTemplate::new("vre://nodes/{node_id}", "vre-node-inspection")
+                .with_title("VRE node inspection")
+                .with_description("Read one asset or component by its stable project-wide numeric node ID. The response includes its scene, parent, transforms, bounds, and geometry metrics.")
+                .with_mime_type("application/json"),
+        ]
+    }
+
+    fn parse_resource_id(uri: &str, prefix: &str) -> Option<u64> {
+        let suffix = uri.strip_prefix(prefix)?;
+        if suffix.is_empty() || suffix.contains('/') {
+            return None;
+        }
+        suffix.parse::<u64>().ok().filter(|value| *value > 0)
+    }
+
+    fn read_resource_text(&self, uri: &str) -> Result<String, McpError> {
+        if uri == OPERATION_SCHEMA_URI {
+            let schema = include_str!("../../../schemas/agent-operation-v1.schema.json");
+            if schema.len() > MAX_MCP_RESOURCE_BYTES {
+                return Err(McpError::internal_error(
+                    "the operation schema exceeds the configured MCP resource limit",
+                    None,
+                ));
+            }
+            return Ok(schema.to_owned());
+        }
+
+        let state = self
+            .lock_state()
+            .map_err(|error| McpError::internal_error(error, None))?;
+        let project = state.session.project();
+        let status = Self::status_snapshot(&state);
+
+        if uri == PROJECT_SUMMARY_URI {
+            let overview = summarize_project(project)
+                .map_err(|error| McpError::internal_error(error.to_string(), None))?;
+            return Self::encode_resource(
+                uri,
+                &json!({
+                    "format": "vre.project_summary",
+                    "schema_version": 1,
+                    "project": overview.project,
+                    "session": status,
+                    "totals": overview.totals,
+                    "scenes": overview.scenes,
+                }),
+            );
+        }
+
+        let inspection = inspect_project(project)
+            .map_err(|error| McpError::internal_error(error.to_string(), None))?;
+
+        if uri == PROJECT_INSPECTION_URI {
+            return Self::encode_resource(
+                uri,
+                &json!({
+                    "format": "vre.project_inspection",
+                    "schema_version": 1,
+                    "revision": state.session.revision(),
+                    "inspection": inspection,
+                }),
+            );
+        }
+
+        if let Some(scene_id) = Self::parse_resource_id(uri, SCENE_URI_PREFIX) {
+            let Some(scene) = inspection.scenes.iter().find(|scene| scene.id == scene_id) else {
+                return Err(McpError::resource_not_found(
+                    "VRE scene resource was not found",
+                    Some(json!({ "uri": uri, "scene_id": scene_id })),
+                ));
+            };
+            return Self::encode_resource(
+                uri,
+                &json!({
+                    "format": "vre.scene_inspection",
+                    "schema_version": 1,
+                    "project_id": project.id().get(),
+                    "revision": state.session.revision(),
+                    "scene": scene,
+                }),
+            );
+        }
+
+        if let Some(node_id) = Self::parse_resource_id(uri, NODE_URI_PREFIX) {
+            for scene in &inspection.scenes {
+                if let Some(node) = scene.nodes.iter().find(|node| node.id == node_id) {
+                    return Self::encode_resource(
+                        uri,
+                        &json!({
+                            "format": "vre.node_inspection",
+                            "schema_version": 1,
+                            "project_id": project.id().get(),
+                            "scene_id": scene.id,
+                            "revision": state.session.revision(),
+                            "node": node,
+                        }),
+                    );
+                }
+            }
+            return Err(McpError::resource_not_found(
+                "VRE node resource was not found",
+                Some(json!({ "uri": uri, "node_id": node_id })),
+            ));
+        }
+
+        Err(McpError::resource_not_found(
+            "VRE resource URI is not recognized",
+            Some(json!({ "uri": uri })),
+        ))
+    }
+
     fn json_result<T: Serialize>(value: &T) -> CallToolResult {
         match serde_json::to_string_pretty(value) {
             Ok(serialized) => CallToolResult::success(vec![ContentBlock::text(serialized)]),
@@ -278,9 +423,75 @@ impl VreMcpServer {
 #[tool_handler(
     name = "VRE",
     version = "0.1.0",
-    instructions = "VRE is an AI-native 3D authoring and reconstruction environment. Inspect the project first, preview semantic operations before applying them, use undo and redo for iteration, and call save_project explicitly to persist changes. All distances are in meters."
+    instructions = "VRE is an AI-native 3D authoring and reconstruction environment. Inspect compact project resources first, read scene or node resources for focused context, preview semantic operations before applying them, and call save_project explicitly to persist changes. All distances are in meters."
 )]
-impl ServerHandler for VreMcpServer {}
+impl ServerHandler for VreMcpServer {
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(
+            ServerCapabilities::builder()
+                .enable_tools()
+                .enable_resources()
+                .build(),
+        )
+        .with_server_info(Implementation::new("VRE", "0.1.0"))
+        .with_instructions(
+            "VRE exposes a bounded native 3D project context through resources and semantic edits through tools. Start with vre://project/summary. Use vre://project/inspection for the complete report, vre://scenes/{scene_id} for scene detail, and vre://nodes/{node_id} for one semantic node. Preview operations before applying and explicitly save revisions.",
+        )
+    }
+
+    async fn list_resources(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, McpError> {
+        Ok(ListResourcesResult {
+            resources: vec![
+                Resource::new(PROJECT_SUMMARY_URI, "vre-project-summary")
+                    .with_title("VRE project summary")
+                    .with_description("Compact project identity, scene counts, geometry totals, and current session revision.")
+                    .with_mime_type("application/json"),
+                Resource::new(PROJECT_INSPECTION_URI, "vre-project-inspection")
+                    .with_title("VRE project inspection")
+                    .with_description("Complete versioned semantic inspection report. Use scene and node resources for more focused context.")
+                    .with_mime_type("application/json"),
+                Resource::new(OPERATION_SCHEMA_URI, "vre-agent-operation-schema")
+                    .with_title("VRE agent operation schema")
+                    .with_description("Authoritative JSON Schema for preview_operation and apply_operation documents.")
+                    .with_mime_type("application/schema+json"),
+            ],
+            ..Default::default()
+        })
+    }
+
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceResponse, McpError> {
+        let uri = request.uri;
+        let content = self.read_resource_text(&uri)?;
+        let mime_type = if uri == OPERATION_SCHEMA_URI {
+            "application/schema+json"
+        } else {
+            "application/json"
+        };
+        Ok(ReadResourceResult::new(vec![
+            ResourceContents::text(content, uri).with_mime_type(mime_type),
+        ])
+        .into())
+    }
+
+    async fn list_resource_templates(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourceTemplatesResult, McpError> {
+        Ok(ListResourceTemplatesResult {
+            resource_templates: Self::resource_templates(),
+            ..Default::default()
+        })
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -357,6 +568,106 @@ mod tests {
         let saved = ProjectStore::load(&path).expect("load saved project");
         assert_eq!(saved.scenes()[0].asset_count(), 1);
         let _ = fs::remove_file(path);
+    }
+
+    #[test]
+    fn resource_summary_reports_stable_project_and_session_identity() {
+        let server = fixture_server();
+        let content = server
+            .read_resource_text(PROJECT_SUMMARY_URI)
+            .expect("project summary");
+        let value: Value = serde_json::from_str(&content).expect("summary JSON");
+
+        assert_eq!(value["format"], "vre.project_summary");
+        assert_eq!(value["project"]["id"], 1);
+        assert_eq!(value["project"]["scene_count"], 1);
+        assert_eq!(value["session"]["revision"], 0);
+        assert_eq!(value["totals"]["node_count"], 0);
+    }
+
+    #[test]
+    fn scene_and_node_resource_templates_resolve_stable_ids() {
+        let mut project = Project::new(id(1), "VRE resource fixture").expect("project");
+        let mut scene = Scene::new(id(2));
+        scene
+            .add_asset(id(3), "test asset", Transform::IDENTITY)
+            .expect("asset");
+        project.add_scene(scene).expect("scene");
+        let server =
+            VreMcpServer::from_session(AgentSession::new(project).expect("session"), temp_path());
+
+        let scene_content = server
+            .read_resource_text("vre://scenes/2")
+            .expect("scene resource");
+        let scene_value: Value = serde_json::from_str(&scene_content).expect("scene JSON");
+        assert_eq!(scene_value["format"], "vre.scene_inspection");
+        assert_eq!(scene_value["scene"]["id"], 2);
+        assert_eq!(scene_value["scene"]["nodes"][0]["id"], 3);
+
+        let node_content = server
+            .read_resource_text("vre://nodes/3")
+            .expect("node resource");
+        let node_value: Value = serde_json::from_str(&node_content).expect("node JSON");
+        assert_eq!(node_value["format"], "vre.node_inspection");
+        assert_eq!(node_value["scene_id"], 2);
+        assert_eq!(node_value["node"]["id"], 3);
+    }
+
+    #[test]
+    fn full_project_resource_uses_its_own_versioned_envelope() {
+        let server = fixture_server();
+        let content = server
+            .read_resource_text(PROJECT_INSPECTION_URI)
+            .expect("project inspection");
+        let value: Value = serde_json::from_str(&content).expect("inspection JSON");
+
+        assert_eq!(value["format"], "vre.project_inspection");
+        assert_eq!(value["schema_version"], 1);
+        assert_eq!(value["inspection"]["schema_version"], 1);
+        assert_eq!(value["revision"], 0);
+    }
+
+    #[test]
+    fn operation_schema_is_available_as_a_json_resource() {
+        let server = fixture_server();
+        let content = server
+            .read_resource_text(OPERATION_SCHEMA_URI)
+            .expect("operation schema");
+        let schema: Value = serde_json::from_str(&content).expect("schema JSON");
+
+        assert_eq!(schema["title"], "VRE Agent Operation Request v1");
+        assert_eq!(schema["type"], "object");
+    }
+
+    #[test]
+    fn serialized_resource_payloads_are_bounded() {
+        let oversized = "x".repeat(MAX_MCP_RESOURCE_BYTES + 1);
+        assert!(VreMcpServer::encode_resource("vre://test/oversized", &oversized).is_err());
+    }
+
+    #[test]
+    fn unknown_and_non_numeric_resource_uris_are_rejected() {
+        let server = fixture_server();
+        assert!(
+            server
+                .read_resource_text("vre://scenes/not-a-number")
+                .is_err()
+        );
+        assert!(server.read_resource_text("vre://scenes/999").is_err());
+        assert!(server.read_resource_text("vre://unknown/resource").is_err());
+    }
+
+    #[test]
+    fn resource_templates_are_stable_and_cover_scenes_and_nodes() {
+        let templates = VreMcpServer::resource_templates();
+        let uris = templates
+            .iter()
+            .map(|template| template.uri_template.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            uris,
+            vec!["vre://scenes/{scene_id}", "vre://nodes/{node_id}"]
+        );
     }
 
     #[test]

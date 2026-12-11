@@ -68,9 +68,37 @@ The server does not expose raw vertex buffers.
 - Operation history is process-local and is not serialized in .vre yet.
   Restarting the process reloads the saved project and starts a fresh history.
 
-The first stdio increment exposes tools. MCP resources, resource templates,
-task progress/cancellation, persistent operation journaling, multiple sessions,
-and network transports remain later milestones.
+## Resources and resource templates
+
+The server also exposes read-only JSON resources:
+
+| URI | Content |
+|---|---|
+| `vre://project/summary` | Compact project identity, scene counts, geometry totals, and session revision |
+| `vre://project/inspection` | Complete versioned semantic inspection report |
+| `vre://schemas/agent-operation-v1` | Authoritative operation JSON Schema |
+
+Two resource templates provide focused context without requiring the full
+project report:
+
+- `vre://scenes/{scene_id}` returns one scene and its semantic nodes.
+- `vre://nodes/{node_id}` returns one asset/component, its parent, transforms,
+  world position, and available geometry metrics.
+
+Scene and node identifiers are stable project IDs, not list indexes. IDs can
+be obtained from the project inspection or summary resources. Invalid or
+unknown IDs return a resource-not-found error.
+
+Each serialized resource is capped at 1,000,000 bytes. When a complete project
+or scene report exceeds this bound, read the narrower scene or node resources
+instead. The compact project summary uses `vre-agent::summarize_project`: it
+validates the project and counts semantic nodes and mesh sizes without
+calculating world transforms, bounds, or surface areas. Full project, scene,
+and node inspections use `vre-agent::inspect_project` so detailed geometry
+metrics remain consistent with the inspection tool.
+
+Task progress/cancellation, persistent operation journaling, multiple
+sessions, and network transports remain later milestones.
 
 ## Rust compatibility
 

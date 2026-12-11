@@ -106,6 +106,38 @@ pub struct SceneInspection {
     pub nodes: Vec<NodeInspection>,
 }
 
+/// Lightweight per-scene counts used for compact agent context.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct SceneSummary {
+    pub id: u64,
+    pub node_count: usize,
+    pub asset_count: usize,
+    pub component_count: usize,
+    pub mesh_count: usize,
+    pub vertex_count: usize,
+    pub triangle_count: usize,
+}
+
+/// Aggregated counts across all scenes in a project.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct ProjectTotals {
+    pub node_count: usize,
+    pub asset_count: usize,
+    pub component_count: usize,
+    pub mesh_count: usize,
+    pub vertex_count: usize,
+    pub triangle_count: usize,
+}
+
+/// A cheap, deterministic project overview. This does not compute bounds,
+/// world transforms, or surface areas; use inspect_project for that detail.
+#[derive(Clone, Debug, Serialize)]
+pub struct ProjectOverview {
+    pub project: ProjectSummary,
+    pub totals: ProjectTotals,
+    pub scenes: Vec<SceneSummary>,
+}
+
 /// Versioned project report. Large mesh buffers are not part of this type.
 #[derive(Clone, Debug, Serialize)]
 pub struct ProjectInspection {
@@ -113,6 +145,91 @@ pub struct ProjectInspection {
     pub coordinate_system: CoordinateSystem,
     pub project: ProjectSummary,
     pub scenes: Vec<SceneInspection>,
+}
+
+/// Produces a lightweight project overview without calculating geometry bounds,
+/// world-space vertex positions, or surface areas.
+///
+/// Use this for default agent context. Call inspect_project only when a caller
+/// needs the complete per-node geometric measurements.
+pub fn summarize_project(project: &Project) -> Result<ProjectOverview, InspectionError> {
+    project
+        .validate()
+        .map_err(|error| InspectionError::InvalidProject(error.to_string()))?;
+
+    let mut totals = ProjectTotals::default();
+    let mut scenes = Vec::with_capacity(project.scenes().len());
+
+    for scene in project.scenes() {
+        let mut summary = SceneSummary {
+            id: scene.id().get(),
+            node_count: scene.node_count(),
+            asset_count: scene.asset_count(),
+            component_count: scene.component_count(),
+            ..SceneSummary::default()
+        };
+
+        for node in scene.nodes() {
+            if let Some(mesh) = node.mesh() {
+                summary.mesh_count = summary.mesh_count.checked_add(1).ok_or_else(|| {
+                    InspectionError::InvalidProject("mesh count overflowed".to_owned())
+                })?;
+                summary.vertex_count = summary
+                    .vertex_count
+                    .checked_add(mesh.vertices().len())
+                    .ok_or_else(|| {
+                        InspectionError::InvalidProject("vertex count overflowed".to_owned())
+                    })?;
+                summary.triangle_count = summary
+                    .triangle_count
+                    .checked_add(mesh.triangles().len())
+                    .ok_or_else(|| {
+                        InspectionError::InvalidProject("triangle count overflowed".to_owned())
+                    })?;
+            }
+        }
+
+        totals.node_count = totals
+            .node_count
+            .checked_add(summary.node_count)
+            .ok_or_else(|| InspectionError::InvalidProject("node count overflowed".to_owned()))?;
+        totals.asset_count = totals
+            .asset_count
+            .checked_add(summary.asset_count)
+            .ok_or_else(|| InspectionError::InvalidProject("asset count overflowed".to_owned()))?;
+        totals.component_count = totals
+            .component_count
+            .checked_add(summary.component_count)
+            .ok_or_else(|| {
+                InspectionError::InvalidProject("component count overflowed".to_owned())
+            })?;
+        totals.mesh_count = totals
+            .mesh_count
+            .checked_add(summary.mesh_count)
+            .ok_or_else(|| InspectionError::InvalidProject("mesh count overflowed".to_owned()))?;
+        totals.vertex_count = totals
+            .vertex_count
+            .checked_add(summary.vertex_count)
+            .ok_or_else(|| InspectionError::InvalidProject("vertex count overflowed".to_owned()))?;
+        totals.triangle_count = totals
+            .triangle_count
+            .checked_add(summary.triangle_count)
+            .ok_or_else(|| {
+                InspectionError::InvalidProject("triangle count overflowed".to_owned())
+            })?;
+
+        scenes.push(summary);
+    }
+
+    Ok(ProjectOverview {
+        project: ProjectSummary {
+            id: project.id().get(),
+            name: project.name().to_owned(),
+            scene_count: project.scenes().len(),
+        },
+        totals,
+        scenes,
+    })
 }
 
 /// Inspects a validated project and returns a bounded, deterministic report.
@@ -462,6 +579,26 @@ mod tests {
         assert_eq!(world_bounds.size, Vec3::ONE);
         assert!((mesh.surface_area_local_square_meters - 6.0).abs() < 1.0e-9);
         assert!((mesh.surface_area_world_square_meters - 6.0).abs() < 1.0e-9);
+    }
+
+    #[test]
+    fn lightweight_project_summary_counts_meshes_without_geometry_inspection() {
+        let project = fixture_project();
+        let overview = summarize_project(&project).expect("project overview");
+
+        assert_eq!(overview.project.id, 100);
+        assert_eq!(overview.project.scene_count, 1);
+        assert_eq!(overview.scenes[0].id, 1);
+        assert_eq!(overview.scenes[0].node_count, 2);
+        assert_eq!(overview.scenes[0].asset_count, 1);
+        assert_eq!(overview.scenes[0].component_count, 1);
+        assert_eq!(overview.scenes[0].mesh_count, 1);
+        assert_eq!(overview.scenes[0].vertex_count, 8);
+        assert_eq!(overview.scenes[0].triangle_count, 12);
+        assert_eq!(overview.totals.node_count, 2);
+        assert_eq!(overview.totals.mesh_count, 1);
+        assert_eq!(overview.totals.vertex_count, 8);
+        assert_eq!(overview.totals.triangle_count, 12);
     }
 
     #[test]
