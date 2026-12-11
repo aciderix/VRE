@@ -343,10 +343,10 @@ pub fn render_diagnostic_views(
     height: usize,
 ) -> Result<Vec<DiagnosticView>, RenderError> {
     const PRESETS: [(&str, f64, f64); 4] = [
-        ("front", 0.0, 0.0),
-        ("right", std::f64::consts::FRAC_PI_2, 0.0),
+        ("front", 0.0, 0.65),
+        ("right", std::f64::consts::FRAC_PI_2, 0.65),
         ("top", 0.0, 1.48),
-        ("three-quarter", 0.72, 0.42),
+        ("three-quarter", 0.72, 0.65),
     ];
 
     let mut views = Vec::with_capacity(PRESETS.len());
@@ -480,6 +480,7 @@ mod tests {
             assert_eq!(view.frame.height, 96);
             assert_eq!(view.stats.mesh_count, 1);
             assert!(view.stats.coverage_ratio.is_finite());
+            assert!(view.stats.covered_pixels > 0);
             assert!((0.0..=1.0).contains(&view.stats.coverage_ratio));
             assert!(view.camera.distance_meters.is_finite());
         }

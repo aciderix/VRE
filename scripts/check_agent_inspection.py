@@ -94,6 +94,10 @@ def main() -> int:
         ratio = item.get("stats", {}).get("coverage_ratio")
         if not isinstance(ratio, (int, float)) or not 0.0 <= ratio <= 1.0:
             return fail(f"invalid coverage ratio for {key}")
+        mesh_count = item.get("stats", {}).get("mesh_count", 0)
+        covered_pixels = item.get("stats", {}).get("covered_pixels", 0)
+        if mesh_count > 0 and covered_pixels == 0:
+            return fail(f"mesh-bearing diagnostic view is empty for {key}")
 
     print(
         f"Agent inspection check passed: {len(scenes)} scene(s), "
