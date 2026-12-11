@@ -296,7 +296,7 @@ Requirements:
 - enough metadata to reproduce key pipeline steps;
 - external references can be copied into the project or remain linked with clear status.
 
-The project format is owned by VRE. glTF/GLB is a delivery/interchange target, not a substitute for the richer editable project model. The current OBJ exporter is only a smoke-test bridge; glTF/GLB remains the first production export target.
+The project format is owned by VRE. glTF/GLB is a delivery/interchange target, not a substitute for the richer editable project model. The `vre-io` crate now provides a basic binary glTF 2.0 exporter preserving semantic nodes, local TRS transforms, indexed triangle geometry, and generated normals. The current OBJ exporter remains a smoke-test bridge. Materials, UVs, textures, and GLB import are not yet implemented.
 
 ## 10. Reliability, security, and performance
 
