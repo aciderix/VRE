@@ -100,6 +100,13 @@ jobs:
           python3 scripts/check_agent_operation.py target/ci-artifacts/agent-revolved-plan.json target/ci-artifacts/agent-revolved-receipt.json target/ci-artifacts/aether-relic-revolved-edited.vre --expected-vertices 194 --expected-triangles 384
           cargo run --locked -p vre-cli -- validate-project target/ci-artifacts/aether-relic-sweep-edited.vre
           cargo run --locked -p vre-cli -- validate-project target/ci-artifacts/aether-relic-revolved-edited.vre
+      - name: Preview and apply a Bézier surface patch operation
+        run: |
+          cp examples/agent/create-bezier-surface-component.json target/ci-artifacts/agent-bezier-operation.json
+          cargo run --locked -p vre-cli -- preview-op target/ci-artifacts/aether-relic.vre target/ci-artifacts/agent-bezier-operation.json > target/ci-artifacts/agent-bezier-plan.json
+          cargo run --locked -p vre-cli -- apply-op target/ci-artifacts/aether-relic.vre target/ci-artifacts/agent-bezier-operation.json target/ci-artifacts/aether-relic-bezier-edited.vre > target/ci-artifacts/agent-bezier-receipt.json
+          python3 scripts/check_agent_operation.py target/ci-artifacts/agent-bezier-plan.json target/ci-artifacts/agent-bezier-receipt.json target/ci-artifacts/aether-relic-bezier-edited.vre --expected-vertices 289 --expected-triangles 512
+          cargo run --locked -p vre-cli -- validate-project target/ci-artifacts/aether-relic-bezier-edited.vre
       - name: Validate agent operation JSON Schema
         run: python3 -m json.tool schemas/agent-operation-v1.schema.json > /dev/null
       - name: Generate agent inspection report and diagnostic views
