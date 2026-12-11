@@ -91,7 +91,7 @@ Suggested target layout:
 │   ├── vre-render/           # Viewport, render passes, diagnostic views
 │   ├── vre-pipeline/         # Job graph, dependencies, progress, cancellation
 │   ├── vre-reconstruction/   # Image analysis and geometry reconstruction
-│   ├── vre-agents/           # Agent-facing domain API and context summaries
+│   ├── vre-agent/            # Shared inspection service and future agent operations
 │   ├── vre-mcp/              # MCP transport and tool/resource registration
 │   ├── vre-validation/       # Geometry, visual, and export diagnostics
 │   ├── vre-io/               # Import/export adapters
@@ -215,6 +215,12 @@ The initial viewport is split into two packages:
 - `vre-viewer`: a native eframe/egui desktop shell with native project loading, semantic hierarchy selection, property inspection, and viewport interaction.
 
 The headless renderer is deliberately deterministic and testable without a window or graphics driver. The desktop shell displays its RGBA output as a texture. It is a small/medium-scene reference implementation, not the intended high-density GPU renderer.
+
+### Implemented agent inspection service
+
+- `vre-agent`: transport-independent, read-only project inspection. It validates the native model and produces a versioned report with stable IDs, semantic parent relationships, local TRS, full affine world matrices, world positions, mesh statistics, and local/world bounds. The report declares meters and Z-up and omits raw mesh buffers.
+- The same service exposes front, right, top, and three-quarter diagnostic captures with camera metadata and coverage statistics. The CLI writes PNGs as separate artifacts; reports remain compact and reproducible.
+- MCP transport, editing operations, task lifecycle, and a persistent operation journal are not part of this first read-only service.
 
 ### Target renderer
 

@@ -58,7 +58,23 @@ cargo run --release -p vre-viewer -- --check-project ./AetherRelic.vre
 cargo run --release -p vre-viewer -- --render-preview ./AetherRelic.vre ./AetherRelic-preview.png
 ```
 
-The preview command renders a 640×480 PNG using the same headless renderer and camera framing used by the desktop viewer. It is suitable for CI artifacts, visual review, and later agent-facing inspection tools.
+The preview command renders a 640×480 PNG using the same headless renderer and camera framing used by the desktop viewer. It is suitable for CI artifacts and visual review.
+
+## Agent-facing inspection
+
+The `vre-agent` crate shares the scene model and reference renderer without depending on the desktop UI. The CLI exposes the read-only contract:
+
+```bash
+cargo run --release -p vre-cli -- inspect-agent ./AetherRelic.vre
+cargo run --release -p vre-cli -- inspect-agent ./AetherRelic.vre \
+  --output ./inspection.json --render-dir ./inspection-views --size 512x512
+```
+
+The report contains stable project/scene/node IDs, semantic parent IDs, local TRS, full row-major affine world matrices, world positions, mesh counts, local/world bounds, and local/world surface area. Coordinates are declared in meters with Z-up. Raw vertex and index arrays are never embedded in the report.
+
+When a render directory is requested, four PNGs are generated per scene (front, right, top, three-quarter). Their camera configuration, dimensions, triangle counts, covered pixels, and coverage ratio accompany the image paths in the JSON envelope. These are perspective orientation presets, not yet true orthographic camera projections. The operation is read-only. Report schema version 1 is documented in [ADR 0005](decisions/0005-agent-inspection-contract.md).
+
+These captures are spatial diagnostics from the reference renderer, not PBR material previews. The CLI/agent service returns separate image files; the viewer still does not persist previews into the native project.
 
 GitHub Actions runs both the check and PNG export on Linux, Windows, and macOS after creating a native test project. The primary Linux job uploads the PNG alongside the `.vre`, OBJ, and GLB artifacts. A small Python validator checks the PNG signature, chunk boundaries, checksums, RGBA format, and expected dimensions before the artifact is accepted.
 
@@ -71,6 +87,7 @@ This is a reference viewport, not the final high-performance renderer:
 - Solid shading is a simple directional light with per-component palette colors. There is no PBR material system, authored normals, UVs, texture sampling, shadows, or tone mapping.
 - Near-plane clipping is conservative: a triangle is skipped if one of its vertices is behind the camera near plane.
 - Selection is at scene-node level. There is not yet face/edge/vertex selection, manipulation gizmos, or edit tools.
-- The viewer does not yet expose the render buffer as an agent tool or write preview images into the project.
+- The CLI and Rust agent service expose deterministic scene captures, but there is not yet an MCP transport or a resource store for persistent preview artifacts.
+- The viewer still does not save preview images or camera states into the native project.
 
 The next renderer increment should add proper near-plane clipping, a GPU mesh backend, material IDs, and reproducible headless image fixtures. Editing and operation preview should only be introduced after those inspection results are stable.

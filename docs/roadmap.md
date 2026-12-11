@@ -21,9 +21,11 @@ This branch is implementing the first foundation increment. The following capabi
 - versioned JSON `.vre` project save/load with validation;
 - binary glTF 2.0 export preserving semantic hierarchy, local transforms, indices, and generated normals;
 - CLI create, inspect, validate, OBJ, and GLB export lifecycle;
-- first headless viewport renderer, component picking, and desktop inspection shell on the viewport branch.
+- first headless viewport renderer, component picking, and desktop inspection shell;
+- transport-independent `vre-agent` inspection API and CLI JSON report with semantic hierarchy, affine world transforms, bounds, and geometry metrics;
+- four deterministic diagnostic PNG captures per scene, with camera metadata and CI artifact validation.
 
-The initial read-only viewport renderer, desktop viewer, and headless PNG preview path are implemented on the viewport branch and validated by CI on Linux, Windows, and macOS. The persistent operation journal, MCP server, SDK, sculpting, materials, production GPU renderer, and reconstruction workers are not implemented yet. Do not mark the first agent-driven vertical slice complete until it can be exercised end-to-end through a stable agent interface and reviewed visually.
+The read-only viewport, desktop viewer, headless preview path, and first shared agent inspection read path are implemented and covered by CI. Agents can inspect a native project through the Rust API or CLI and request four repeatable reference views. This is not yet a full agent-driven creation loop: the persistent operation journal, semantic edit service, plan/preview/apply flow, MCP server, SDK, task lifecycle, sculpting, materials, production GPU renderer, and reconstruction workers remain unimplemented.
 
 
 
@@ -113,11 +115,11 @@ VRE can create and refine complex forms without reducing everything to primitive
 
 ## 5. M3 — Agent-native interaction and context quality
 
-Some agent access exists in M1; this milestone makes it reliable and expressive enough for complex workflows.
+The first read-only inspection access exists: a versioned JSON report and deterministic diagnostic views are shared through `vre-agent`. This milestone makes agent access reliable and expressive enough for complex workflows.
 
 ### Work
 1. Stabilize MCP tools and resources around semantic operations.
-2. Add compact project, scene, and asset summaries.
+2. Extend the implemented project/scene inspection report with focused asset queries, on-demand geometry detail, and explicit diagnostic findings.
 3. Add plan/preview/apply flow for costly and destructive work.
 4. Add task IDs, progress, cancellation, and error recovery.
 5. Add structured diffs and revision checkpoints.
