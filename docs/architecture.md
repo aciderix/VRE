@@ -254,9 +254,22 @@ A worker can initially be Python-based if the underlying research model requires
 
 ## 9. Project storage
 
-Use a versioned native project format. The exact on-disk layout is to be validated with a working prototype.
+### Implemented foundation
 
-A possible directory/package shape:
+The first native project format is a versioned JSON document with the `.vre` extension. Schema version 1 stores:
+- project ID and display name;
+- semantic scenes and their stable IDs;
+- ordered asset/component records;
+- local transforms;
+- triangle mesh vertices and indices.
+
+The current `vre-project` crate provides validated save/load, project-wide ID uniqueness, strict format/schema checks, bounded file reads, and temporary-file-based replacement. The CLI exposes `create-demo`, `inspect`, `validate-project`, and `export-obj`.
+
+This is a deliberately small first schema. It does not yet package textures, materials, external references, preview renders, operation history, or model provenance. Those need explicit schema additions and migration tests rather than unversioned fields.
+
+### Target project package
+
+As the project grows, evolve the single-file document toward a package with immutable large assets:
 
 ```text
 example.vre/
@@ -276,14 +289,14 @@ example.vre/
 
 Requirements:
 - stable IDs independent of file paths;
-- schema version and migration path;
+- explicit schema versions and migration path;
 - content hashes for large immutable assets;
-- safe atomic writes;
+- safe atomic writes and recovery;
 - separation of source files, generated assets, and caches;
 - enough metadata to reproduce key pipeline steps;
 - external references can be copied into the project or remain linked with clear status.
 
-The project format must be owned by VRE. glTF/GLB is a delivery/interchange target, not a substitute for the richer editable project model. glTF's role as a scene, mesh, material, and animation delivery format makes it a sensible first export target.
+The project format is owned by VRE. glTF/GLB is a delivery/interchange target, not a substitute for the richer editable project model. The `vre-io` crate now provides a basic binary glTF 2.0 exporter preserving semantic nodes, local TRS transforms, indexed triangle geometry, and generated normals. The current OBJ exporter remains a smoke-test bridge. Materials, UVs, textures, and GLB import are not yet implemented.
 
 ## 10. Reliability, security, and performance
 

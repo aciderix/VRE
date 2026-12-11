@@ -1,0 +1,141 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to build and publish
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Release verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+      - name: Enforce release tag policy
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Release tags must follow vMAJOR.MINOR.PATCH." >&2
+            exit 1
+          fi
+
+          TAG_VERSION="${RELEASE_TAG#v}"
+          WORKSPACE_VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')"
+          if [[ "$TAG_VERSION" != "$WORKSPACE_VERSION" ]]; then
+            echo "Tag version $TAG_VERSION does not match Cargo workspace version $WORKSPACE_VERSION." >&2
+            exit 1
+          fi
+
+          git fetch origin main
+          TAG_COMMIT="$(git rev-parse "${RELEASE_TAG}^{commit}")"
+          if ! git merge-base --is-ancestor "$TAG_COMMIT" origin/main; then
+            echo "Refusing to release: $RELEASE_TAG does not point to a commit on main." >&2
+            exit 1
+          fi
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Run all tests
+        run: cargo test --workspace --all-targets --locked
+      - name: Validate demo
+        run: cargo run --locked -p vre-cli -- validate-demo
+      - name: Check documentation
+        run: python3 scripts/check_docs.py
+      - name: Verify native project lifecycle
+        shell: bash
+        run: |
+          cargo run --locked -p vre-cli -- create-demo target/release-artifacts/aether-relic.vre
+          cargo run --locked -p vre-cli -- validate-project target/release-artifacts/aether-relic.vre
+          cargo run --locked -p vre-cli -- export-obj target/release-artifacts/aether-relic.vre target/release-artifacts/aether-relic.obj
+          cargo run --locked -p vre-cli -- export-glb target/release-artifacts/aether-relic.vre target/release-artifacts/aether-relic.glb
+      - name: Build all workspace targets
+        run: cargo build --workspace --all-targets --locked
+
+  build:
+    name: Build (${{ matrix.os }})
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Build release binary
+        run: cargo build --locked --release -p vre-cli
+      - name: Package native executable
+        shell: bash
+        run: |
+          mkdir -p dist
+          case "$RUNNER_OS" in
+            Windows)
+              cp target/release/vre.exe dist/vre-windows-$(rustc -vV | awk '/host:/ {print $2}').exe
+              ;;
+            macOS)
+              cp target/release/vre "dist/vre-macos-$(uname -m)"
+              ;;
+            *)
+              cp target/release/vre "dist/vre-linux-$(rustc -vV | awk '/host:/ {print $2}')"
+              ;;
+          esac
+          ls -lah dist
+      - name: Upload release executable
+        uses: actions/upload-artifact@v7
+        with:
+          name: vre-${{ matrix.os }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download platform binaries
+        uses: actions/download-artifact@v8
+        with:
+          pattern: vre-*
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: dist/*

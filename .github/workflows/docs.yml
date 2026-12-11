@@ -1,0 +1,20 @@
+name: Documentation
+
+on:
+  push:
+    branches: [main, "foundation/**", "work/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    name: Check documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check required documents and README links
+        run: python3 scripts/check_docs.py

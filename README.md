@@ -8,7 +8,7 @@ The goal is not to generate another primitive mesh with a procedural material. V
 
 > **Design thesis:** do not make an AI imitate a person clicking through a traditional 3D application. Give it a 3D workshop whose concepts, operations, feedback, and internal data are native to AI-driven creation.
 
-VRE is currently at the **architecture and project-definition stage**. The capabilities described below are design goals, not claims that a working application already exists.
+VRE is under active foundation development. The working code now includes shared spatial primitives, validated mesh construction, a semantic scene graph, reversible scene operations, versioned native project save/load, and a CLI demonstration asset. The broader reconstruction, authoring, rendering, and agent systems remain planned work.
 
 ---
 
@@ -159,6 +159,59 @@ These are initial architectural choices to validate with prototypes, not immutab
 | Reconstruction | Multi-view geometry, depth estimation, segmentation, point-cloud fusion |
 | Delivery | glTF/GLB first; additional formats through import/export adapters |
 
+## Working Rust foundation
+
+The first workspace contains:
+
+| Crate / app | Responsibility |
+|---|---|
+| `vre-core` | Stable entity IDs, vectors, quaternions, and validated transforms |
+| `vre-geometry` | Validated triangle meshes, cuboids, convex polygon extrusion, merge, bounds, and transforms |
+| `vre-scene` | Semantic asset/component hierarchy, transforms, validation, and traversal |
+| `vre-project` | Versioned JSON-based `.vre` project files, schema checks, and safe save/load |
+| `vre-io` | Binary glTF 2.0 export with hierarchy, local transforms, positions, indices, and generated normals |
+| `vre-ops` | Typed translation/rename/transform operations with in-memory undo/redo |
+| `vre-cli` | Deterministic demo scene, scene summary, validation, and OBJ smoke-test export |
+
+Run the demo:
+
+```bash
+cargo run --release -p vre-cli -- validate-demo
+cargo run --release -p vre-cli -- demo
+cargo run --release -p vre-cli -- demo --output ./target/aether-relic.obj
+```
+
+### Native VRE projects
+
+The native `.vre` file is currently a versioned JSON document. It stores project metadata, semantic scenes, component hierarchy, local transforms, and mesh geometry. The loader rejects unsupported schema versions, duplicate project-wide IDs, malformed scenes, unknown fields, and files over the configured size limit. Saves validate and serialize before writing through a temporary file.
+
+```bash
+cargo run --release -p vre-cli -- create-demo ./AetherRelic.vre
+cargo run --release -p vre-cli -- inspect ./AetherRelic.vre
+cargo run --release -p vre-cli -- validate-project ./AetherRelic.vre
+cargo run --release -p vre-cli -- export-obj ./AetherRelic.vre ./AetherRelic.obj
+cargo run --release -p vre-cli -- export-glb ./AetherRelic.vre ./AetherRelic.glb
+```
+
+The GLB exporter now writes a binary glTF 2.0 scene with semantic node hierarchy, local transforms, triangle indices, float32 positions, and generated vertex normals. Materials, UVs, textures, and a complete round-trip importer remain future milestones. OBJ remains available as a lightweight smoke-test format.
+
+Run local quality gates:
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --all-targets --locked
+python3 scripts/check_docs.py
+```
+
+The demonstration scene and native project round-trip are integration fixtures, not a claim that the full sculpting, renderer, MCP server, or image reconstruction engine is already implemented.
+
+## CI and release discipline
+
+GitHub Actions applies rustfmt on development branches, then runs formatting checks, Clippy, tests, end-to-end demo validation, documentation checks, and workspace builds on Linux, Windows, and macOS for every pull request and relevant branch push. When the formatter changes source files, it commits the formatting-only change to the development branch and dispatches fresh CI and documentation runs for that new commit.
+
+Versioned releases are tag-driven (`vMAJOR.MINOR.PATCH`). The release workflow verifies the tag matches the Cargo workspace version and points to a commit reachable from `main`, repeats the quality gates, builds platform binaries, uploads artifacts, and only then publishes a GitHub Release. No release is created from an unverified build.
+
 ## Documentation
 
 - [Product vision](docs/vision.md) — the problem, user experience, creative ambition, and product principles.
@@ -170,6 +223,8 @@ These are initial architectural choices to validate with prototypes, not immutab
 - [Quality and evaluation](docs/quality-and-evaluation.md) — artistic quality dimensions, diagnostics, and benchmark strategy.
 - [Agent contributor guide](AGENTS.md) — working rules for coding agents contributing to this repository.
 - [ADR 0001](docs/decisions/0001-rust-first-core-and-replaceable-inference.md) — why the product core is Rust-first while model inference remains replaceable.
+- [ADR 0002](docs/decisions/0002-versioned-json-project-format.md) — the initial versioned `.vre` project format.
+- [ADR 0003](docs/decisions/0003-initial-glb-export-profile.md) — the initial binary glTF 2.0 export profile.
 
 ## Roadmap at a glance
 
@@ -197,6 +252,6 @@ These projects solve parts of the problem. VRE's value is the coherent, editable
 
 ## Project status
 
-**Status: design foundation.** The repository currently defines the product direction and technical plan. No production-ready application, geometry engine, or model integration is claimed yet.
+**Status: foundation implementation.** The initial Rust domain crates and a CLI integration fixture are being established. The roadmap remains ambitious, but only implemented and tested capabilities are described above as working.
 
 The first implementation should prove one complete, inspectable, agent-driven creation loop before expanding into a large collection of disconnected features.

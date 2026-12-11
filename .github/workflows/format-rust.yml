@@ -1,0 +1,85 @@
+name: Format Rust
+
+on:
+  push:
+    branches:
+      - "foundation/**"
+      - "work/**"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: format-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  format:
+    name: Apply rustfmt to development branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Install stable Rust formatter
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Regenerate Cargo.lock only when manifests require it
+        shell: bash
+        run: |
+          if ! cargo metadata --format-version 1 --locked >/dev/null 2>&1; then
+            cargo generate-lockfile
+          fi
+
+      - name: Format workspace
+        run: cargo fmt --all
+
+      - name: Verify formatter output
+        run: cargo fmt --all -- --check
+
+      - name: Commit formatting when needed
+        id: format
+        shell: bash
+        env:
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          case "$TARGET_BRANCH" in
+            foundation/*|work/*) ;;
+            *)
+              echo "Refusing to write outside a development branch: $TARGET_BRANCH" >&2
+              exit 1
+              ;;
+          esac
+
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Workspace was already formatted."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- '*.rs' Cargo.lock
+          git commit -m "style: apply rustfmt"
+          git push origin "HEAD:refs/heads/$TARGET_BRANCH"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch CI for the formatted commit
+        if: steps.format.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: gh workflow run ci.yml --ref "$TARGET_BRANCH"
+
+      - name: Dispatch documentation checks
+        if: steps.format.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: gh workflow run docs.yml --ref "$TARGET_BRANCH"

@@ -10,6 +10,22 @@ Image reconstruction is a major pillar, but it should connect to a functioning e
 
 The roadmap is organized around outcomes and exit criteria, not calendar estimates. The scope of each milestone may be adjusted after technical spikes.
 
+## Current implementation status
+
+This branch is implementing the first foundation increment. The following capabilities have working code and CI coverage:
+- Rust workspace and CI/release automation;
+- stable entity IDs, vector/quaternion math, and affine world transforms;
+- validated triangle meshes and convex profile extrusion;
+- semantic asset/component scene graph;
+- typed in-memory transform/name operations with undo/redo;
+- versioned JSON `.vre` project save/load with validation;
+- binary glTF 2.0 export preserving semantic hierarchy, local transforms, indices, and generated normals;
+- CLI create, inspect, validate, and OBJ export lifecycle.
+
+The viewport, persistent operation journal, MCP server, SDK, sculpting, materials, reconstruction workers, and GLB export are not implemented yet. Do not mark the first agent-driven vertical slice complete until it can be exercised end-to-end through a stable agent interface and reviewed visually.
+
+
+
 ## 2. M0 — Architecture and engineering foundation
 
 ### Outcomes
@@ -210,7 +226,7 @@ Artists can visually review, guide, and refine the same project that agents oper
 VRE becomes a reliable component in wider 3D production workflows.
 
 ### Work
-1. Harden GLB import/export and metadata preservation.
+1. Harden GLB export with materials, UVs, texture resources, and conformance fixtures; add GLB import and metadata round-tripping.
 2. Add prioritized external formats through adapters.
 3. Add plugin/capability discovery with versioned contracts.
 4. Improve worker installation and model management.

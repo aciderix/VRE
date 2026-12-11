@@ -1,0 +1,33 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/vre-core",
+    "crates/vre-geometry",
+    "crates/vre-scene",
+    "crates/vre-ops",
+    "crates/vre-project",
+    "crates/vre-io",
+    "apps/vre-cli",
+]
+default-members = [
+    "crates/vre-core",
+    "crates/vre-geometry",
+    "crates/vre-scene",
+    "crates/vre-ops",
+    "crates/vre-project",
+    "crates/vre-io",
+    "apps/vre-cli",
+]
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"

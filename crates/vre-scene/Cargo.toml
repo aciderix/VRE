@@ -1,0 +1,13 @@
+[package]
+name = "vre-scene"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+vre-core = { path = "../vre-core" }
+vre-geometry = { path = "../vre-geometry" }
+serde.workspace = true
+
+[lints]
+workspace = true
