@@ -130,6 +130,17 @@ MCP is the preferred general connection for external language-model agents. VRE 
 
 Keep MCP as a transport adapter over the VRE agent service. Business rules belong in Rust domain services, not in MCP handlers.
 
+### Implemented MCP context resources
+
+The first stdio server exposes the following stable read resources:
+- `vre://project/summary`: compact project, scene, geometry, and session totals;
+- `vre://project/inspection`: the versioned project inspection report;
+- `vre://schemas/agent-operation-v1`: the authoritative operation JSON Schema;
+- `vre://scenes/{scene_id}`: focused inspection of one scene;
+- `vre://nodes/{node_id}`: focused inspection of one semantic node.
+
+Scene and node URIs use stable numeric project IDs, never viewport coordinates or list positions. Resource payloads are JSON and capped at 1 MB; large projects should be inspected progressively through scene and node resources. The same validated `vre-agent` inspection data powers the tool and resource surfaces.
+
 The Rust SDK should expose typed data structures and operations for native Rust integrations. It should not require an MCP server to be running.
 
 The desktop UI is for human review, art direction, visual inspection, and direct editing. It should expose the same operations and history system, not a parallel undocumented state model.

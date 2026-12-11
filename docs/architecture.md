@@ -92,7 +92,7 @@ Suggested target layout:
 │   ├── vre-pipeline/         # Job graph, dependencies, progress, cancellation
 │   ├── vre-reconstruction/   # Image analysis and geometry reconstruction
 │   ├── vre-agent/            # Shared inspection and semantic operation service
-│   ├── vre-mcp/              # MCP stdio transport adapter and tool registration
+│   ├── vre-mcp/              # MCP stdio transport, tools, and context resources
 │   ├── vre-validation/       # Geometry, visual, and export diagnostics
 │   ├── vre-io/               # Import/export adapters
 │   └── vre-storage/          # Asset blobs, history, serialization
