@@ -462,7 +462,10 @@ mod tests {
             Vec3::new(4.0, 0.0, 0.0)
         );
         assert_eq!(
-            transform.to_matrix().expect("valid transform").transform_point(Vec3::new(1.0, 0.0, 0.0)),
+            transform
+                .to_matrix()
+                .expect("valid transform")
+                .transform_point(Vec3::new(1.0, 0.0, 0.0)),
             Vec3::new(4.0, 0.0, 0.0)
         );
     }
@@ -478,11 +481,8 @@ mod tests {
 
     #[test]
     fn quaternion_rotates_vector() {
-        let rotation = Quat::from_axis_angle(
-            Vec3::new(0.0, 0.0, 1.0),
-            std::f64::consts::FRAC_PI_2,
-        )
-        .expect("valid axis-angle");
+        let rotation = Quat::from_axis_angle(Vec3::new(0.0, 0.0, 1.0), std::f64::consts::FRAC_PI_2)
+            .expect("valid axis-angle");
         let rotated = rotation.rotate(Vec3::new(1.0, 0.0, 0.0));
         assert!(rotated.x.abs() < 1.0e-10);
         assert!((rotated.y - 1.0).abs() < 1.0e-10);
@@ -495,11 +495,8 @@ mod tests {
             ..Transform::IDENTITY
         };
         let child = Transform {
-            rotation: Quat::from_axis_angle(
-                Vec3::new(0.0, 0.0, 1.0),
-                std::f64::consts::FRAC_PI_2,
-            )
-            .expect("valid rotation"),
+            rotation: Quat::from_axis_angle(Vec3::new(0.0, 0.0, 1.0), std::f64::consts::FRAC_PI_2)
+                .expect("valid rotation"),
             ..Transform::IDENTITY
         };
         let world = parent
