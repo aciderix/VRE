@@ -155,7 +155,9 @@ fn load_operation_document(path: &str) -> Result<AgentOperationDocument, String>
         .map_err(|error| format!("cannot read operation request {path}: {error}"))?;
     let document: AgentOperationDocument = serde_json::from_str(&source)
         .map_err(|error| format!("invalid operation request {path}: {error}"))?;
-    document.validate_schema().map_err(|error| error.to_string())?;
+    document
+        .validate_schema()
+        .map_err(|error| error.to_string())?;
     Ok(document)
 }
 
@@ -163,18 +165,32 @@ fn run_preview_operation(project_path: &str, request_path: &str) -> Result<(), S
     let project = ProjectStore::load(project_path).map_err(|error| error.to_string())?;
     let document = load_operation_document(request_path)?;
     let session = AgentSession::new(project).map_err(|error| error.to_string())?;
-    let plan = session.preview(&document.request).map_err(|error| error.to_string())?;
-    println!("{}", serde_json::to_string_pretty(&plan).map_err(|error| error.to_string())?);
+    let plan = session
+        .preview(&document.request)
+        .map_err(|error| error.to_string())?;
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&plan).map_err(|error| error.to_string())?
+    );
     Ok(())
 }
 
-fn run_apply_operation(project_path: &str, request_path: &str, output_path: &str) -> Result<(), String> {
+fn run_apply_operation(
+    project_path: &str,
+    request_path: &str,
+    output_path: &str,
+) -> Result<(), String> {
     let project = ProjectStore::load(project_path).map_err(|error| error.to_string())?;
     let document = load_operation_document(request_path)?;
     let mut session = AgentSession::new(project).map_err(|error| error.to_string())?;
-    let receipt = session.apply(document.request).map_err(|error| error.to_string())?;
+    let receipt = session
+        .apply(document.request)
+        .map_err(|error| error.to_string())?;
     ProjectStore::save(output_path, session.project()).map_err(|error| error.to_string())?;
-    println!("{}", serde_json::to_string_pretty(&receipt).map_err(|error| error.to_string())?);
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&receipt).map_err(|error| error.to_string())?
+    );
     Ok(())
 }
 
@@ -240,7 +256,9 @@ fn run() -> Result<(), String> {
             let project_path = required_path(&mut args, "preview-op")?;
             let request_path = required_path(&mut args, "preview-op")?;
             if args.next().is_some() {
-                return Err("preview-op accepts a project path and an operation request path".into());
+                return Err(
+                    "preview-op accepts a project path and an operation request path".into(),
+                );
             }
             run_preview_operation(&project_path, &request_path)?;
         }
@@ -249,7 +267,10 @@ fn run() -> Result<(), String> {
             let request_path = required_path(&mut args, "apply-op")?;
             let output_path = required_path(&mut args, "apply-op")?;
             if args.next().is_some() {
-                return Err("apply-op accepts input project, operation request, and output project paths".into());
+                return Err(
+                    "apply-op accepts input project, operation request, and output project paths"
+                        .into(),
+                );
             }
             run_apply_operation(&project_path, &request_path, &output_path)?;
         }

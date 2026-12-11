@@ -178,7 +178,10 @@ impl fmt::Display for SceneError {
                 write!(formatter, "hierarchy contains a cycle at node {id}")
             }
             Self::NodeHasChildren(id) => {
-                write!(formatter, "node {id} cannot be removed while it has children")
+                write!(
+                    formatter,
+                    "node {id} cannot be removed while it has children"
+                )
             }
         }
     }
@@ -538,15 +541,24 @@ mod tests {
     #[test]
     fn remove_node_refuses_parents_and_removes_leaves() {
         let mut scene = Scene::new(id(1));
-        scene.add_asset(id(2), "root", Transform::IDENTITY).expect("asset");
-        scene.add_component(
-            id(3), id(2), "child", Transform::IDENTITY,
-            Mesh::cuboid(Vec3::ONE).expect("mesh"),
-        ).expect("component");
-        assert_eq!(scene.remove_node(id(2)), Err(SceneError::NodeHasChildren(id(2))));
+        scene
+            .add_asset(id(2), "root", Transform::IDENTITY)
+            .expect("asset");
+        scene
+            .add_component(
+                id(3),
+                id(2),
+                "child",
+                Transform::IDENTITY,
+                Mesh::cuboid(Vec3::ONE).expect("mesh"),
+            )
+            .expect("component");
+        assert_eq!(
+            scene.remove_node(id(2)),
+            Err(SceneError::NodeHasChildren(id(2)))
+        );
         let removed = scene.remove_node(id(3)).expect("remove leaf");
         assert_eq!(removed.id(), id(3));
         scene.validate().expect("remaining scene is valid");
     }
-
 }
