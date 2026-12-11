@@ -133,6 +133,7 @@ dependencies = [
  "serde",
  "serde_json",
  "vre-core",
+ "vre-geometry",
  "vre-scene",
 ]
 
