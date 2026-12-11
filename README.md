@@ -197,6 +197,8 @@ cargo run --release -p vre-cli -- inspect-agent ./AetherRelic.vre --output ./ins
 # Preview an agent operation, then apply it to a new project file
 cargo run --release -p vre-cli -- preview-op ./AetherRelic.vre ./examples/agent/create-component.json
 cargo run --release -p vre-cli -- apply-op ./AetherRelic.vre ./examples/agent/create-component.json ./AetherRelic-edited.vre
+cargo run --release -p vre-cli -- preview-op ./AetherRelic.vre ./examples/agent/create-sweep-component.json
+cargo run --release -p vre-cli -- apply-op ./AetherRelic.vre ./examples/agent/create-sweep-component.json ./AetherRelic-swept.vre
 cargo run --release -p vre-cli -- validate-project ./AetherRelic.vre
 cargo run --release -p vre-cli -- export-obj ./AetherRelic.vre ./AetherRelic.obj
 cargo run --release -p vre-cli -- export-glb ./AetherRelic.vre ./AetherRelic.glb
