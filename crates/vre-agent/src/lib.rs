@@ -443,7 +443,7 @@ pub struct CreateExtrudedPolygonComponent {
     pub parent_id: EntityId,
     pub component_id: EntityId,
     pub name: String,
-    /// Ordered XY profile points in meters. The profile is centered around the local origin.
+    /// Ordered XY profile points in component-local meters; their coordinates are preserved.
     pub profile_points_meters: Vec<[f64; 2]>,
     /// Full extrusion depth in meters, centered around local Z = 0.
     pub depth_meters: f64,
