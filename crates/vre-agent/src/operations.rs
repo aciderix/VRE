@@ -11,7 +11,10 @@ use vre_core::{EntityId, IdAllocator, Mat4, Transform, Vec3};
 use vre_geometry::Mesh;
 use vre_project::Project;
 
-use crate::{MeshInspection, inspect_mesh};
+use crate::{
+    InspectionError, MeshInspection, NodeInspection, SceneInspection, inspect_mesh,
+    inspect_node_validated, inspect_scene_validated,
+};
 
 pub const AGENT_OPERATION_SCHEMA_VERSION: u32 = 1;
 pub const MAX_AGENT_NAME_BYTES: usize = 128;
@@ -325,6 +328,38 @@ impl AgentSession {
     #[must_use]
     pub const fn project(&self) -> &Project {
         &self.project
+    }
+
+    /// Inspects one scene from this validated session without walking other scenes.
+    ///
+    /// The session owns a validated project and does not expose mutable access, so
+    /// this targeted path can safely skip a full-project validation pass.
+    pub fn inspect_scene(&self, scene_id: u64) -> Result<Option<SceneInspection>, InspectionError> {
+        let Some(scene) = self
+            .project
+            .scenes()
+            .iter()
+            .find(|scene| scene.id().get() == scene_id)
+        else {
+            return Ok(None);
+        };
+        inspect_scene_validated(scene).map(Some)
+    }
+
+    /// Inspects one node by stable project ID without inspecting other nodes' meshes.
+    ///
+    /// Returns the containing scene ID together with the node inspection.
+    pub fn inspect_node(
+        &self,
+        node_id: u64,
+    ) -> Result<Option<(u64, NodeInspection)>, InspectionError> {
+        for scene in self.project.scenes() {
+            if let Some(node) = scene.nodes().find(|node| node.id().get() == node_id) {
+                let inspection = inspect_node_validated(scene, node)?;
+                return Ok(Some((scene.id().get(), inspection)));
+            }
+        }
+        Ok(None)
     }
 
     #[must_use]
@@ -1004,6 +1039,46 @@ mod tests {
                 ..Transform::IDENTITY
             },
         }
+    }
+
+    #[test]
+    fn targeted_scene_and_node_inspection_returns_only_requested_identity() {
+        let mut project = fixture_project();
+        let mut second_scene = Scene::new(id(4));
+        second_scene
+            .add_asset(id(5), "second scene asset", Transform::IDENTITY)
+            .expect("asset");
+        project.add_scene(second_scene).expect("second scene");
+
+        let session = AgentSession::new(project).expect("session");
+        let first_scene = session
+            .inspect_scene(1)
+            .expect("scene inspection")
+            .expect("first scene exists");
+        assert_eq!(first_scene.id, 1);
+        assert_eq!(first_scene.node_count, 2);
+        assert_eq!(first_scene.mesh_count, 1);
+        assert_eq!(first_scene.triangle_count, 12);
+
+        let second_scene = session
+            .inspect_scene(4)
+            .expect("scene inspection")
+            .expect("second scene exists");
+        assert_eq!(second_scene.id, 4);
+        assert_eq!(second_scene.node_count, 1);
+        assert_eq!(second_scene.mesh_count, 0);
+
+        let (scene_id, node) = session
+            .inspect_node(3)
+            .expect("node inspection")
+            .expect("node exists");
+        assert_eq!(scene_id, 1);
+        assert_eq!(node.id, 3);
+        assert_eq!(node.kind, "component");
+        assert_eq!(node.mesh.expect("mesh metrics").triangle_count, 12);
+
+        assert!(session.inspect_scene(999).expect("missing scene").is_none());
+        assert!(session.inspect_node(999).expect("missing node").is_none());
     }
 
     #[test]

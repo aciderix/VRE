@@ -9,7 +9,7 @@ use serde::Serialize;
 use vre_core::{EntityId, Mat4, Transform, Vec3};
 use vre_geometry::Mesh;
 use vre_project::Project;
-use vre_scene::{NodeKind, Scene};
+use vre_scene::{NodeKind, Scene, SceneNode};
 use vre_viewport::{Camera, RenderError, ViewMode, ViewportFrame, ViewportSettings, render_scene};
 
 pub mod operations;
@@ -240,7 +240,7 @@ pub fn inspect_project(project: &Project) -> Result<ProjectInspection, Inspectio
     let scenes = project
         .scenes()
         .iter()
-        .map(inspect_scene)
+        .map(inspect_scene_validated)
         .collect::<Result<Vec<_>, _>>()?;
 
     Ok(ProjectInspection {
@@ -258,44 +258,21 @@ pub fn inspect_project(project: &Project) -> Result<ProjectInspection, Inspectio
     })
 }
 
-fn inspect_scene(scene: &Scene) -> Result<SceneInspection, InspectionError> {
-    scene
-        .validate()
-        .map_err(|error| scene_error(scene.id(), error.to_string()))?;
-
+/// Inspects one scene whose owning project has already been validated.
+pub(crate) fn inspect_scene_validated(scene: &Scene) -> Result<SceneInspection, InspectionError> {
     let mut nodes = Vec::with_capacity(scene.node_count());
     let mut mesh_count = 0;
     let mut vertex_count = 0;
     let mut triangle_count = 0;
 
     for node in scene.nodes() {
-        let world: Mat4 = scene
-            .world_transform(node.id())
-            .map_err(|error| scene_error(scene.id(), error.to_string()))?;
-
-        let mesh = node
-            .mesh()
-            .map(|mesh| {
-                mesh_count += 1;
-                vertex_count += mesh.vertices().len();
-                triangle_count += mesh.triangles().len();
-                inspect_mesh(mesh, world, scene.id())
-            })
-            .transpose()?;
-
-        nodes.push(NodeInspection {
-            id: node.id().get(),
-            name: node.name().to_owned(),
-            kind: match node.kind() {
-                NodeKind::Asset => "asset",
-                NodeKind::Component => "component",
-            },
-            parent_id: node.parent().map(EntityId::get),
-            local_transform: node.transform(),
-            world_transform_row_major: world.rows(),
-            world_position: world.transform_point(Vec3::ZERO),
-            mesh,
-        });
+        let inspection = inspect_node_validated(scene, node)?;
+        if let Some(mesh) = &inspection.mesh {
+            mesh_count += 1;
+            vertex_count += mesh.vertex_count;
+            triangle_count += mesh.triangle_count;
+        }
+        nodes.push(inspection);
     }
 
     Ok(SceneInspection {
@@ -307,6 +284,34 @@ fn inspect_scene(scene: &Scene) -> Result<SceneInspection, InspectionError> {
         vertex_count,
         triangle_count,
         nodes,
+    })
+}
+
+/// Inspects one node in a scene whose owning project has already been validated.
+pub(crate) fn inspect_node_validated(
+    scene: &Scene,
+    node: &SceneNode,
+) -> Result<NodeInspection, InspectionError> {
+    let world: Mat4 = scene
+        .world_transform(node.id())
+        .map_err(|error| scene_error(scene.id(), error.to_string()))?;
+    let mesh = node
+        .mesh()
+        .map(|mesh| inspect_mesh(mesh, world, scene.id()))
+        .transpose()?;
+
+    Ok(NodeInspection {
+        id: node.id().get(),
+        name: node.name().to_owned(),
+        kind: match node.kind() {
+            NodeKind::Asset => "asset",
+            NodeKind::Component => "component",
+        },
+        parent_id: node.parent().map(EntityId::get),
+        local_transform: node.transform(),
+        world_transform_row_major: world.rows(),
+        world_position: world.transform_point(Vec3::ZERO),
+        mesh,
     })
 }
 

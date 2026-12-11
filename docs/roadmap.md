@@ -29,7 +29,7 @@ This branch is implementing the first foundation increment. The following capabi
 - CLI preview/apply commands that write edited projects to an explicit output file;
 - an MCP stdio server exposing project inspection, session status, operation preview/apply, undo/redo, and explicit revision-checked project saving.
 
-The read-only viewport, desktop viewer, inspection service, first semantic editing session, and initial MCP stdio tools/resources are implemented. Agents can read compact project summaries, full inspections, scene/node resources, discover the operation schema, preview and apply bounded operations, undo or redo them, and explicitly save with a revision check. This is still not a full agent-driven creation loop: persistent operation journaling, SDK, task lifecycle, richer geometry and sculpting, materials, production GPU rendering, and reconstruction workers remain unimplemented.
+The read-only viewport, desktop viewer, inspection service, first semantic editing session, and initial MCP stdio tools/resources are implemented. Agents can read compact project summaries, full inspections, and targeted scene/node resources, discover the operation schema, preview and apply bounded operations, undo or redo them, and explicitly save with a revision check. This is still not a full agent-driven creation loop: persistent operation journaling, SDK, task lifecycle, richer geometry and sculpting, materials, production GPU rendering, and reconstruction workers remain unimplemented.
 
 
 

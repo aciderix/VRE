@@ -259,10 +259,9 @@ impl VreMcpServer {
             );
         }
 
-        let inspection = inspect_project(project)
-            .map_err(|error| McpError::internal_error(error.to_string(), None))?;
-
         if uri == PROJECT_INSPECTION_URI {
+            let inspection = inspect_project(project)
+                .map_err(|error| McpError::internal_error(error.to_string(), None))?;
             return Self::encode_resource(
                 uri,
                 &json!({
@@ -275,7 +274,11 @@ impl VreMcpServer {
         }
 
         if let Some(scene_id) = Self::parse_resource_id(uri, SCENE_URI_PREFIX) {
-            let Some(scene) = inspection.scenes.iter().find(|scene| scene.id == scene_id) else {
+            let Some(scene) = state
+                .session
+                .inspect_scene(scene_id)
+                .map_err(|error| McpError::internal_error(error.to_string(), None))?
+            else {
                 return Err(McpError::resource_not_found(
                     "VRE scene resource was not found",
                     Some(json!({ "uri": uri, "scene_id": scene_id })),
@@ -294,25 +297,27 @@ impl VreMcpServer {
         }
 
         if let Some(node_id) = Self::parse_resource_id(uri, NODE_URI_PREFIX) {
-            for scene in &inspection.scenes {
-                if let Some(node) = scene.nodes.iter().find(|node| node.id == node_id) {
-                    return Self::encode_resource(
-                        uri,
-                        &json!({
-                            "format": "vre.node_inspection",
-                            "schema_version": 1,
-                            "project_id": project.id().get(),
-                            "scene_id": scene.id,
-                            "revision": state.session.revision(),
-                            "node": node,
-                        }),
-                    );
-                }
-            }
-            return Err(McpError::resource_not_found(
-                "VRE node resource was not found",
-                Some(json!({ "uri": uri, "node_id": node_id })),
-            ));
+            let Some((scene_id, node)) = state
+                .session
+                .inspect_node(node_id)
+                .map_err(|error| McpError::internal_error(error.to_string(), None))?
+            else {
+                return Err(McpError::resource_not_found(
+                    "VRE node resource was not found",
+                    Some(json!({ "uri": uri, "node_id": node_id })),
+                ));
+            };
+            return Self::encode_resource(
+                uri,
+                &json!({
+                    "format": "vre.node_inspection",
+                    "schema_version": 1,
+                    "project_id": project.id().get(),
+                    "scene_id": scene_id,
+                    "revision": state.session.revision(),
+                    "node": node,
+                }),
+            );
         }
 
         Err(McpError::resource_not_found(
