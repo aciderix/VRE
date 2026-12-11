@@ -440,26 +440,24 @@ fn validate_record(task: &AgentTaskRecord) -> Result<(), AgentTaskError> {
             "task identity or kind is invalid".to_owned(),
         ));
     }
-    if let Some(p) = &task.progress {
-        if p.stage.trim().is_empty()
+    if task.progress.as_ref().is_some_and(|p| {
+        p.stage.trim().is_empty()
             || p.stage.len() > MAX_AGENT_TASK_STAGE_BYTES
             || p.total_units.is_some_and(|total| p.completed_units > total)
-        {
-            return Err(AgentTaskError::InvalidSnapshot(
-                "task progress is invalid".to_owned(),
-            ));
-        }
+    }) {
+        return Err(AgentTaskError::InvalidSnapshot(
+            "task progress is invalid".to_owned(),
+        ));
     }
-    if let Some(c) = &task.checkpoint {
-        if c.schema_version != AGENT_TASK_CHECKPOINT_SCHEMA_VERSION
+    if task.checkpoint.as_ref().is_some_and(|c| {
+        c.schema_version != AGENT_TASK_CHECKPOINT_SCHEMA_VERSION
             || c.sequence == 0
             || c.payload.trim().is_empty()
             || c.payload.len() > MAX_AGENT_TASK_CHECKPOINT_BYTES
-        {
-            return Err(AgentTaskError::InvalidSnapshot(
-                "task checkpoint is invalid".to_owned(),
-            ));
-        }
+    }) {
+        return Err(AgentTaskError::InvalidSnapshot(
+            "task checkpoint is invalid".to_owned(),
+        ));
     }
     if task
         .result
@@ -592,6 +590,13 @@ mod tests {
             .expect("acknowledge");
         assert_eq!(
             registry.get(running).expect("task").status,
+            AgentTaskStatus::Cancelled
+        );
+
+        let restored =
+            AgentTaskRegistry::from_snapshot(registry.snapshot()).expect("restore cancelled tasks");
+        assert_eq!(
+            restored.get(queued).expect("queued cancellation").status,
             AgentTaskStatus::Cancelled
         );
     }
