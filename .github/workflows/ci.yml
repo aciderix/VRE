@@ -150,6 +150,8 @@ jobs:
         run: cargo build --workspace --all-targets --locked
       - name: Run unit and integration tests
         run: cargo test --workspace --all-targets --locked
+      - name: Smoke-test MCP server entry point
+        run: cargo run --locked -p vre-mcp -- --version
       - name: Verify native project round-trip on this platform
         shell: bash
         run: |

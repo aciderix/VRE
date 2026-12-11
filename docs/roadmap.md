@@ -26,9 +26,10 @@ This branch is implementing the first foundation increment. The following capabi
 - four deterministic diagnostic PNG captures per scene, with camera metadata and CI artifact validation;
 - transport-independent `AgentSession` with preview/apply/undo/redo for asset creation, component creation, rename, translation, and transform replacement;
 - bounded cuboid, convex-profile extrusion, and path-swept profile recipes with stable entity IDs and session revisions;
-- CLI preview/apply commands that write edited projects to an explicit output file.
+- CLI preview/apply commands that write edited projects to an explicit output file;
+- an MCP stdio server exposing project inspection, session status, operation preview/apply, undo/redo, and explicit revision-checked project saving.
 
-The read-only viewport, desktop viewer, inspection service, and first semantic editing session are implemented and covered by CI. Agents can preview and apply a small set of bounded operations, then undo or redo them within the live Rust session. This is still not a full agent-driven creation loop: persistent operation journaling, MCP transport, SDK, task lifecycle, richer geometry and sculpting, materials, production GPU rendering, and reconstruction workers remain unimplemented.
+The read-only viewport, desktop viewer, inspection service, first semantic editing session, and initial MCP stdio tool surface are implemented. Agents can inspect a project, check session state, preview and apply bounded operations, undo or redo them, and explicitly save with a revision check. This is still not a full agent-driven creation loop: MCP resources, persistent operation journaling, SDK, task lifecycle, richer geometry and sculpting, materials, production GPU rendering, and reconstruction workers remain unimplemented.
 
 
 
@@ -118,10 +119,10 @@ VRE can create and refine complex forms without reducing everything to primitive
 
 ## 5. M3 — Agent-native interaction and context quality
 
-The first read-only inspection access exists: a versioned JSON report and deterministic diagnostic views are shared through `vre-agent`. This milestone makes agent access reliable and expressive enough for complex workflows.
+The first MCP stdio transport now exposes the shared agent session through tools. This milestone improves context quality and makes agent access reliable and expressive enough for complex workflows.
 
 ### Work
-1. Stabilize MCP tools and resources around semantic operations.
+1. Extend the first implemented MCP stdio tool surface with resources and resource templates around semantic project context.
 2. Extend the implemented project/scene inspection report with focused asset queries, on-demand geometry detail, and explicit diagnostic findings.
 3. Add plan/preview/apply flow for costly and destructive work.
 4. Add task IDs, progress, cancellation, and error recovery.

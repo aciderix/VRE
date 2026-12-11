@@ -206,17 +206,17 @@ impl ViewerApp {
     }
 
     fn select_scene(&mut self, next: usize) {
-        if let Some(project) = &self.project {
-            if next < project.scenes().len() {
-                self.scene_index = next;
-                let scene = &project.scenes()[next];
-                self.camera.frame_scene(scene);
-                self.selected_node = scene
-                    .nodes()
-                    .find(|node| node.mesh().is_some())
-                    .map(SceneNode::id);
-                self.last_frame = None;
-            }
+        if let Some(project) = &self.project
+            && next < project.scenes().len()
+        {
+            self.scene_index = next;
+            let scene = &project.scenes()[next];
+            self.camera.frame_scene(scene);
+            self.selected_node = scene
+                .nodes()
+                .find(|node| node.mesh().is_some())
+                .map(SceneNode::id);
+            self.last_frame = None;
         }
     }
 }
@@ -474,17 +474,16 @@ impl eframe::App for ViewerApp {
                                     camera.zoom(f64::from(scroll));
                                 }
                             }
-                            if response.clicked() {
-                                if let (Some(position), Some(frame)) =
+                            if response.clicked()
+                                && let (Some(position), Some(frame)) =
                                     (response.interact_pointer_pos(), last_frame.as_ref())
-                                {
-                                    let x = (position.x - response.rect.min.x).floor().max(0.0)
-                                        as usize;
-                                    let y = (position.y - response.rect.min.y).floor().max(0.0)
-                                        as usize;
-                                    if let Some(id) = frame.entity_at(x, y) {
-                                        *selected_node = Some(id);
-                                    }
+                            {
+                                let x =
+                                    (position.x - response.rect.min.x).floor().max(0.0) as usize;
+                                let y =
+                                    (position.y - response.rect.min.y).floor().max(0.0) as usize;
+                                if let Some(id) = frame.entity_at(x, y) {
+                                    *selected_node = Some(id);
                                 }
                             }
                         }
@@ -507,14 +506,13 @@ impl eframe::App for ViewerApp {
             }
         });
 
-        if frame_requested {
-            if let Some(scene) = self
+        if frame_requested
+            && let Some(scene) = self
                 .project
                 .as_ref()
                 .and_then(|project| project.scenes().get(self.scene_index))
-            {
-                self.camera.frame_scene(scene);
-            }
+        {
+            self.camera.frame_scene(scene);
         }
     }
 }
