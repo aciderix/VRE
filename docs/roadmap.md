@@ -23,9 +23,12 @@ This branch is implementing the first foundation increment. The following capabi
 - CLI create, inspect, validate, OBJ, and GLB export lifecycle;
 - first headless viewport renderer, component picking, and desktop inspection shell;
 - transport-independent `vre-agent` inspection API and CLI JSON report with semantic hierarchy, affine world transforms, bounds, and geometry metrics;
-- four deterministic diagnostic PNG captures per scene, with camera metadata and CI artifact validation.
+- four deterministic diagnostic PNG captures per scene, with camera metadata and CI artifact validation;
+- transport-independent `AgentSession` with preview/apply/undo/redo for asset creation, component creation, rename, translation, and transform replacement;
+- bounded cuboid and convex-profile extrusion recipes with stable entity IDs and session revisions;
+- CLI preview/apply commands that write edited projects to an explicit output file.
 
-The read-only viewport, desktop viewer, headless preview path, and first shared agent inspection read path are implemented and covered by CI. Agents can inspect a native project through the Rust API or CLI and request four repeatable reference views. This is not yet a full agent-driven creation loop: the persistent operation journal, semantic edit service, plan/preview/apply flow, MCP server, SDK, task lifecycle, sculpting, materials, production GPU renderer, and reconstruction workers remain unimplemented.
+The read-only viewport, desktop viewer, inspection service, and first semantic editing session are implemented and covered by CI. Agents can preview and apply a small set of bounded operations, then undo or redo them within the live Rust session. This is still not a full agent-driven creation loop: persistent operation journaling, MCP transport, SDK, task lifecycle, richer geometry and sculpting, materials, production GPU rendering, and reconstruction workers remain unimplemented.
 
 
 

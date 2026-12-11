@@ -158,6 +158,8 @@ pub enum SceneError {
     InvalidMesh(String),
     /// Parent relationships contain a cycle.
     HierarchyCycle(EntityId),
+    /// A node cannot be removed while it still has children.
+    NodeHasChildren(EntityId),
 }
 
 impl fmt::Display for SceneError {
@@ -174,6 +176,9 @@ impl fmt::Display for SceneError {
             Self::InvalidMesh(message) => write!(formatter, "invalid node mesh: {message}"),
             Self::HierarchyCycle(id) => {
                 write!(formatter, "hierarchy contains a cycle at node {id}")
+            }
+            Self::NodeHasChildren(id) => {
+                write!(formatter, "node {id} cannot be removed while it has children")
             }
         }
     }
@@ -286,6 +291,19 @@ impl Scene {
     /// Returns a mutable node by stable ID.
     pub fn node_mut(&mut self, id: EntityId) -> Result<&mut SceneNode, SceneError> {
         self.nodes.get_mut(&id).ok_or(SceneError::MissingNode(id))
+    }
+
+    /// Removes a leaf node and returns its semantic data.
+    ///
+    /// Refusing to remove a parent prevents accidental loss of its component subtree.
+    pub fn remove_node(&mut self, id: EntityId) -> Result<SceneNode, SceneError> {
+        if !self.nodes.contains_key(&id) {
+            return Err(SceneError::MissingNode(id));
+        }
+        if self.nodes.values().any(|node| node.parent == Some(id)) {
+            return Err(SceneError::NodeHasChildren(id));
+        }
+        self.nodes.remove(&id).ok_or(SceneError::MissingNode(id))
     }
 
     /// Iterates nodes in stable ID order.
@@ -517,4 +535,18 @@ mod tests {
         assert!(transformed.x.abs() < 1.0e-10);
         assert!((transformed.y - 1.0).abs() < 1.0e-10);
     }
+    #[test]
+    fn remove_node_refuses_parents_and_removes_leaves() {
+        let mut scene = Scene::new(id(1));
+        scene.add_asset(id(2), "root", Transform::IDENTITY).expect("asset");
+        scene.add_component(
+            id(3), id(2), "child", Transform::IDENTITY,
+            Mesh::cuboid(Vec3::ONE).expect("mesh"),
+        ).expect("component");
+        assert_eq!(scene.remove_node(id(2)), Err(SceneError::NodeHasChildren(id(2))));
+        let removed = scene.remove_node(id(3)).expect("remove leaf");
+        assert_eq!(removed.id(), id(3));
+        scene.validate().expect("remaining scene is valid");
+    }
+
 }

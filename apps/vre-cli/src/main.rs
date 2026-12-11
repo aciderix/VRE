@@ -3,7 +3,7 @@ use std::fs;
 use std::path::Path;
 
 use serde_json::json;
-use vre_agent::{inspect_project, render_diagnostic_views};
+use vre_agent::{AgentOperationDocument, AgentSession, inspect_project, render_diagnostic_views};
 use vre_cli::{build_demo_project, build_demo_scene, export_obj, scene_summary};
 use vre_io::export_glb;
 use vre_project::ProjectStore;
@@ -18,6 +18,8 @@ Usage:
   vre create-demo <project.vre>
   vre inspect <project.vre>
   vre inspect-agent <project.vre> [--output <report.json>] [--render-dir <directory>] [--size <width>x<height>]
+  vre preview-op <project.vre> <operation.json>
+  vre apply-op <project.vre> <operation.json> <output.vre>
   vre validate-project <project.vre>
   vre export-obj <project.vre> <output.obj>
   vre export-glb <project.vre> <output.glb>
@@ -148,6 +150,34 @@ fn run_agent_inspection(args: &mut impl Iterator<Item = String>) -> Result<(), S
     Ok(())
 }
 
+fn load_operation_document(path: &str) -> Result<AgentOperationDocument, String> {
+    let source = fs::read_to_string(path)
+        .map_err(|error| format!("cannot read operation request {path}: {error}"))?;
+    let document: AgentOperationDocument = serde_json::from_str(&source)
+        .map_err(|error| format!("invalid operation request {path}: {error}"))?;
+    document.validate_schema().map_err(|error| error.to_string())?;
+    Ok(document)
+}
+
+fn run_preview_operation(project_path: &str, request_path: &str) -> Result<(), String> {
+    let project = ProjectStore::load(project_path).map_err(|error| error.to_string())?;
+    let document = load_operation_document(request_path)?;
+    let session = AgentSession::new(project).map_err(|error| error.to_string())?;
+    let plan = session.preview(&document.request).map_err(|error| error.to_string())?;
+    println!("{}", serde_json::to_string_pretty(&plan).map_err(|error| error.to_string())?);
+    Ok(())
+}
+
+fn run_apply_operation(project_path: &str, request_path: &str, output_path: &str) -> Result<(), String> {
+    let project = ProjectStore::load(project_path).map_err(|error| error.to_string())?;
+    let document = load_operation_document(request_path)?;
+    let mut session = AgentSession::new(project).map_err(|error| error.to_string())?;
+    let receipt = session.apply(document.request).map_err(|error| error.to_string())?;
+    ProjectStore::save(output_path, session.project()).map_err(|error| error.to_string())?;
+    println!("{}", serde_json::to_string_pretty(&receipt).map_err(|error| error.to_string())?);
+    Ok(())
+}
+
 fn run() -> Result<(), String> {
     let mut args = env::args().skip(1);
     let Some(command) = args.next() else {
@@ -206,6 +236,23 @@ fn run() -> Result<(), String> {
             }
         }
         "inspect-agent" => run_agent_inspection(&mut args)?,
+        "preview-op" => {
+            let project_path = required_path(&mut args, "preview-op")?;
+            let request_path = required_path(&mut args, "preview-op")?;
+            if args.next().is_some() {
+                return Err("preview-op accepts a project path and an operation request path".into());
+            }
+            run_preview_operation(&project_path, &request_path)?;
+        }
+        "apply-op" => {
+            let project_path = required_path(&mut args, "apply-op")?;
+            let request_path = required_path(&mut args, "apply-op")?;
+            let output_path = required_path(&mut args, "apply-op")?;
+            if args.next().is_some() {
+                return Err("apply-op accepts input project, operation request, and output project paths".into());
+            }
+            run_apply_operation(&project_path, &request_path, &output_path)?;
+        }
         "validate-project" => {
             let path = required_path(&mut args, "validate-project")?;
             if args.next().is_some() {

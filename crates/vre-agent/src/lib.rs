@@ -12,6 +12,13 @@ use vre_project::Project;
 use vre_scene::{NodeKind, Scene};
 use vre_viewport::{Camera, RenderError, ViewMode, ViewportFrame, ViewportSettings, render_scene};
 
+pub mod operations;
+
+pub use operations::{
+    AgentOperationDocument, AgentOperationError, AgentOperationPlan, AgentOperationReceipt,
+    AgentOperationRequest, AgentSession, AgentUndoReceipt, GeometrySpec,
+};
+
 /// Version of the serialized project inspection contract.
 pub const INSPECTION_SCHEMA_VERSION: u32 = 1;
 

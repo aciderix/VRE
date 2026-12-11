@@ -218,7 +218,7 @@ The headless renderer is deliberately deterministic and testable without a windo
 
 ### Implemented agent inspection service
 
-- `vre-agent`: transport-independent, read-only project inspection. It validates the native model and produces a versioned report with stable IDs, semantic parent relationships, local TRS, full affine world matrices, world positions, mesh statistics, and local/world bounds. The report declares meters and Z-up and omits raw mesh buffers.
+- `vre-agent`: transport-independent project inspection and a session-owned semantic operation API. It validates before preview/apply, returns bounded geometry measurements, allocates project-unique IDs, tracks revisions, and supports session-local undo/redo.
 - The same service exposes front, right, top, and three-quarter diagnostic captures with camera metadata and coverage statistics. The CLI writes PNGs as separate artifacts; reports remain compact and reproducible.
 - MCP transport, editing operations, task lifecycle, and a persistent operation journal are not part of this first read-only service.
 

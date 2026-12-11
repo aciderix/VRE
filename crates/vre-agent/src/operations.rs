@@ -1,0 +1,782 @@
+//! Semantic, transactional operations exposed to AI agents.
+//!
+//! Preview is read-only. Apply creates one revision and an in-memory inverse.
+//! The session owns its project so callers cannot bypass its history accidentally.
+
+use std::fmt;
+
+use serde::{Deserialize, Serialize};
+use vre_core::{EntityId, IdAllocator, Mat4, Transform, Vec3};
+use vre_geometry::Mesh;
+use vre_project::Project;
+
+use crate::{MeshInspection, inspect_mesh};
+
+pub const AGENT_OPERATION_SCHEMA_VERSION: u32 = 1;
+pub const MAX_AGENT_NAME_BYTES: usize = 128;
+pub const MAX_PROFILE_POINTS: usize = 128;
+pub const MAX_GEOMETRY_EXTENT_METERS: f64 = 10_000.0;
+pub const MAX_OPERATION_HISTORY: usize = 128;
+
+/// A bounded semantic recipe for geometry creation.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum GeometrySpec {
+    /// Centered axis-aligned box; size is in meters.
+    Cuboid { size: Vec3 },
+    /// Convex profile extruded along local Z; coordinates and depth are in meters.
+    ExtrudedPolygon { points: Vec<[f64; 2]>, depth: f64 },
+}
+
+impl GeometrySpec {
+    pub fn build(&self) -> Result<Mesh, AgentOperationError> {
+        match self {
+            Self::Cuboid { size } => {
+                if !size.is_finite()
+                    || size.x <= 0.0 || size.y <= 0.0 || size.z <= 0.0
+                    || size.x > MAX_GEOMETRY_EXTENT_METERS
+                    || size.y > MAX_GEOMETRY_EXTENT_METERS
+                    || size.z > MAX_GEOMETRY_EXTENT_METERS
+                {
+                    return Err(AgentOperationError::InvalidParameters(format!(
+                        "cuboid dimensions must be finite, positive, and no greater than {MAX_GEOMETRY_EXTENT_METERS} meters"
+                    )));
+                }
+                Mesh::cuboid(*size)
+                    .map_err(|error| AgentOperationError::InvalidParameters(error.to_string()))
+            }
+            Self::ExtrudedPolygon { points, depth } => {
+                if points.len() < 3 || points.len() > MAX_PROFILE_POINTS {
+                    return Err(AgentOperationError::InvalidParameters(format!(
+                        "extruded polygon requires 3 to {MAX_PROFILE_POINTS} profile points"
+                    )));
+                }
+                if !depth.is_finite() || *depth <= 0.0 || *depth > MAX_GEOMETRY_EXTENT_METERS {
+                    return Err(AgentOperationError::InvalidParameters(format!(
+                        "extrusion depth must be finite, positive, and no greater than {MAX_GEOMETRY_EXTENT_METERS} meters"
+                    )));
+                }
+                if points.iter().any(|point| {
+                    !point[0].is_finite()
+                        || !point[1].is_finite()
+                        || point[0].abs() > MAX_GEOMETRY_EXTENT_METERS
+                        || point[1].abs() > MAX_GEOMETRY_EXTENT_METERS
+                }) {
+                    return Err(AgentOperationError::InvalidParameters(format!(
+                        "profile coordinates must be finite and within ±{MAX_GEOMETRY_EXTENT_METERS} meters"
+                    )));
+                }
+                Mesh::extruded_polygon_xy(points, *depth)
+                    .map_err(|error| AgentOperationError::InvalidParameters(error.to_string()))
+            }
+        }
+    }
+}
+
+/// Versioned request document accepted by CLI and future MCP adapters.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AgentOperationDocument {
+    pub schema_version: u32,
+    pub request: AgentOperationRequest,
+}
+
+impl AgentOperationDocument {
+    pub fn validate_schema(&self) -> Result<(), AgentOperationError> {
+        if self.schema_version != AGENT_OPERATION_SCHEMA_VERSION {
+            return Err(AgentOperationError::UnsupportedSchemaVersion(self.schema_version));
+        }
+        Ok(())
+    }
+}
+
+/// Typed semantic edits. IDs are project identifiers, never array indices or viewport coordinates.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum AgentOperationRequest {
+    CreateAsset {
+        scene_id: u64,
+        name: String,
+        transform: Transform,
+    },
+    CreateComponent {
+        scene_id: u64,
+        parent_id: u64,
+        name: String,
+        geometry: GeometrySpec,
+        transform: Transform,
+    },
+    RenameNode {
+        scene_id: u64,
+        node_id: u64,
+        name: String,
+    },
+    /// Delta is measured in meters in the target node's parent-local frame.
+    TranslateNode {
+        scene_id: u64,
+        node_id: u64,
+        delta: Vec3,
+    },
+    SetTransform {
+        scene_id: u64,
+        node_id: u64,
+        transform: Transform,
+    },
+}
+
+/// Read-only preview of an operation's expected effect.
+#[derive(Clone, Debug, Serialize)]
+pub struct AgentOperationPlan {
+    pub schema_version: u32,
+    pub project_id: u64,
+    pub revision: u64,
+    pub operation: &'static str,
+    pub summary: String,
+    pub scene_id: u64,
+    pub target_node_id: Option<u64>,
+    pub parent_node_id: Option<u64>,
+    pub creates_node_kind: Option<&'static str>,
+    pub geometry: Option<MeshInspection>,
+    pub resulting_world_position: Option<Vec3>,
+}
+
+/// Receipt returned after a successful operation commit.
+#[derive(Clone, Debug, Serialize)]
+pub struct AgentOperationReceipt {
+    pub schema_version: u32,
+    pub operation_id: u64,
+    pub revision_before: u64,
+    pub revision_after: u64,
+    pub summary: String,
+    pub affected_node_ids: Vec<u64>,
+    pub created_node_id: Option<u64>,
+    pub undo_available: bool,
+}
+
+/// Receipt returned after reverting the latest operation.
+#[derive(Clone, Debug, Serialize)]
+pub struct AgentUndoReceipt {
+    pub schema_version: u32,
+    pub reverted_operation_id: u64,
+    pub revision_before: u64,
+    pub revision_after: u64,
+    pub summary: String,
+    pub affected_node_ids: Vec<u64>,
+    pub redo_available: bool,
+}
+
+/// Invalid operation input, missing project data, or session history failure.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum AgentOperationError {
+    UnsupportedSchemaVersion(u32),
+    InvalidIdentifier { field: &'static str, value: u64 },
+    MissingScene(u64),
+    InvalidParameters(String),
+    Scene(String),
+    Project(String),
+    IdentifierExhausted,
+    OperationIdExhausted,
+    RevisionExhausted,
+    NothingToUndo,
+    NothingToRedo,
+}
+
+impl fmt::Display for AgentOperationError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnsupportedSchemaVersion(v) => write!(f, "unsupported agent operation schema version {v}"),
+            Self::InvalidIdentifier { field, value } => write!(f, "{field} identifier {value} is invalid"),
+            Self::MissingScene(id) => write!(f, "scene {id} does not exist"),
+            Self::InvalidParameters(message) => write!(f, "invalid agent operation parameters: {message}"),
+            Self::Scene(message) => write!(f, "scene operation failed: {message}"),
+            Self::Project(message) => write!(f, "project validation failed: {message}"),
+            Self::IdentifierExhausted => f.write_str("the project entity identifier space is exhausted"),
+            Self::OperationIdExhausted => f.write_str("the agent operation identifier space is exhausted"),
+            Self::RevisionExhausted => f.write_str("the agent session revision counter is exhausted"),
+            Self::NothingToUndo => f.write_str("there is no operation to undo"),
+            Self::NothingToRedo => f.write_str("there is no operation to redo"),
+        }
+    }
+}
+
+impl std::error::Error for AgentOperationError {}
+
+#[derive(Clone, Debug)]
+enum InverseAction {
+    RemoveNode { scene_id: EntityId, node_id: EntityId },
+    RestoreName { scene_id: EntityId, node_id: EntityId, previous: String },
+    RestoreTransform { scene_id: EntityId, node_id: EntityId, previous: Transform },
+}
+
+#[derive(Clone, Debug)]
+struct HistoryEntry {
+    operation_id: u64,
+    request: AgentOperationRequest,
+    created_node_id: Option<EntityId>,
+    inverse: InverseAction,
+}
+
+/// In-memory project session with preview, apply, undo, and redo.
+///
+/// The project is exposed read-only. All mutations pass through this session, keeping
+/// its revision counter and inverse-operation history coherent.
+#[derive(Clone, Debug)]
+pub struct AgentSession {
+    project: Project,
+    entity_ids: IdAllocator,
+    next_operation_id: u64,
+    revision: u64,
+    undo_stack: Vec<HistoryEntry>,
+    redo_stack: Vec<HistoryEntry>,
+}
+
+impl AgentSession {
+    /// Starts a session from a validated project and reserves all existing project IDs.
+    pub fn new(project: Project) -> Result<Self, AgentOperationError> {
+        project.validate().map_err(|e| AgentOperationError::Project(e.to_string()))?;
+        let mut entity_ids = IdAllocator::new();
+        entity_ids.reserve_through(project.id());
+        for scene in project.scenes() {
+            entity_ids.reserve_through(scene.id());
+            for node in scene.nodes() {
+                entity_ids.reserve_through(node.id());
+            }
+        }
+        Ok(Self {
+            project,
+            entity_ids,
+            next_operation_id: 1,
+            revision: 0,
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
+        })
+    }
+
+    #[must_use]
+    pub const fn project(&self) -> &Project { &self.project }
+
+    #[must_use]
+    pub const fn revision(&self) -> u64 { self.revision }
+
+    #[must_use]
+    pub fn undo_depth(&self) -> usize { self.undo_stack.len() }
+
+    #[must_use]
+    pub fn redo_depth(&self) -> usize { self.redo_stack.len() }
+
+    /// Validates and previews an operation without changing the project or ID allocator.
+    pub fn preview(
+        &self,
+        request: &AgentOperationRequest,
+    ) -> Result<AgentOperationPlan, AgentOperationError> {
+        match request {
+            AgentOperationRequest::CreateAsset { scene_id, name, transform } => {
+                let scene_id = make_id("scene_id", *scene_id)?;
+                self.scene(scene_id)?;
+                validate_name(name)?;
+                validate_transform(*transform)?;
+                let world = transform.to_matrix()
+                    .map_err(|e| AgentOperationError::InvalidParameters(e.to_string()))?;
+                let world_position = world.transform_point(Vec3::ZERO);
+                validate_world_position(world_position)?;
+                Ok(self.plan("create_asset", format!("Create asset '{name}'"), scene_id,
+                    None, None, Some("asset"), None, Some(world_position)))
+            }
+            AgentOperationRequest::CreateComponent {
+                scene_id, parent_id, name, geometry, transform
+            } => {
+                let scene_id = make_id("scene_id", *scene_id)?;
+                let parent_id = make_id("parent_id", *parent_id)?;
+                let scene = self.scene(scene_id)?;
+                validate_name(name)?;
+                validate_transform(*transform)?;
+                scene.node(parent_id).ok_or_else(|| AgentOperationError::Scene(
+                    format!("parent node {parent_id} does not exist")
+                ))?;
+                let mesh = geometry.build()?;
+                let world = composed_world_transform(scene, Some(parent_id), *transform)?;
+                let geometry = inspect_mesh(&mesh, world, scene_id)
+                    .map_err(|e| AgentOperationError::InvalidParameters(e.to_string()))?;
+                let world_position = world.transform_point(Vec3::ZERO);
+                validate_world_position(world_position)?;
+                Ok(self.plan("create_component",
+                    format!("Create component '{name}' under node {parent_id}"),
+                    scene_id, None, Some(parent_id), Some("component"),
+                    Some(geometry), Some(world_position)))
+            }
+            AgentOperationRequest::RenameNode { scene_id, node_id, name } => {
+                let scene_id = make_id("scene_id", *scene_id)?;
+                let node_id = make_id("node_id", *node_id)?;
+                validate_name(name)?;
+                self.scene(scene_id)?.node(node_id).ok_or_else(|| AgentOperationError::Scene(
+                    format!("node {node_id} does not exist")
+                ))?;
+                Ok(self.plan("rename_node", format!("Rename node {node_id} to '{name}'"),
+                    scene_id, Some(node_id), None, None, None, None))
+            }
+            AgentOperationRequest::TranslateNode { scene_id, node_id, delta } => {
+                let scene_id = make_id("scene_id", *scene_id)?;
+                let node_id = make_id("node_id", *node_id)?;
+                if !delta.is_finite() {
+                    return Err(AgentOperationError::InvalidParameters("translation delta must be finite".into()));
+                }
+                let scene = self.scene(scene_id)?;
+                let node = scene.node(node_id).ok_or_else(|| AgentOperationError::Scene(
+                    format!("node {node_id} does not exist")
+                ))?;
+                let mut next = node.transform();
+                next.translation += *delta;
+                validate_transform(next)?;
+                let world = composed_world_transform(scene, node.parent(), next)?;
+                let position = world.transform_point(Vec3::ZERO);
+                validate_world_position(position)?;
+                Ok(self.plan("translate_node",
+                    format!("Translate node {node_id} by ({:.4}, {:.4}, {:.4}) meters", delta.x, delta.y, delta.z),
+                    scene_id, Some(node_id), None, None, None, Some(position)))
+            }
+            AgentOperationRequest::SetTransform { scene_id, node_id, transform } => {
+                let scene_id = make_id("scene_id", *scene_id)?;
+                let node_id = make_id("node_id", *node_id)?;
+                let scene = self.scene(scene_id)?;
+                let node = scene.node(node_id).ok_or_else(|| AgentOperationError::Scene(
+                    format!("node {node_id} does not exist")
+                ))?;
+                validate_transform(*transform)?;
+                let world = composed_world_transform(scene, node.parent(), *transform)?;
+                let position = world.transform_point(Vec3::ZERO);
+                validate_world_position(position)?;
+                Ok(self.plan("set_transform", format!("Replace local transform for node {node_id}"),
+                    scene_id, Some(node_id), None, None, None, Some(position)))
+            }
+        }
+    }
+
+    /// Commits a validated operation and records a bounded inverse for undo.
+    pub fn apply(
+        &mut self,
+        request: AgentOperationRequest,
+    ) -> Result<AgentOperationReceipt, AgentOperationError> {
+        let (receipt, entry) = self.apply_internal(request, None)?;
+        self.redo_stack.clear();
+        self.push_undo(entry);
+        Ok(receipt)
+    }
+
+    /// Reverts the most recently committed operation.
+    pub fn undo_last(&mut self) -> Result<AgentUndoReceipt, AgentOperationError> {
+        let entry = self.undo_stack.pop().ok_or(AgentOperationError::NothingToUndo)?;
+        let revision_after = match self.revision.checked_add(1) {
+            Some(value) => value,
+            None => {
+                self.undo_stack.push(entry);
+                return Err(AgentOperationError::RevisionExhausted);
+            }
+        };
+        if let Err(error) = self.apply_inverse(&entry.inverse) {
+            self.undo_stack.push(entry);
+            return Err(error);
+        }
+        if let Err(error) = self.project.validate() {
+            let _ = self.perform_forward(&entry.request, entry.created_node_id);
+            self.undo_stack.push(entry);
+            return Err(AgentOperationError::Project(error.to_string()));
+        }
+        let affected_node_ids = affected_ids(&entry.request, entry.created_node_id);
+        self.revision = revision_after;
+        self.redo_stack.push(entry.clone());
+        if self.redo_stack.len() > MAX_OPERATION_HISTORY {
+            self.redo_stack.remove(0);
+        }
+        Ok(AgentUndoReceipt {
+            schema_version: AGENT_OPERATION_SCHEMA_VERSION,
+            reverted_operation_id: entry.operation_id,
+            revision_before: revision_after - 1,
+            revision_after,
+            summary: "Reverted the most recent operation".into(),
+            affected_node_ids,
+            redo_available: true,
+        })
+    }
+
+    /// Replays the most recently reverted operation, retaining its created node ID.
+    pub fn redo_last(&mut self) -> Result<AgentOperationReceipt, AgentOperationError> {
+        let entry = self.redo_stack.pop().ok_or(AgentOperationError::NothingToRedo)?;
+        match self.apply_internal(entry.request.clone(), entry.created_node_id) {
+            Ok((receipt, history)) => {
+                self.push_undo(history);
+                Ok(receipt)
+            }
+            Err(error) => {
+                self.redo_stack.push(entry);
+                Err(error)
+            }
+        }
+    }
+
+    fn apply_internal(
+        &mut self,
+        request: AgentOperationRequest,
+        replay_node_id: Option<EntityId>,
+    ) -> Result<(AgentOperationReceipt, HistoryEntry), AgentOperationError> {
+        let plan = self.preview(&request)?;
+        let revision_before = self.revision;
+        let revision_after = revision_before.checked_add(1)
+            .ok_or(AgentOperationError::RevisionExhausted)?;
+        let operation_id = self.next_operation_id;
+        let next_operation_id = operation_id.checked_add(1)
+            .ok_or(AgentOperationError::OperationIdExhausted)?;
+        let (created_node_id, inverse) = self.perform_forward(&request, replay_node_id)?;
+        if let Err(error) = self.project.validate() {
+            let _ = self.apply_inverse(&inverse);
+            return Err(AgentOperationError::Project(error.to_string()));
+        }
+        self.revision = revision_after;
+        self.next_operation_id = next_operation_id;
+        let entry = HistoryEntry { operation_id, request: request.clone(), created_node_id, inverse };
+        let receipt = AgentOperationReceipt {
+            schema_version: AGENT_OPERATION_SCHEMA_VERSION,
+            operation_id,
+            revision_before,
+            revision_after,
+            summary: plan.summary,
+            affected_node_ids: affected_ids(&request, created_node_id),
+            created_node_id: created_node_id.map(EntityId::get),
+            undo_available: true,
+        };
+        Ok((receipt, entry))
+    }
+
+    fn perform_forward(
+        &mut self,
+        request: &AgentOperationRequest,
+        replay_node_id: Option<EntityId>,
+    ) -> Result<(Option<EntityId>, InverseAction), AgentOperationError> {
+        match request {
+            AgentOperationRequest::CreateAsset { scene_id, name, transform } => {
+                let scene_id = make_id("scene_id", *scene_id)?;
+                let node_id = self.allocate_node_id(replay_node_id)?;
+                self.scene_mut(scene_id)?.add_asset(node_id, name.clone(), *transform)
+                    .map_err(|e| AgentOperationError::Scene(e.to_string()))?;
+                Ok((Some(node_id), InverseAction::RemoveNode { scene_id, node_id }))
+            }
+            AgentOperationRequest::CreateComponent { scene_id, parent_id, name, geometry, transform } => {
+                let scene_id = make_id("scene_id", *scene_id)?;
+                let parent_id = make_id("parent_id", *parent_id)?;
+                let node_id = self.allocate_node_id(replay_node_id)?;
+                let mesh = geometry.build()?;
+                self.scene_mut(scene_id)?.add_component(node_id, parent_id, name.clone(), *transform, mesh)
+                    .map_err(|e| AgentOperationError::Scene(e.to_string()))?;
+                Ok((Some(node_id), InverseAction::RemoveNode { scene_id, node_id }))
+            }
+            AgentOperationRequest::RenameNode { scene_id, node_id, name } => {
+                let scene_id = make_id("scene_id", *scene_id)?;
+                let node_id = make_id("node_id", *node_id)?;
+                let node = self.scene_mut(scene_id)?.node_mut(node_id)
+                    .map_err(|e| AgentOperationError::Scene(e.to_string()))?;
+                let previous = node.name().to_owned();
+                *node.name_mut() = name.clone();
+                Ok((None, InverseAction::RestoreName { scene_id, node_id, previous }))
+            }
+            AgentOperationRequest::TranslateNode { scene_id, node_id, delta } => {
+                let scene_id = make_id("scene_id", *scene_id)?;
+                let node_id = make_id("node_id", *node_id)?;
+                let node = self.scene_mut(scene_id)?.node_mut(node_id)
+                    .map_err(|e| AgentOperationError::Scene(e.to_string()))?;
+                let previous = node.transform();
+                let mut next = previous;
+                next.translation += *delta;
+                *node.transform_mut() = next;
+                Ok((None, InverseAction::RestoreTransform { scene_id, node_id, previous }))
+            }
+            AgentOperationRequest::SetTransform { scene_id, node_id, transform } => {
+                let scene_id = make_id("scene_id", *scene_id)?;
+                let node_id = make_id("node_id", *node_id)?;
+                let node = self.scene_mut(scene_id)?.node_mut(node_id)
+                    .map_err(|e| AgentOperationError::Scene(e.to_string()))?;
+                let previous = node.transform();
+                *node.transform_mut() = *transform;
+                Ok((None, InverseAction::RestoreTransform { scene_id, node_id, previous }))
+            }
+        }
+    }
+
+    fn apply_inverse(&mut self, inverse: &InverseAction) -> Result<(), AgentOperationError> {
+        match inverse {
+            InverseAction::RemoveNode { scene_id, node_id } => {
+                self.scene_mut(*scene_id)?.remove_node(*node_id)
+                    .map_err(|e| AgentOperationError::Scene(e.to_string()))?;
+            }
+            InverseAction::RestoreName { scene_id, node_id, previous } => {
+                let node = self.scene_mut(*scene_id)?.node_mut(*node_id)
+                    .map_err(|e| AgentOperationError::Scene(e.to_string()))?;
+                *node.name_mut() = previous.clone();
+            }
+            InverseAction::RestoreTransform { scene_id, node_id, previous } => {
+                let node = self.scene_mut(*scene_id)?.node_mut(*node_id)
+                    .map_err(|e| AgentOperationError::Scene(e.to_string()))?;
+                *node.transform_mut() = *previous;
+            }
+        }
+        Ok(())
+    }
+
+    fn allocate_node_id(&mut self, replay: Option<EntityId>) -> Result<EntityId, AgentOperationError> {
+        if let Some(id) = replay {
+            if self.project.id() == id || self.project.scenes().iter().any(|scene| {
+                scene.id() == id || scene.node(id).is_some()
+            }) {
+                return Err(AgentOperationError::InvalidParameters(format!(
+                    "cannot replay operation because node identifier {id} is already in use"
+                )));
+            }
+            return Ok(id);
+        }
+        self.entity_ids.allocate().map_err(|_| AgentOperationError::IdentifierExhausted)
+    }
+
+    fn scene(&self, id: EntityId) -> Result<&vre_scene::Scene, AgentOperationError> {
+        self.project.scene(id).ok_or(AgentOperationError::MissingScene(id.get()))
+    }
+
+    fn scene_mut(&mut self, id: EntityId) -> Result<&mut vre_scene::Scene, AgentOperationError> {
+        self.project.scene_mut(id).ok_or(AgentOperationError::MissingScene(id.get()))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn plan(
+        &self,
+        operation: &'static str,
+        summary: String,
+        scene_id: EntityId,
+        target_node_id: Option<EntityId>,
+        parent_node_id: Option<EntityId>,
+        creates_node_kind: Option<&'static str>,
+        geometry: Option<MeshInspection>,
+        resulting_world_position: Option<Vec3>,
+    ) -> AgentOperationPlan {
+        AgentOperationPlan {
+            schema_version: AGENT_OPERATION_SCHEMA_VERSION,
+            project_id: self.project.id().get(),
+            revision: self.revision,
+            operation,
+            summary,
+            scene_id: scene_id.get(),
+            target_node_id: target_node_id.map(EntityId::get),
+            parent_node_id: parent_node_id.map(EntityId::get),
+            creates_node_kind,
+            geometry,
+            resulting_world_position,
+        }
+    }
+
+    fn push_undo(&mut self, entry: HistoryEntry) {
+        self.undo_stack.push(entry);
+        if self.undo_stack.len() > MAX_OPERATION_HISTORY {
+            self.undo_stack.remove(0);
+        }
+    }
+}
+
+fn make_id(field: &'static str, value: u64) -> Result<EntityId, AgentOperationError> {
+    EntityId::new(value).ok_or(AgentOperationError::InvalidIdentifier { field, value })
+}
+
+fn validate_name(name: &str) -> Result<(), AgentOperationError> {
+    if name.trim().is_empty() {
+        return Err(AgentOperationError::InvalidParameters("name cannot be empty".into()));
+    }
+    if name.len() > MAX_AGENT_NAME_BYTES {
+        return Err(AgentOperationError::InvalidParameters(format!(
+            "name exceeds {MAX_AGENT_NAME_BYTES} UTF-8 bytes"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_transform(transform: Transform) -> Result<(), AgentOperationError> {
+    transform.validate().map_err(|e| AgentOperationError::InvalidParameters(e.to_string()))
+}
+
+fn validate_world_position(position: Vec3) -> Result<(), AgentOperationError> {
+    if !position.is_finite() {
+        return Err(AgentOperationError::InvalidParameters(
+            "composed world position is not finite".into()
+        ));
+    }
+    Ok(())
+}
+
+fn composed_world_transform(
+    scene: &vre_scene::Scene,
+    parent_id: Option<EntityId>,
+    transform: Transform,
+) -> Result<Mat4, AgentOperationError> {
+    let parent_world = match parent_id {
+        Some(id) => scene.world_transform(id).map_err(|e| AgentOperationError::Scene(e.to_string()))?,
+        None => Mat4::IDENTITY,
+    };
+    let local = transform.to_matrix()
+        .map_err(|e| AgentOperationError::InvalidParameters(e.to_string()))?;
+    let world = parent_world.multiply(local);
+    if !world.is_valid() {
+        return Err(AgentOperationError::InvalidParameters(
+            "composed world transform is not finite and affine".into()
+        ));
+    }
+    Ok(world)
+}
+
+fn affected_ids(request: &AgentOperationRequest, created: Option<EntityId>) -> Vec<u64> {
+    match request {
+        AgentOperationRequest::CreateAsset { .. } =>
+            created.into_iter().map(EntityId::get).collect(),
+        AgentOperationRequest::CreateComponent { parent_id, .. } => {
+            let mut ids = created.into_iter().map(EntityId::get).collect::<Vec<_>>();
+            ids.push(*parent_id);
+            ids
+        }
+        AgentOperationRequest::RenameNode { node_id, .. }
+        | AgentOperationRequest::TranslateNode { node_id, .. }
+        | AgentOperationRequest::SetTransform { node_id, .. } => vec![*node_id],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vre_geometry::Mesh;
+    use vre_scene::Scene;
+
+    fn id(value: u64) -> EntityId {
+        EntityId::new(value).expect("nonzero identifier")
+    }
+
+    fn fixture_project() -> Project {
+        let mut scene = Scene::new(id(1));
+        scene.add_asset(id(2), "root asset", Transform::IDENTITY).expect("asset");
+        scene.add_component(
+            id(3), id(2), "existing component", Transform::IDENTITY,
+            Mesh::cuboid(Vec3::ONE).expect("mesh"),
+        ).expect("component");
+        let mut project = Project::new(id(100), "Operation fixture").expect("project");
+        project.add_scene(scene).expect("scene");
+        project
+    }
+
+    fn create_component() -> AgentOperationRequest {
+        AgentOperationRequest::CreateComponent {
+            scene_id: 1,
+            parent_id: 2,
+            name: "agent-created block".into(),
+            geometry: GeometrySpec::Cuboid { size: Vec3::new(0.5, 0.4, 0.3) },
+            transform: Transform {
+                translation: Vec3::new(1.0, 0.0, 0.0),
+                ..Transform::IDENTITY
+            },
+        }
+    }
+
+    #[test]
+    fn preview_is_read_only_and_returns_world_geometry_metrics() {
+        let session = AgentSession::new(fixture_project()).expect("session");
+        let before = session.project().clone();
+        let plan = session.preview(&create_component()).expect("preview");
+        assert_eq!(session.revision(), 0);
+        assert_eq!(session.project(), &before);
+        assert_eq!(plan.operation, "create_component");
+        assert_eq!(plan.parent_node_id, Some(2));
+        let geometry = plan.geometry.expect("geometry");
+        assert_eq!(geometry.vertex_count, 8);
+        assert_eq!(geometry.triangle_count, 12);
+        assert_eq!(geometry.world_bounds.expect("bounds").center, Vec3::new(1.0, 0.0, 0.0));
+        assert!(geometry.surface_area_world_square_meters > 0.0);
+    }
+
+    #[test]
+    fn create_component_undo_and_redo_preserve_stable_node_id() {
+        let mut session = AgentSession::new(fixture_project()).expect("session");
+        let receipt = session.apply(create_component()).expect("apply");
+        let created_id = receipt.created_node_id.expect("created ID");
+        assert_eq!(created_id, 101);
+        assert_eq!(session.revision(), 1);
+        assert_eq!(session.project().scene(id(1)).expect("scene").node_count(), 3);
+
+        session.undo_last().expect("undo");
+        assert_eq!(session.revision(), 2);
+        assert_eq!(session.project().scene(id(1)).expect("scene").node_count(), 2);
+        assert_eq!(session.redo_depth(), 1);
+
+        let redo = session.redo_last().expect("redo");
+        assert_eq!(redo.created_node_id, Some(created_id));
+        assert_eq!(session.revision(), 3);
+        assert_eq!(session.project().scene(id(1)).expect("scene").node_count(), 3);
+    }
+
+    #[test]
+    fn rename_and_translation_form_a_reversible_lifo_history() {
+        let mut session = AgentSession::new(fixture_project()).expect("session");
+        session.apply(AgentOperationRequest::TranslateNode {
+            scene_id: 1, node_id: 3, delta: Vec3::new(0.0, 0.5, 0.0),
+        }).expect("translate");
+        session.apply(AgentOperationRequest::RenameNode {
+            scene_id: 1, node_id: 3, name: "refined component".into(),
+        }).expect("rename");
+
+        session.undo_last().expect("undo rename");
+        assert_eq!(session.project().scene(id(1)).expect("scene").node(id(3)).expect("node").name(),
+            "existing component");
+        session.undo_last().expect("undo translate");
+        assert_eq!(session.project().scene(id(1)).expect("scene").node(id(3)).expect("node").transform(),
+            Transform::IDENTITY);
+
+        session.redo_last().expect("redo translate");
+        session.redo_last().expect("redo rename");
+        assert_eq!(session.project().scene(id(1)).expect("scene").node(id(3)).expect("node").name(),
+            "refined component");
+        assert_eq!(session.revision(), 6);
+    }
+
+    #[test]
+    fn invalid_geometry_and_names_do_not_change_project_or_history() {
+        let mut session = AgentSession::new(fixture_project()).expect("session");
+        let before = session.project().clone();
+        let invalid = AgentOperationRequest::CreateComponent {
+            scene_id: 1, parent_id: 2, name: "bad cuboid".into(),
+            geometry: GeometrySpec::Cuboid { size: Vec3::new(1.0, 0.0, 1.0) },
+            transform: Transform::IDENTITY,
+        };
+        assert!(session.preview(&invalid).is_err());
+        assert!(session.apply(invalid).is_err());
+        assert!(session.apply(AgentOperationRequest::RenameNode {
+            scene_id: 1, node_id: 3, name: "   ".into(),
+        }).is_err());
+        assert_eq!(session.project(), &before);
+        assert_eq!(session.revision(), 0);
+        assert_eq!(session.undo_depth(), 0);
+    }
+
+    #[test]
+    fn operation_document_rejects_unknown_schema_versions() {
+        let document = AgentOperationDocument {
+            schema_version: 99,
+            request: create_component(),
+        };
+        let decoded: AgentOperationDocument =
+            serde_json::from_str(&serde_json::to_string(&document).expect("JSON"))
+                .expect("decode");
+        assert_eq!(
+            decoded.validate_schema(),
+            Err(AgentOperationError::UnsupportedSchemaVersion(99))
+        );
+    }
+
+    #[test]
+    fn extruded_polygon_recipe_is_supported() {
+        let mesh = GeometrySpec::ExtrudedPolygon {
+            points: vec![[-0.2, 0.0], [0.2, 0.0], [0.0, 0.5]],
+            depth: 0.05,
+        }.build().expect("extruded profile");
+        assert_eq!(mesh.vertices().len(), 6);
+        assert_eq!(mesh.triangles().len(), 8);
+    }
+}

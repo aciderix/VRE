@@ -61,7 +61,62 @@ The coordinate convention is explicit: linear units are meters and the world up 
 
 The report is read-only and validates the project before inspection. Diagnostic frames use the bounded CPU reference renderer, not a PBR pipeline. Their colors are intended for spatial review and geometry coverage, not material approval. Limits remain 4096 pixels per dimension and 2,097,152 pixels per frame.
 
-## 4. Interface surfaces
+## 4. Implemented semantic operation service
+
+The first editing surface is a transport-independent `AgentSession` in the `vre-agent` crate. It owns a validated project and exposes a small, typed set of operations:
+
+| Operation | Effect |
+|---|---|
+| `create_asset` | Adds a named top-level asset node |
+| `create_component` | Adds a mesh-backed component below an asset or another component |
+| `rename_node` | Changes a node's semantic/display name |
+| `translate_node` | Moves a node in its parent-local frame, in meters |
+| `set_transform` | Replaces the complete local translation, rotation, and scale |
+
+The first geometry recipes are a centered cuboid and a convex 2D profile extruded along local Z. Extrusion profiles are capped at 128 points; dimensions and coordinates are finite and bounded. Node names are limited to 128 UTF-8 bytes.
+
+### Preview, apply, undo, redo
+
+A preview validates the target, parameters, local transform, composed world matrix, and resulting geometry. For geometry creation it returns vertex/triangle counts, local/world bounds, and surface-area measurements. Preview does not modify the project, increment its revision, allocate an entity ID, or create history.
+
+Apply repeats validation, assigns a project-unique stable entity ID, mutates the owned project, validates the complete project, increments the session revision, and records an inverse operation. A new edit clears the redo branch. Undo and redo operate in last-in/first-out order; redo preserves the original created node ID. The session retains at most 128 inverse operations.
+
+The current history is **in memory only**. It is not yet serialized in the native `.vre` format and does not survive closing the process. The CLI apply command therefore writes a new project file; the long-lived Rust session API is the basis for a future MCP service that can retain undo/redo during a connected session.
+
+### CLI usage
+
+```bash
+vre preview-op ./AetherRelic.vre ./examples/agent/create-component.json
+vre apply-op ./AetherRelic.vre ./examples/agent/create-component.json ./AetherRelic-edited.vre
+```
+
+The request document uses schema version 1. Its machine-readable contract is [agent-operation-v1.schema.json](../schemas/agent-operation-v1.schema.json). A component request has this shape:
+
+```json
+{
+  "schema_version": 1,
+  "request": {
+    "type": "create_component",
+    "scene_id": 1,
+    "parent_id": 2,
+    "name": "pommel cap",
+    "geometry": {
+      "kind": "extruded_polygon",
+      "points": [[-0.1, -0.1], [0.1, -0.1], [0.1, 0.1], [-0.1, 0.1]],
+      "depth": 0.04
+    },
+    "transform": {
+      "translation": {"x": 0.0, "y": -0.5, "z": 0.0},
+      "rotation": {"x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0},
+      "scale": {"x": 1.0, "y": 1.0, "z": 1.0}
+    }
+  }
+}
+```
+
+The request is validated before any mutation. The CLI preview prints a plan; the apply command saves the resulting project to its explicit output path and prints a receipt. It does not expose a persistent undo command because CLI invocations do not share an in-memory session.
+
+## 5. Interface surfaces
 
 The CLI provides deterministic automation and a human-debuggable escape hatch. It should support project inspection, imports and exports, pipeline invocation, operation execution from JSON, diagnostic report generation, task status, and cancellation.
 
@@ -73,7 +128,7 @@ The Rust SDK should expose typed data structures and operations for native Rust 
 
 The desktop UI is for human review, art direction, visual inspection, and direct editing. It should expose the same operations and history system, not a parallel undocumented state model.
 
-## 5. Tool families
+## 6. Tool families
 
 The initial tool vocabulary should be deliberately small. Expand it based on real agent tasks.
 
@@ -97,7 +152,7 @@ The initial tool vocabulary should be deliberately small. Expand it based on rea
 
 These names are conceptual. Final tool names and schemas should be established by the first protocol implementation and tested with multiple agent clients.
 
-## 6. Proposed operation envelope
+## 7. Proposed operation envelope
 
 Every operation request should have a stable envelope. The exact serialization will be versioned, but the conceptual shape is:
 
@@ -124,7 +179,7 @@ This is illustrative, not the final schema. Units and numeric ranges must be exp
 
 An operation result should include status and stable operation ID; changed object IDs; a concise summary; diagnostics and warnings; preview or artifact references; elapsed time and task ID for long jobs; and rollback or undo reference when available.
 
-## 7. Plan, preview, apply
+## 8. Plan, preview, apply
 
 Operations should support one or more of these stages:
 
@@ -136,7 +191,7 @@ Operations should support one or more of these stages:
 
 Do not pretend every operation can be perfectly reversible. For operations that cannot be replayed deterministically, preserve source data and checkpoints and provide explicit limitations.
 
-## 8. Context architecture
+## 9. Context architecture
 
 Model context is limited. VRE must make useful project information available progressively.
 
@@ -155,7 +210,7 @@ Provide render captures, turntables, crops, diagnostic images, and camera metada
 ### Large outputs
 Keep large geometry buffers, images, and textures in project assets. Return resource handles, summaries, hashes, and bounded previews rather than embedding massive payloads.
 
-## 9. Creative workflows as reusable recipes
+## 10. Creative workflows as reusable recipes
 
 Expose recipes as transparent compositions of underlying operations. A recipe should remain inspectable and editable, not become an opaque magic button.
 
@@ -173,7 +228,7 @@ Example: create_stylized_fantasy_relic
 
 The agent should be able to stop after any stage, change the design, swap a component, or replace a recipe step with direct operations.
 
-## 10. Asynchronous tasks
+## 11. Asynchronous tasks
 
 Reconstruction, remeshing, high-resolution sculpting, baking, and rendering may take longer than a single tool call.
 
@@ -181,7 +236,7 @@ Long-running work should return a stable task ID, expose progress and current st
 
 Keep task status separate from operation success. A task may complete successfully while emitting quality warnings that require review.
 
-## 11. Human approval and risk
+## 12. Human approval and risk
 
 Not all edits need confirmation. However, the system should make risk explicit.
 
@@ -189,7 +244,7 @@ Examples of higher-risk operations include deleting or replacing major scene bra
 
 Support explicit apply policies such as automatic, preview-required, or approval-required. The project owner or host agent decides the policy.
 
-## 12. Model independence
+## 13. Model independence
 
 Do not hard-code tool behavior around one model provider or one agent framework.
 
@@ -200,7 +255,7 @@ Do not hard-code tool behavior around one model provider or one agent framework.
 - Do not require proprietary model calls for core geometry operations.
 - Allow the host agent to supply its own vision-language models, planning models, or code models.
 
-## 13. Evaluation with real agents
+## 14. Evaluation with real agents
 
 The agent API is not successful merely because an MCP client can list its tools.
 

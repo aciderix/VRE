@@ -11,6 +11,9 @@ The project is in early development. Versioned release notes will be generated f
 - Four deterministic diagnostic captures (front, right, top, and three-quarter) with camera metadata and pixel-coverage statistics.
 - CLI inspect-agent command with optional JSON file output and bounded PNG capture generation.
 - CI validation for the agent inspection contract and diagnostic image artifacts.
+- Transport-independent AgentSession with read-only preview, apply, undo, and redo for asset/component creation, rename, translation, and transform replacement.
+- Bounded cuboid and convex-profile extrusion recipes, stable project-wide IDs, revision receipts, and a versioned operation request schema.
+- CLI preview-op and apply-op commands; applied results are written to an explicit output .vre file.
 - First read-only desktop viewport with semantic hierarchy, property inspection, orbit/pan/zoom, solid/wireframe/normal diagnostics, and depth-tested component picking.
 - Headless viewport verification and PNG preview export for CI and visual review.
 - Initial Rust workspace with core identifiers, affine transforms, validated mesh primitives, semantic scene graph, and undo/redo operations.
