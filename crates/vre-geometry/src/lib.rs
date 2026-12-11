@@ -409,7 +409,7 @@ impl Mesh {
                 for row in 0..4 {
                     for column in 0..4 {
                         let weight = v_weights[row] * u_weights[column];
-                        point = point + control_points[row * 4 + column] * weight;
+                        point += control_points[row * 4 + column] * weight;
                     }
                 }
                 vertices.push(point);
