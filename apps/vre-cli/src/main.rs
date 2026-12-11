@@ -8,19 +8,20 @@ use vre_project::ProjectStore;
 
 fn print_usage() {
     println!(
-        "VRE — AI-native 3D authoring and reconstruction environment\n\n\
-         Usage:\n\
-           vre demo [--output <file.obj>]\n\
-           vre create-demo <project.vre>\n\
-           vre inspect <project.vre>\n\
-           vre validate-project <project.vre>\n\
-           vre export-obj <project.vre> <output.obj>\\n\\
-           vre export-glb <project.vre> <output.glb>\n\
-           vre validate-demo\n\
-           vre --version\n"
+        r#"VRE — AI-native 3D authoring and reconstruction environment
+
+Usage:
+  vre demo [--output <file.obj>]
+  vre create-demo <project.vre>
+  vre inspect <project.vre>
+  vre validate-project <project.vre>
+  vre export-obj <project.vre> <output.obj>
+  vre export-glb <project.vre> <output.glb>
+  vre validate-demo
+  vre --version
+"#
     );
 }
-
 fn required_path(args: &mut impl Iterator<Item = String>, name: &str) -> Result<String, String> {
     args.next()
         .ok_or_else(|| format!("{name} requires a file path"))
