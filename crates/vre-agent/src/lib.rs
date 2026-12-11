@@ -8,6 +8,8 @@ use std::fmt;
 use serde::Serialize;
 use vre_core::{EntityId, Mat4, Transform, Vec3};
 use vre_geometry::Mesh;
+use vre_project::ProjectError;
+use vre_scene::SceneError;
 use vre_project::Project;
 use vre_scene::{NodeKind, Scene};
 use vre_viewport::{Camera, RenderError, ViewMode, ViewportFrame, ViewportSettings, render_scene};
@@ -306,6 +308,123 @@ fn bounds(points: impl Iterator<Item = Vec3>) -> Option<Bounds3> {
     }
 }
 
+/// A deterministic request to add a cuboid-backed semantic component.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CreateCuboidComponent {
+    pub scene_id: EntityId,
+    pub parent_id: EntityId,
+    pub component_id: EntityId,
+    pub name: String,
+    /// Full edge lengths in meters.
+    pub size_meters: Vec3,
+    pub transform: Transform,
+}
+
+/// Result of a committed semantic geometry operation.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct AuthoringReceipt {
+    pub scene_id: u64,
+    pub component_id: u64,
+    pub vertex_count: usize,
+    pub triangle_count: usize,
+    pub summary: String,
+}
+
+/// Failure while planning or applying a semantic geometry operation.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum AuthoringError {
+    InvalidParameters(String),
+    MissingScene(u64),
+    Scene(String),
+    Project(String),
+}
+
+impl fmt::Display for AuthoringError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidParameters(message) => write!(formatter, "invalid authoring parameters: {message}"),
+            Self::MissingScene(id) => write!(formatter, "scene {id} does not exist"),
+            Self::Scene(message) => write!(formatter, "scene authoring failed: {message}"),
+            Self::Project(message) => write!(formatter, "project validation failed: {message}"),
+        }
+    }
+}
+
+impl std::error::Error for AuthoringError {}
+
+impl From<SceneError> for AuthoringError {
+    fn from(error: SceneError) -> Self { Self::Scene(error.to_string()) }
+}
+
+impl From<ProjectError> for AuthoringError {
+    fn from(error: ProjectError) -> Self { Self::Project(error.to_string()) }
+}
+
+/// Validates a cuboid creation request without changing the source project.
+///
+/// The candidate is built on a clone and checked against project-wide ID uniqueness.
+pub fn preview_create_cuboid_component(
+    project: &Project,
+    request: &CreateCuboidComponent,
+) -> Result<ProjectInspection, AuthoringError> {
+    let mut candidate = project.clone();
+    apply_create_cuboid_component(&mut candidate, request.clone())?;
+    inspect_project(&candidate)
+        .map_err(|error| AuthoringError::Project(error.to_string()))
+}
+
+/// Atomically creates a mesh-backed component under an existing semantic parent.
+///
+/// The caller supplies the stable ID. A failed operation leaves the original project
+/// byte-for-byte equivalent at the domain-model level.
+pub fn apply_create_cuboid_component(
+    project: &mut Project,
+    request: CreateCuboidComponent,
+) -> Result<AuthoringReceipt, AuthoringError> {
+    if request.name.trim().is_empty() {
+        return Err(AuthoringError::InvalidParameters("component name cannot be empty".into()));
+    }
+    if !request.size_meters.is_finite()
+        || request.size_meters.x <= 0.0
+        || request.size_meters.y <= 0.0
+        || request.size_meters.z <= 0.0
+    {
+        return Err(AuthoringError::InvalidParameters(
+            "cuboid dimensions must be finite and positive meters".into(),
+        ));
+    }
+    request.transform.validate().map_err(|error| {
+        AuthoringError::InvalidParameters(error.to_string())
+    })?;
+
+    let mesh = Mesh::cuboid(request.size_meters)
+        .map_err(|error| AuthoringError::InvalidParameters(error.to_string()))?;
+    let vertex_count = mesh.vertices().len();
+    let triangle_count = mesh.triangles().len();
+
+    let mut candidate = project.clone();
+    let scene = candidate
+        .scene_mut(request.scene_id)
+        .ok_or(AuthoringError::MissingScene(request.scene_id.get()))?;
+    scene.add_component(
+        request.component_id,
+        request.parent_id,
+        request.name.clone(),
+        request.transform,
+        mesh,
+    )?;
+    candidate.validate()?;
+    *project = candidate;
+
+    Ok(AuthoringReceipt {
+        scene_id: request.scene_id.get(),
+        component_id: request.component_id.get(),
+        vertex_count,
+        triangle_count,
+        summary: format!("Created cuboid component '{}'", request.name),
+    })
+}
+
 /// Camera configuration saved next to each diagnostic render.
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct DiagnosticCamera {
@@ -455,6 +574,66 @@ mod tests {
         assert_eq!(world_bounds.size, Vec3::ONE);
         assert!((mesh.surface_area_local_square_meters - 6.0).abs() < 1.0e-9);
         assert!((mesh.surface_area_world_square_meters - 6.0).abs() < 1.0e-9);
+    }
+
+    #[test]
+    fn cuboid_authoring_preview_does_not_mutate_and_apply_commits() {
+        let mut project = fixture_project();
+        let request = CreateCuboidComponent {
+            scene_id: id(1),
+            parent_id: id(2),
+            component_id: id(4),
+            name: "pommel".into(),
+            size_meters: Vec3::new(0.12, 0.12, 0.18),
+            transform: Transform::IDENTITY,
+        };
+
+        let preview = preview_create_cuboid_component(&project, &request).expect("preview");
+        assert_eq!(project.scenes()[0].node_count(), 2);
+        assert_eq!(preview.scenes[0].node_count, 3);
+
+        let receipt = apply_create_cuboid_component(&mut project, request).expect("apply");
+        assert_eq!(receipt.component_id, 4);
+        assert_eq!(receipt.vertex_count, 8);
+        assert_eq!(receipt.triangle_count, 12);
+        assert_eq!(project.scenes()[0].node_count(), 3);
+        assert_eq!(project.scenes()[0].node(id(4)).expect("new component").name(), "pommel");
+        project.validate().expect("valid project");
+    }
+
+    #[test]
+    fn failed_authoring_is_atomic_for_duplicate_project_identity() {
+        let mut project = fixture_project();
+        let before = project.clone();
+        let request = CreateCuboidComponent {
+            scene_id: id(1),
+            parent_id: id(2),
+            component_id: id(100),
+            name: "duplicate project id".into(),
+            size_meters: Vec3::ONE,
+            transform: Transform::IDENTITY,
+        };
+        assert!(apply_create_cuboid_component(&mut project, request).is_err());
+        assert_eq!(project, before);
+    }
+
+    #[test]
+    fn invalid_cuboid_dimensions_are_rejected_without_mutation() {
+        let mut project = fixture_project();
+        let before = project.clone();
+        let request = CreateCuboidComponent {
+            scene_id: id(1),
+            parent_id: id(2),
+            component_id: id(4),
+            name: "invalid".into(),
+            size_meters: Vec3::new(1.0, 0.0, 1.0),
+            transform: Transform::IDENTITY,
+        };
+        assert!(matches!(
+            apply_create_cuboid_component(&mut project, request),
+            Err(AuthoringError::InvalidParameters(_))
+        ));
+        assert_eq!(project, before);
     }
 
     #[test]
