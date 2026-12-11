@@ -13,7 +13,7 @@ use vre_project::Project;
 
 use crate::{
     InspectionError, MeshInspection, NodeInspection, SceneInspection, inspect_mesh,
-    inspect_node_validated, inspect_scene_validated,
+    inspect_node_validated, inspect_scene_validated, tasks::AgentTaskRegistry,
 };
 
 pub const AGENT_OPERATION_SCHEMA_VERSION: u32 = 1;
@@ -299,6 +299,7 @@ pub struct AgentSession {
     revision: u64,
     undo_stack: Vec<HistoryEntry>,
     redo_stack: Vec<HistoryEntry>,
+    task_registry: AgentTaskRegistry,
 }
 
 impl AgentSession {
@@ -322,6 +323,7 @@ impl AgentSession {
             revision: 0,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
+            task_registry: AgentTaskRegistry::new(),
         })
     }
 
@@ -360,6 +362,18 @@ impl AgentSession {
             }
         }
         Ok(None)
+    }
+
+    /// Returns the task registry associated with this live project session.
+    #[must_use]
+    pub fn task_registry(&self) -> &AgentTaskRegistry {
+        &self.task_registry
+    }
+
+    /// Allows an executor owned by the host to publish task lifecycle updates.
+    #[must_use]
+    pub fn task_registry_mut(&mut self) -> &mut AgentTaskRegistry {
+        &mut self.task_registry
     }
 
     #[must_use]
