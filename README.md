@@ -8,7 +8,7 @@ The goal is not to generate another primitive mesh with a procedural material. V
 
 > **Design thesis:** do not make an AI imitate a person clicking through a traditional 3D application. Give it a 3D workshop whose concepts, operations, feedback, and internal data are native to AI-driven creation.
 
-VRE is under active foundation development. The working code now includes shared spatial primitives, validated mesh construction, a semantic scene graph, reversible scene operations, versioned native project save/load, and a CLI demonstration asset. The broader reconstruction, authoring, rendering, and agent systems remain planned work.
+VRE is under active foundation development. The working code now includes shared spatial primitives, validated mesh construction, a semantic scene graph, reversible scene operations, versioned native project save/load, and a CLI demonstration asset. A first read-only desktop viewport now opens native projects, displays shaded/wireframe/normal views, supports orbit/pan/zoom, lets users select and inspect semantic components, and can render PNG previews without opening a window. Advanced authoring, GPU mesh rendering, and agent services remain future work.
 
 ---
 
@@ -170,6 +170,8 @@ The first workspace contains:
 | `vre-scene` | Semantic asset/component hierarchy, transforms, validation, and traversal |
 | `vre-project` | Versioned JSON-based `.vre` project files, schema checks, and safe save/load |
 | `vre-io` | Binary glTF 2.0 export with hierarchy, local transforms, positions, indices, and generated normals |
+| `vre-viewport` | Headless perspective renderer, depth buffer, diagnostic modes, and per-pixel component picking |
+| `vre-viewer` | Native eframe desktop application with scene hierarchy, properties inspector, and camera controls |
 | `vre-ops` | Typed translation/rename/transform operations with in-memory undo/redo |
 | `vre-cli` | Deterministic demo scene, scene summary, validation, and OBJ smoke-test export |
 
@@ -193,6 +195,19 @@ cargo run --release -p vre-cli -- export-obj ./AetherRelic.vre ./AetherRelic.obj
 cargo run --release -p vre-cli -- export-glb ./AetherRelic.vre ./AetherRelic.glb
 ```
 
+Open the native desktop viewer:
+
+```bash
+cargo run --release -p vre-viewer -- ./AetherRelic.vre
+```
+
+Generate a headless PNG preview (640×480) without opening a window:
+
+```bash
+cargo run --release -p vre-viewer -- --render-preview ./AetherRelic.vre ./AetherRelic-preview.png
+python3 scripts/check_png.py ./AetherRelic-preview.png
+```
+
 The GLB exporter now writes a binary glTF 2.0 scene with semantic node hierarchy, local transforms, triangle indices, float32 positions, and generated vertex normals. Materials, UVs, textures, and a complete round-trip importer remain future milestones. OBJ remains available as a lightweight smoke-test format.
 
 Run local quality gates:
@@ -204,11 +219,11 @@ cargo test --workspace --all-targets --locked
 python3 scripts/check_docs.py
 ```
 
-The demonstration scene and native project round-trip are integration fixtures, not a claim that the full sculpting, renderer, MCP server, or image reconstruction engine is already implemented.
+The current viewport is a read-only reference renderer intended for small and medium scenes. It uses a deterministic CPU triangle rasterizer and an eframe desktop shell, and can render PNG previews headlessly; it is not yet a high-density GPU mesh renderer. SDF sculpting, materials, UVs, MCP services, and image reconstruction remain future work.
 
 ## CI and release discipline
 
-GitHub Actions applies rustfmt on development branches, then runs formatting checks, Clippy, tests, end-to-end demo validation, documentation checks, and workspace builds on Linux, Windows, and macOS for every pull request and relevant branch push. When the formatter changes source files, it commits the formatting-only change to the development branch and dispatches fresh CI and documentation runs for that new commit.
+GitHub Actions applies rustfmt on development branches, then runs formatting checks, Clippy, unit/integration tests, native project round-trips, headless viewport rendering and PNG integrity checks, end-to-end demo validation, documentation checks, and workspace builds on Linux, Windows, and macOS for every pull request and relevant branch push. When the formatter changes source files, it commits the formatting-only change to the development branch and dispatches fresh CI and documentation runs for that new commit.
 
 Versioned releases are tag-driven (`vMAJOR.MINOR.PATCH`). The release workflow verifies the tag matches the Cargo workspace version and points to a commit reachable from `main`, repeats the quality gates, builds platform binaries, uploads artifacts, and only then publishes a GitHub Release. No release is created from an unverified build.
 
@@ -216,6 +231,7 @@ Versioned releases are tag-driven (`vMAJOR.MINOR.PATCH`). The release workflow v
 
 - [Product vision](docs/vision.md) — the problem, user experience, creative ambition, and product principles.
 - [Technical architecture](docs/architecture.md) — Rust workspace, subsystems, project model, and integration boundaries.
+- [Viewport and inspection](docs/viewport.md) — camera controls, diagnostic rendering, component picking, and current renderer limits.
 - [Agent interface](docs/agent-interface.md) — MCP, semantic tools, planning, inspection, transactions, and context design.
 - [Visual reconstruction](docs/reconstruction.md) — images, depth, camera recovery, multi-view fusion, semantic scenes, and uncertainty.
 - [Artistic authoring](docs/artistic-pipeline.md) — design language, hybrid geometry, sculpting, detail, materials, and production.
@@ -225,6 +241,7 @@ Versioned releases are tag-driven (`vMAJOR.MINOR.PATCH`). The release workflow v
 - [ADR 0001](docs/decisions/0001-rust-first-core-and-replaceable-inference.md) — why the product core is Rust-first while model inference remains replaceable.
 - [ADR 0002](docs/decisions/0002-versioned-json-project-format.md) — the initial versioned `.vre` project format.
 - [ADR 0003](docs/decisions/0003-initial-glb-export-profile.md) — the initial binary glTF 2.0 export profile.
+- [ADR 0004](docs/decisions/0004-headless-reference-viewport.md) — a deterministic headless reference renderer and separate desktop shell.
 
 ## Roadmap at a glance
 
@@ -252,6 +269,6 @@ These projects solve parts of the problem. VRE's value is the coherent, editable
 
 ## Project status
 
-**Status: foundation implementation.** The initial Rust domain crates and a CLI integration fixture are being established. The roadmap remains ambitious, but only implemented and tested capabilities are described above as working.
+**Status: foundation and viewport implementation.** The Rust domain crates, versioned native project format, first hierarchical GLB exporter, read-only desktop viewport, and headless PNG preview path are implemented and covered by CI. The roadmap remains ambitious, but only implemented and tested capabilities are described above as working.
 
 The first implementation should prove one complete, inspectable, agent-driven creation loop before expanding into a large collection of disconnected features.

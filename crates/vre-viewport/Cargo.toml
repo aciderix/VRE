@@ -1,0 +1,15 @@
+[package]
+name = "vre-viewport"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+vre-core = { path = "../vre-core" }
+vre-scene = { path = "../vre-scene" }
+
+[dev-dependencies]
+vre-geometry = { path = "../vre-geometry" }
+
+[lints]
+workspace = true

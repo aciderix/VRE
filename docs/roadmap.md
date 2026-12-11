@@ -20,9 +20,10 @@ This branch is implementing the first foundation increment. The following capabi
 - typed in-memory transform/name operations with undo/redo;
 - versioned JSON `.vre` project save/load with validation;
 - binary glTF 2.0 export preserving semantic hierarchy, local transforms, indices, and generated normals;
-- CLI create, inspect, validate, and OBJ export lifecycle.
+- CLI create, inspect, validate, OBJ, and GLB export lifecycle;
+- first headless viewport renderer, component picking, and desktop inspection shell on the viewport branch.
 
-The viewport, persistent operation journal, MCP server, SDK, sculpting, materials, reconstruction workers, and GLB export are not implemented yet. Do not mark the first agent-driven vertical slice complete until it can be exercised end-to-end through a stable agent interface and reviewed visually.
+The initial read-only viewport renderer, desktop viewer, and headless PNG preview path are implemented on the viewport branch and validated by CI on Linux, Windows, and macOS. The persistent operation journal, MCP server, SDK, sculpting, materials, production GPU renderer, and reconstruction workers are not implemented yet. Do not mark the first agent-driven vertical slice complete until it can be exercised end-to-end through a stable agent interface and reviewed visually.
 
 
 
