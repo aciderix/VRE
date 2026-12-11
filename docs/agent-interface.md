@@ -73,13 +73,34 @@ The first editing surface is a transport-independent `AgentSession` in the `vre-
 | `translate_node` | Moves a node in its parent-local frame, in meters |
 | `set_transform` | Replaces the complete local translation, rotation, and scale |
 
-The first geometry recipes are centered cuboids, convex 2D profiles extruded along local Z, and convex profiles swept along an open 3D polyline. Profile sections are capped at 128 points; sweep paths are capped at 256 stations; dimensions and coordinates are finite and bounded to 10,000 meters. Node names are limited to 128 UTF-8 bytes.
+The first geometry recipes are centered cuboids, convex 2D profiles extruded along local Z, convex profiles swept along an open 3D polyline, capped revolved profiles, and bicubic Bézier surface patches. Profile sections are capped at 128 points; sweep paths are capped at 256 stations; dimensions and coordinates are finite and bounded to 10,000 meters. Node names are limited to 128 UTF-8 bytes.
 
 ### Swept profile geometry
 
 The GeometrySpec::SweptPolygon variant accepts a convex 2D cross-section and a sequence of 3D path stations, all in meters. The profile's X/Y coordinates are mapped to a frame perpendicular to each local path tangent. A minimum-rotation parallel-transport step carries the frame between stations to reduce unwanted twisting. Adjacent rings are connected with quad strips split into triangles, and both ends are capped.
 
 The first version uses a piecewise-linear open path and one constant profile. It rejects repeated stations, near-180-degree reversals, invalid/concave/self-intersecting profiles, and oversized input. It does not yet support closed loops, varying cross-sections, hollow profiles, automatic corner fillets, or path self-intersection resolution.
+
+### Bicubic Bézier surface patches
+
+Use a `bezier_patch` geometry recipe for a smooth, controllable open surface such as a curved panel, shell, cover, fairing, or organic transition. Supply exactly 16 finite 3D control points in row-major order: four rows along V, each containing four points along U. Coordinates are in meters. Set `u_segments` and `v_segments` to subdivision counts from 2 to 128; the result contains `(u_segments + 1) × (v_segments + 1)` vertices and twice the segment-product in triangles.
+
+The patch interpolates its boundary corners, is tessellated deterministically, and is validated for finite vertices and non-degenerate triangles before preview/apply. Each request creates one independent triangle surface. It is not automatically thickened or closed, adjacent patches are not automatically welded, and positional/tangent continuity between patches remains the agent's responsibility.
+
+Example geometry payload (abbreviated; the actual request requires all 16 points):
+
+```json
+{
+  "kind": "bezier_patch",
+  "control_points": [
+    {"x": -0.5, "y": -0.5, "z": 0.0}
+  ],
+  "u_segments": 16,
+  "v_segments": 16
+}
+```
+
+See [create-bezier-surface-component.json](../examples/agent/create-bezier-surface-component.json) for a complete request.
 
 ### Preview, apply, undo, redo
 
