@@ -79,7 +79,7 @@ jobs:
           retention-days: 7
 
   cross-platform:
-    name: Build (${{ matrix.os }})
+    name: Build and test (${{ matrix.os }})
     needs: [format, lint, test]
     strategy:
       fail-fast: false
@@ -93,3 +93,10 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Build all workspace targets
         run: cargo build --workspace --all-targets --locked
+      - name: Run unit and integration tests
+        run: cargo test --workspace --all-targets --locked
+      - name: Verify native project round-trip on this platform
+        shell: bash
+        run: |
+          cargo run --locked -p vre-cli -- create-demo target/platform-check.vre
+          cargo run --locked -p vre-cli -- validate-project target/platform-check.vre
