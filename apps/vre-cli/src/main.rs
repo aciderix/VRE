@@ -3,8 +3,8 @@ use std::fs;
 use std::path::Path;
 
 use vre_cli::{build_demo_project, build_demo_scene, export_obj, scene_summary};
-use vre_project::ProjectStore;
 use vre_io::export_glb;
+use vre_project::ProjectStore;
 
 fn print_usage() {
     println!(
@@ -97,8 +97,7 @@ fn run() -> Result<(), String> {
             if args.next().is_some() {
                 return Err("export-glb accepts a project path and an output path".into());
             }
-            let project =
-                ProjectStore::load(&project_path).map_err(|error| error.to_string())?;
+            let project = ProjectStore::load(&project_path).map_err(|error| error.to_string())?;
             let scene = project
                 .scenes()
                 .first()
