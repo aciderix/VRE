@@ -71,6 +71,16 @@ Prefer semantic operations such as “apply a relief motif to this selected surf
 - Inspect assets from multiple views and at intended camera distances.
 - Keep artistic review separate from technical validation.
 
+## Interchange and project format
+
+- Keep the native `.vre` project as the editable source of truth.
+- Treat GLB/OBJ and future interchange formats as explicit derived exports.
+- Preserve semantic node hierarchy, local transforms, and stable VRE identifiers wherever the target format permits.
+- Validate numeric ranges and format limits before writing binary output.
+- Test container headers, chunk lengths, buffer alignment, accessor ranges, hierarchy, and transforms.
+- Never silently omit unsupported properties; document export limitations and produce diagnostics.
+- Version native project schema changes and include migration/round-trip tests.
+
 ## Change discipline
 
 - Read the relevant docs before changing architecture.
