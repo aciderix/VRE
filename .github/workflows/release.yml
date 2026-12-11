@@ -39,6 +39,16 @@ jobs:
         run: cargo test --workspace --all-targets --locked
       - name: Validate demo
         run: cargo run --locked -p vre-cli -- validate-demo
+      - name: Check documentation
+        run: python3 scripts/check_docs.py
+      - name: Verify native project lifecycle
+        shell: bash
+        run: |
+          cargo run --locked -p vre-cli -- create-demo target/release-artifacts/aether-relic.vre
+          cargo run --locked -p vre-cli -- validate-project target/release-artifacts/aether-relic.vre
+          cargo run --locked -p vre-cli -- export-obj target/release-artifacts/aether-relic.vre target/release-artifacts/aether-relic.obj
+      - name: Build all workspace targets
+        run: cargo build --workspace --all-targets --locked
 
   build:
     name: Build (${{ matrix.os }})
