@@ -192,7 +192,7 @@ pub fn export_obj(scene: &Scene) -> Result<String, String> {
         let mesh = node
             .mesh()
             .expect("filtered mesh node")
-            .transformed(transform)
+            .transformed_by(transform)
             .map_err(|error| error.to_string())?;
         let safe_name = node
             .name()
