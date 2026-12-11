@@ -27,9 +27,12 @@ Add resource templates:
 - vre://scenes/{scene_id} for one scene and its semantic nodes;
 - vre://nodes/{node_id} for one asset or component by stable project ID.
 
-All scene and node data is produced from inspect_project; resource endpoints
-are not a second domain API. Scene and node IDs are numeric project IDs, never
-list offsets or viewport coordinates.
+The compact project summary uses a dedicated vre-agent summarization service
+that validates the project and counts nodes, meshes, vertices, and triangles
+without calculating world transforms, bounds, or surface areas. Detailed
+project, scene, and node resources use inspect_project. Resource endpoints are
+not a second scene or geometry API. Scene and node IDs are numeric project IDs,
+never list offsets or viewport coordinates.
 
 Each serialized resource is limited to 1,000,000 bytes. Clients should begin
 with the compact summary, then read one scene and specific nodes as needed.

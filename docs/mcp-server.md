@@ -91,9 +91,11 @@ unknown IDs return a resource-not-found error.
 
 Each serialized resource is capped at 1,000,000 bytes. When a complete project
 or scene report exceeds this bound, read the narrower scene or node resources
-instead. Resource content is generated from the same validated
-`vre-agent::inspect_project` report as the inspection tool; it does not
-introduce a second interpretation of scene state.
+instead. The compact project summary uses `vre-agent::summarize_project`: it
+validates the project and counts semantic nodes and mesh sizes without
+calculating world transforms, bounds, or surface areas. Full project, scene,
+and node inspections use `vre-agent::inspect_project` so detailed geometry
+metrics remain consistent with the inspection tool.
 
 Task progress/cancellation, persistent operation journaling, multiple
 sessions, and network transports remain later milestones.
