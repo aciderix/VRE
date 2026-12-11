@@ -1,0 +1,470 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/aciderix/VRE/blob/main/schemas/agent-inspection-v1.schema.json",
+  "title": "VRE Agent Inspection Envelope v1",
+  "description": "Read-only project inspection report and optional deterministic viewport captures emitted by `vre inspect-agent`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "schema_version",
+    "inspection",
+    "visual_diagnostics"
+  ],
+  "properties": {
+    "format": {
+      "const": "vre.agent_inspection"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "inspection": {
+      "$ref": "#/$defs/projectInspection"
+    },
+    "visual_diagnostics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/visualDiagnostic"
+      }
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
+      }
+    },
+    "quat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z",
+        "w"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        }
+      }
+    },
+    "transform": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "translation",
+        "rotation",
+        "scale"
+      ],
+      "properties": {
+        "translation": {
+          "$ref": "#/$defs/vec3"
+        },
+        "rotation": {
+          "$ref": "#/$defs/quat"
+        },
+        "scale": {
+          "$ref": "#/$defs/vec3"
+        }
+      }
+    },
+    "bounds3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min",
+        "max",
+        "center",
+        "size"
+      ],
+      "properties": {
+        "min": {
+          "$ref": "#/$defs/vec3"
+        },
+        "max": {
+          "$ref": "#/$defs/vec3"
+        },
+        "center": {
+          "$ref": "#/$defs/vec3"
+        },
+        "size": {
+          "$ref": "#/$defs/vec3"
+        }
+      }
+    },
+    "meshInspection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vertex_count",
+        "triangle_count",
+        "degenerate_triangle_count",
+        "surface_area_local_square_meters",
+        "surface_area_world_square_meters",
+        "local_bounds",
+        "world_bounds"
+      ],
+      "properties": {
+        "vertex_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "triangle_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "degenerate_triangle_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "surface_area_local_square_meters": {
+          "type": "number",
+          "minimum": 0
+        },
+        "surface_area_world_square_meters": {
+          "type": "number",
+          "minimum": 0
+        },
+        "local_bounds": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/bounds3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "world_bounds": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/bounds3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "nodeInspection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "parent_id",
+        "local_transform",
+        "world_transform_row_major",
+        "world_position",
+        "mesh"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "asset",
+            "component"
+          ]
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "local_transform": {
+          "$ref": "#/$defs/transform"
+        },
+        "world_transform_row_major": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "world_position": {
+          "$ref": "#/$defs/vec3"
+        },
+        "mesh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/meshInspection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "sceneInspection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "node_count",
+        "asset_count",
+        "component_count",
+        "mesh_count",
+        "vertex_count",
+        "triangle_count",
+        "nodes"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "node_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "asset_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "component_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mesh_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "vertex_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "triangle_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nodeInspection"
+          }
+        }
+      }
+    },
+    "projectInspection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "coordinate_system",
+        "project",
+        "scenes"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "coordinate_system": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "linear_unit",
+            "up_axis"
+          ],
+          "properties": {
+            "linear_unit": {
+              "const": "meter"
+            },
+            "up_axis": {
+              "const": "Z"
+            }
+          }
+        },
+        "project": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "name",
+            "scene_count"
+          ],
+          "properties": {
+            "id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "name": {
+              "type": "string"
+            },
+            "scene_count": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "scenes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sceneInspection"
+          }
+        }
+      }
+    },
+    "diagnosticCamera": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "yaw_radians",
+        "pitch_radians",
+        "distance_meters",
+        "vertical_fov_radians"
+      ],
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/vec3"
+        },
+        "yaw_radians": {
+          "type": "number"
+        },
+        "pitch_radians": {
+          "type": "number"
+        },
+        "distance_meters": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "vertical_fov_radians": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "diagnosticStats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "node_count",
+        "mesh_count",
+        "vertex_count",
+        "triangle_count",
+        "covered_pixels",
+        "coverage_ratio"
+      ],
+      "properties": {
+        "node_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mesh_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "vertex_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "triangle_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "covered_pixels": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "coverage_ratio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "visualDiagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scene_id",
+        "view",
+        "path",
+        "width",
+        "height",
+        "camera",
+        "stats"
+      ],
+      "properties": {
+        "scene_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "view": {
+          "enum": [
+            "front",
+            "right",
+            "top",
+            "three-quarter"
+          ]
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "camera": {
+          "$ref": "#/$defs/diagnosticCamera"
+        },
+        "stats": {
+          "$ref": "#/$defs/diagnosticStats"
+        }
+      }
+    }
+  }
+}

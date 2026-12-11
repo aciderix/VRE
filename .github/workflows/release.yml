@@ -83,6 +83,12 @@ jobs:
           cargo run --locked -p vre-viewer -- --check-project target/release-artifacts/aether-relic.vre
           cargo run --locked -p vre-viewer -- --render-preview target/release-artifacts/aether-relic.vre target/release-artifacts/aether-relic-viewport.png
           python3 scripts/check_png.py target/release-artifacts/aether-relic-viewport.png
+          cargo run --locked -p vre-cli -- inspect-agent target/release-artifacts/aether-relic.vre --output target/release-artifacts/agent-inspection.json --render-dir target/release-artifacts/agent-views --size 384x384
+          python3 -m json.tool schemas/agent-inspection-v1.schema.json > /dev/null
+          python3 scripts/check_agent_inspection.py target/release-artifacts/agent-inspection.json target/release-artifacts/agent-views
+          for preview in target/release-artifacts/agent-views/*.png; do
+            python3 scripts/check_png.py "$preview" --width 384 --height 384
+          done
       - name: Build all workspace targets
         run: cargo build --workspace --all-targets --locked
 

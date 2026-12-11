@@ -12,12 +12,12 @@ The same domain API should power:
 - the Rust SDK;
 - the desktop application's own automation and macro features.
 
+The first shared read service lives in the transport-independent vre-agent crate. Its inspection report is consumed by the CLI and is intended to be reused by future MCP and SDK adapters.
+
 ## 2. Design rules for tools
 
-Every exposed tool should follow these rules.
-
 ### Semantic
-Use domain language. Prefer `create_asset`, `define_component`, `refine_silhouette`, `apply_relief_pattern`, `inspect_geometry`, and `validate_asset` over mouse clicks, viewport coordinates, or generic `execute_script` calls.
+Use domain language. Prefer create_asset, define_component, refine_silhouette, apply_relief_pattern, and inspect_geometry over mouse clicks, viewport coordinates, or generic execute_script calls.
 
 ### Typed and bounded
 Inputs must have explicit schemas, units, valid ranges, defaults, and target IDs. Avoid ambiguous free-form parameter blobs when a typed structure is possible.
@@ -32,43 +32,48 @@ Agents must be able to ask what exists, what an operation changed, what failed, 
 Prefer preview + apply workflows, transactional edits, stable history, and undo/compensation.
 
 ### Composable
-A sophisticated workflow should be built from small operations and reusable pipeline steps. Do not hide every feature inside one opaque `generate_3d_asset` tool.
+A sophisticated workflow should be built from small operations and reusable pipeline steps. Do not hide every feature inside one opaque generate_3d_asset tool.
 
 ### Context-efficient
 Return concise summaries by default, with stable IDs and optional detail expansion. Do not return millions of vertices or entire texture buffers to the model.
 
-## 3. Interface surfaces
+## 3. First implemented read path
 
-### MCP
+The first agent-facing service is intentionally read-only. It validates a native project and returns a bounded, versioned inspection report.
 
-MCP is the preferred general connection for external language-model agents. VRE should expose:
-- tools for actions and queries;
-- resources for project, scene, asset, operation, and diagnostic context;
-- prompt templates only where they provide reusable workflows.
+CLI invocation:
+
+    vre inspect-agent project.vre
+    vre inspect-agent project.vre --output report.json
+    vre inspect-agent project.vre --render-dir ./inspection-views --size 512x512
+
+The command always writes the JSON document to standard output. The optional output path also saves an identical copy. The render directory is optional; when supplied, four PNG captures are generated per scene: front, right, top, and three-quarter. Their paths, dimensions, camera parameters, triangle counts, pixel coverage, and coverage ratio are included in the JSON envelope.
+
+The top-level format identifier is vre.agent_inspection, schema version 1. The nested project inspection also declares schema version 1. The compatibility contract is published as [JSON Schema](../schemas/agent-inspection-v1.schema.json). It includes:
+- project ID, name, and scene count;
+- scene IDs and aggregate node, asset, component, mesh, vertex, and triangle counts;
+- nodes in stable identifier order, with ID, name, kind, and parent ID;
+- local TRS and complete row-major affine world transforms;
+- world position in meters;
+- mesh vertex and triangle counts, degenerate triangle count, surface area, and local/world axis-aligned bounds.
+
+The coordinate convention is explicit: linear units are meters and the world up axis is Z. A missing mesh is represented as null. Empty geometry bounds are null. Raw vertex and index buffers are deliberately excluded.
+
+The report is read-only and validates the project before inspection. Diagnostic frames use the bounded CPU reference renderer, not a PBR pipeline. Their colors are intended for spatial review and geometry coverage, not material approval. Limits remain 4096 pixels per dimension and 2,097,152 pixels per frame.
+
+## 4. Interface surfaces
+
+The CLI provides deterministic automation and a human-debuggable escape hatch. It should support project inspection, imports and exports, pipeline invocation, operation execution from JSON, diagnostic report generation, task status, and cancellation.
+
+MCP is the preferred general connection for external language-model agents. VRE should expose tools for actions and queries, resources for project, scene, asset, operation, and diagnostic context, and prompt templates only where they provide reusable workflows.
 
 Keep MCP as a transport adapter over the VRE agent service. Business rules belong in Rust domain services, not in MCP handlers.
 
-### CLI
-
-The CLI provides deterministic automation and a human-debuggable escape hatch. It should support:
-- project inspection;
-- imports and exports;
-- pipeline invocation;
-- operation execution from JSON;
-- diagnostic report generation;
-- task status and cancellation.
-
-Command output should support JSON mode and concise human-readable mode.
-
-### Rust SDK
-
-The SDK should expose typed data structures and operations for native Rust integrations. It should not require an MCP server to be running.
-
-### Desktop
+The Rust SDK should expose typed data structures and operations for native Rust integrations. It should not require an MCP server to be running.
 
 The desktop UI is for human review, art direction, visual inspection, and direct editing. It should expose the same operations and history system, not a parallel undocumented state model.
 
-## 4. Tool families
+## 5. Tool families
 
 The initial tool vocabulary should be deliberately small. Expand it based on real agent tasks.
 
@@ -92,69 +97,42 @@ The initial tool vocabulary should be deliberately small. Expand it based on rea
 
 These names are conceptual. Final tool names and schemas should be established by the first protocol implementation and tested with multiple agent clients.
 
-## 5. Read-before-write workflow
-
-Agents must be able to inspect a project before changing it.
-
-A recommended default loop:
-
-1. **Discover:** obtain project summary, tool capabilities, and relevant resource IDs.
-2. **Inspect:** retrieve only the scene, asset, or geometry context needed for the task.
-3. **Plan:** create a proposed sequence of operations with dependencies and expected impact.
-4. **Preview:** execute expensive or high-risk steps in preview mode where supported.
-5. **Apply:** apply operations to explicit targets and parameters.
-6. **Inspect result:** read the operation summary, diagnostic outputs, and changed IDs.
-7. **Iterate:** make targeted corrections, not blind whole-project regeneration.
-8. **Commit revision:** name a meaningful state or checkpoint.
-9. **Validate and deliver:** run quality checks and export.
-
-An agent should be able to request a plan without modifying the project. Preview and apply must be separate when an operation is destructive, costly, stochastic, or difficult to reverse.
-
 ## 6. Proposed operation envelope
 
 Every operation request should have a stable envelope. The exact serialization will be versioned, but the conceptual shape is:
 
-```json
-{
-  "schema_version": "1",
-  "operation_id": "op_...",
-  "operation": "geometry.refine_silhouette",
-  "target": {
-    "project_id": "project_...",
-    "scene_id": "scene_...",
-    "node_id": "asset_..."
-  },
-  "parameters": {
-    "region": "upper_guard",
-    "direction": "broaden",
-    "amount": 0.08,
-    "preserve_primary_proportions": true
-  },
-  "mode": "preview",
-  "seed": 42
-}
-```
+    {
+      "schema_version": "1",
+      "operation_id": "op_...",
+      "operation": "geometry.refine_silhouette",
+      "target": {
+        "project_id": "project_...",
+        "scene_id": "scene_...",
+        "node_id": "asset_..."
+      },
+      "parameters": {
+        "region": "upper_guard",
+        "direction": "broaden",
+        "amount": 0.08,
+        "preserve_primary_proportions": true
+      },
+      "mode": "preview",
+      "seed": 42
+    }
 
 This is illustrative, not the final schema. Units and numeric ranges must be explicit, and the system must not silently reinterpret invalid values.
 
-An operation result should include:
-- status and stable operation ID;
-- changed object IDs;
-- concise summary of what changed;
-- diagnostics and warnings;
-- preview or artifact references;
-- elapsed time and task ID for long jobs;
-- rollback or undo reference when available.
+An operation result should include status and stable operation ID; changed object IDs; a concise summary; diagnostics and warnings; preview or artifact references; elapsed time and task ID for long jobs; and rollback or undo reference when available.
 
 ## 7. Plan, preview, apply
 
 Operations should support one or more of these stages:
 
-- **Plan:** validate inputs and return intended effects, dependencies, cost estimate, and risk.
-- **Preview:** calculate a non-committing result or temporary artifact where practical.
-- **Apply:** commit the operation to the project.
-- **Inspect:** return a structured report and visual artifacts.
-- **Undo:** reverse or compensate for the committed operation.
+- Plan: validate inputs and return intended effects, dependencies, cost estimate, and risk.
+- Preview: calculate a non-committing result or temporary artifact where practical.
+- Apply: commit the operation to the project.
+- Inspect: return a structured report and visual artifacts.
+- Undo: reverse or compensate for the committed operation.
 
 Do not pretend every operation can be perfectly reversible. For operations that cannot be replayed deterministically, preserve source data and checkpoints and provide explicit limitations.
 
@@ -163,26 +141,10 @@ Do not pretend every operation can be perfectly reversible. For operations that 
 Model context is limited. VRE must make useful project information available progressively.
 
 ### Default compact summary
-A project summary should include:
-- project and scene IDs;
-- scene hierarchy overview;
-- asset names and roles;
-- bounding boxes and scale;
-- reference count and status;
-- active revision;
-- pending tasks;
-- warnings and unresolved uncertainty.
+A project summary should include project and scene IDs; scene hierarchy overview; asset names and roles; bounding boxes and scale; reference count and status; active revision; pending tasks; warnings and unresolved uncertainty.
 
 ### On-demand detail
-Agents can request:
-- one asset's component tree;
-- geometry statistics;
-- material assignments;
-- topology report;
-- reference evidence;
-- specific operation history;
-- render captures;
-- a selected region's detail.
+Agents can request one asset's component tree, geometry statistics, material assignments, topology report, reference evidence, specific operation history, render captures, and a selected region's detail.
 
 ### Stable resources
 Use stable IDs and addressable resources. Never require an agent to rely on changing list indices or viewport coordinates as the identity of an object.
@@ -191,13 +153,13 @@ Use stable IDs and addressable resources. Never require an agent to rely on chan
 Provide render captures, turntables, crops, diagnostic images, and camera metadata as separate artifacts with descriptive IDs. Include the view configuration used to create each capture.
 
 ### Large outputs
-Keep large geometry buffers, images, and textures in project assets. Return resource handles, summaries, hashes, and bounded previews rather than embedding massive payloads in tool responses.
+Keep large geometry buffers, images, and textures in project assets. Return resource handles, summaries, hashes, and bounded previews rather than embedding massive payloads.
 
 ## 9. Creative workflows as reusable recipes
 
 Expose recipes as transparent compositions of underlying operations. A recipe should remain inspectable and editable, not become an opaque magic button.
 
-Example: `create_stylized_fantasy_relic`
+Example: create_stylized_fantasy_relic
 1. parse brief and extract constraints;
 2. propose silhouette and major components;
 3. create a blockout;
@@ -215,13 +177,7 @@ The agent should be able to stop after any stage, change the design, swap a comp
 
 Reconstruction, remeshing, high-resolution sculpting, baking, and rendering may take longer than a single tool call.
 
-Long-running work should:
-- return a stable task ID;
-- expose progress and current stage;
-- allow safe cancellation;
-- report partial outputs without presenting them as final;
-- resume from checkpoints where feasible;
-- preserve project consistency if cancelled or failed.
+Long-running work should return a stable task ID, expose progress and current stage, allow safe cancellation, report partial outputs without presenting them as final, resume from checkpoints where feasible, and preserve project consistency if cancelled or failed.
 
 Keep task status separate from operation success. A task may complete successfully while emitting quality warnings that require review.
 
@@ -229,12 +185,7 @@ Keep task status separate from operation success. A task may complete successful
 
 Not all edits need confirmation. However, the system should make risk explicit.
 
-Examples of higher-risk operations:
-- deleting or replacing major scene branches;
-- destructive remeshing without preserving source data;
-- overwriting linked source assets;
-- high-cost jobs that consume significant resources;
-- exporting over an existing target file.
+Examples of higher-risk operations include deleting or replacing major scene branches, destructive remeshing without preserving source data, overwriting linked source assets, high-cost jobs that consume significant resources, and exporting over an existing target file.
 
 Support explicit apply policies such as automatic, preview-required, or approval-required. The project owner or host agent decides the policy.
 
@@ -249,27 +200,12 @@ Do not hard-code tool behavior around one model provider or one agent framework.
 - Do not require proprietary model calls for core geometry operations.
 - Allow the host agent to supply its own vision-language models, planning models, or code models.
 
-VRE should be useful with different hosted and local agents.
-
 ## 13. Evaluation with real agents
 
 The agent API is not successful merely because an MCP client can list its tools.
 
-Build repeatable evaluation tasks:
-- create a designed asset from a written brief;
-- reconstruct a simple object from multiple views;
-- inspect and refine an existing asset;
-- fix a geometry validation issue;
-- create a scene with spatial relationships;
-- compare revisions and explain the differences.
+Build repeatable evaluation tasks: create a designed asset from a written brief; reconstruct a simple object from multiple views; inspect and refine an existing asset; fix a geometry validation issue; create a scene with spatial relationships; and compare revisions and explain the differences.
 
-Measure:
-- task completion rate;
-- number of tool calls and context tokens;
-- unnecessary retries;
-- invalid operation rate;
-- time and resource cost;
-- visual quality at multiple scales;
-- percentage of results that remain editable and exportable.
+Measure task completion rate, tool calls and context tokens, unnecessary retries, invalid operation rate, time and resource cost, visual quality at multiple scales, and the percentage of results that remain editable and exportable.
 
 A smaller toolset that agents can use reliably is better than a huge tool catalog that produces inconsistent results.

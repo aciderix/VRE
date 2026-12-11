@@ -9,11 +9,15 @@ name = "vre"
 path = "src/main.rs"
 
 [dependencies]
+image.workspace = true
+serde_json.workspace = true
+vre-agent = { path = "../../crates/vre-agent" }
 vre-core = { path = "../../crates/vre-core" }
 vre-geometry = { path = "../../crates/vre-geometry" }
 vre-scene = { path = "../../crates/vre-scene" }
 vre-project = { path = "../../crates/vre-project" }
 vre-io = { path = "../../crates/vre-io" }
+vre-viewport = { path = "../../crates/vre-viewport" }
 
 [lints]
 workspace = true

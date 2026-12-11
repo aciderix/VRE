@@ -81,6 +81,17 @@ jobs:
         run: cargo run --locked -p vre-cli -- validate-project target/ci-artifacts/aether-relic.vre
       - name: Inspect saved native project
         run: cargo run --locked -p vre-cli -- inspect target/ci-artifacts/aether-relic.vre
+      - name: Generate agent inspection report and diagnostic views
+        run: cargo run --locked -p vre-cli -- inspect-agent target/ci-artifacts/aether-relic.vre --output target/ci-artifacts/agent-inspection.json --render-dir target/ci-artifacts/agent-views --size 384x384
+      - name: Validate agent inspection JSON Schema syntax
+        run: python3 -m json.tool schemas/agent-inspection-v1.schema.json > /dev/null
+      - name: Validate agent inspection contract
+        run: python3 scripts/check_agent_inspection.py target/ci-artifacts/agent-inspection.json target/ci-artifacts/agent-views
+      - name: Validate diagnostic PNG integrity
+        run: |
+          for preview in target/ci-artifacts/agent-views/*.png; do
+            python3 scripts/check_png.py "$preview" --width 384 --height 384
+          done
       - name: Export mesh from saved project
         run: cargo run --locked -p vre-cli -- export-obj target/ci-artifacts/aether-relic.vre target/ci-artifacts/aether-relic-from-project.obj
       - name: Export GLB from saved project

@@ -8,6 +8,7 @@ members = [
     "crates/vre-project",
     "crates/vre-io",
     "crates/vre-viewport",
+    "crates/vre-agent",
     "apps/vre-cli",
     "apps/vre-viewer",
 ]
@@ -19,6 +20,7 @@ default-members = [
     "crates/vre-project",
     "crates/vre-io",
     "crates/vre-viewport",
+    "crates/vre-agent",
     "apps/vre-cli",
     "apps/vre-viewer",
 ]

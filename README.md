@@ -8,7 +8,7 @@ The goal is not to generate another primitive mesh with a procedural material. V
 
 > **Design thesis:** do not make an AI imitate a person clicking through a traditional 3D application. Give it a 3D workshop whose concepts, operations, feedback, and internal data are native to AI-driven creation.
 
-VRE is under active foundation development. The working code now includes shared spatial primitives, validated mesh construction, a semantic scene graph, reversible scene operations, versioned native project save/load, and a CLI demonstration asset. A first read-only desktop viewport now opens native projects, displays shaded/wireframe/normal views, supports orbit/pan/zoom, lets users select and inspect semantic components, and can render PNG previews without opening a window. Advanced authoring, GPU mesh rendering, and agent services remain future work.
+VRE is under active foundation development. The working code now includes shared spatial primitives, validated mesh construction, a semantic scene graph, reversible scene operations, versioned native project save/load, a CLI demonstration asset, and a read-only desktop viewport. A transport-independent Rust agent service now produces versioned JSON inspection reports with semantic hierarchy, full affine world transforms, bounds, geometry metrics, and optional deterministic multi-view PNG captures. Advanced authoring, GPU mesh rendering, MCP transport, and reconstruction workers remain future work.
 
 ---
 
@@ -171,9 +171,10 @@ The first workspace contains:
 | `vre-project` | Versioned JSON-based `.vre` project files, schema checks, and safe save/load |
 | `vre-io` | Binary glTF 2.0 export with hierarchy, local transforms, positions, indices, and generated normals |
 | `vre-viewport` | Headless perspective renderer, depth buffer, diagnostic modes, and per-pixel component picking |
+| `vre-agent` | Versioned project inspection reports and four deterministic diagnostic camera views |
 | `vre-viewer` | Native eframe desktop application with scene hierarchy, properties inspector, and camera controls |
 | `vre-ops` | Typed translation/rename/transform operations with in-memory undo/redo |
-| `vre-cli` | Deterministic demo scene, scene summary, validation, and OBJ smoke-test export |
+| `vre-cli` | Demo, native project lifecycle, validation, exports, and JSON agent inspection |
 
 Run the demo:
 
@@ -190,6 +191,8 @@ The native `.vre` file is currently a versioned JSON document. It stores project
 ```bash
 cargo run --release -p vre-cli -- create-demo ./AetherRelic.vre
 cargo run --release -p vre-cli -- inspect ./AetherRelic.vre
+cargo run --release -p vre-cli -- inspect-agent ./AetherRelic.vre
+cargo run --release -p vre-cli -- inspect-agent ./AetherRelic.vre --output ./inspection.json --render-dir ./inspection-views --size 512x512
 cargo run --release -p vre-cli -- validate-project ./AetherRelic.vre
 cargo run --release -p vre-cli -- export-obj ./AetherRelic.vre ./AetherRelic.obj
 cargo run --release -p vre-cli -- export-glb ./AetherRelic.vre ./AetherRelic.glb
@@ -219,11 +222,11 @@ cargo test --workspace --all-targets --locked
 python3 scripts/check_docs.py
 ```
 
-The current viewport is a read-only reference renderer intended for small and medium scenes. It uses a deterministic CPU triangle rasterizer and an eframe desktop shell, and can render PNG previews headlessly; it is not yet a high-density GPU mesh renderer. SDF sculpting, materials, UVs, MCP services, and image reconstruction remain future work.
+The current viewport is a read-only reference renderer intended for small and medium scenes. It uses a deterministic CPU triangle rasterizer and an eframe desktop shell; diagnostic captures are spatial review aids, not PBR material previews. It is not yet a high-density GPU mesh renderer. SDF sculpting, materials, UVs, MCP transport, and image reconstruction remain future work.
 
 ## CI and release discipline
 
-GitHub Actions applies rustfmt on development branches, then runs formatting checks, Clippy, unit/integration tests, native project round-trips, headless viewport rendering and PNG integrity checks, end-to-end demo validation, documentation checks, and workspace builds on Linux, Windows, and macOS for every pull request and relevant branch push. When the formatter changes source files, it commits the formatting-only change to the development branch and dispatches fresh CI and documentation runs for that new commit.
+GitHub Actions applies rustfmt on development branches, then runs formatting checks, Clippy, unit/integration tests, native project round-trips, agent inspection reports, diagnostic and viewport PNG integrity checks, end-to-end demo validation, documentation checks, and workspace builds on Linux, Windows, and macOS for every pull request and relevant branch push. When the formatter changes source files, it commits the formatting-only change to the development branch and dispatches fresh CI and documentation runs for that new commit.
 
 Versioned releases are tag-driven (`vMAJOR.MINOR.PATCH`). The release workflow verifies the tag matches the Cargo workspace version and points to a commit reachable from `main`, repeats the quality gates, builds platform binaries, uploads artifacts, and only then publishes a GitHub Release. No release is created from an unverified build.
 
@@ -232,7 +235,8 @@ Versioned releases are tag-driven (`vMAJOR.MINOR.PATCH`). The release workflow v
 - [Product vision](docs/vision.md) — the problem, user experience, creative ambition, and product principles.
 - [Technical architecture](docs/architecture.md) — Rust workspace, subsystems, project model, and integration boundaries.
 - [Viewport and inspection](docs/viewport.md) — camera controls, diagnostic rendering, component picking, and current renderer limits.
-- [Agent interface](docs/agent-interface.md) — MCP, semantic tools, planning, inspection, transactions, and context design.
+- [Agent interface](docs/agent-interface.md) — the implemented read-only inspection contract and future agent transport.
+- [Agent inspection JSON Schema](schemas/agent-inspection-v1.schema.json) — machine-readable schema version 1.
 - [Visual reconstruction](docs/reconstruction.md) — images, depth, camera recovery, multi-view fusion, semantic scenes, and uncertainty.
 - [Artistic authoring](docs/artistic-pipeline.md) — design language, hybrid geometry, sculpting, detail, materials, and production.
 - [Roadmap](docs/roadmap.md) — milestones, deliverables, and acceptance criteria.
@@ -242,6 +246,7 @@ Versioned releases are tag-driven (`vMAJOR.MINOR.PATCH`). The release workflow v
 - [ADR 0002](docs/decisions/0002-versioned-json-project-format.md) — the initial versioned `.vre` project format.
 - [ADR 0003](docs/decisions/0003-initial-glb-export-profile.md) — the initial binary glTF 2.0 export profile.
 - [ADR 0004](docs/decisions/0004-headless-reference-viewport.md) — a deterministic headless reference renderer and separate desktop shell.
+- [ADR 0005](docs/decisions/0005-agent-inspection-contract.md) — versioned, transport-independent agent inspection and diagnostic views.
 
 ## Roadmap at a glance
 
@@ -269,6 +274,6 @@ These projects solve parts of the problem. VRE's value is the coherent, editable
 
 ## Project status
 
-**Status: foundation and viewport implementation.** The Rust domain crates, versioned native project format, first hierarchical GLB exporter, read-only desktop viewport, and headless PNG preview path are implemented and covered by CI. The roadmap remains ambitious, but only implemented and tested capabilities are described above as working.
+**Status: Rust foundation, reference viewport, and first shared agent read path.** The native project model, first hierarchical GLB exporter, read-only desktop viewport, headless PNG preview path, and transport-independent agent inspection report are implemented and covered by CI. Full agent-driven editing, MCP transport, sculpting, materials, and visual reconstruction are not implemented yet.
 
 The first implementation should prove one complete, inspectable, agent-driven creation loop before expanding into a large collection of disconnected features.
