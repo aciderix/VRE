@@ -24,6 +24,25 @@ pub struct Material {
     pub color: [f32; 3],
     pub metallic: f32,
     pub roughness: f32,
+    /// Fraction of light transmitted by a dielectric, in `[0,1]`.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub transmission: f32,
+    /// Strength of self-illumination in the base color, in `[0,1]`.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub emission: f32,
+    /// Intensity of fine world-space surface variation in the studio render.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub grain: f32,
+    /// Interpolate normals over soft edges while preserving creases.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub smooth: bool,
+    /// Disable backface culling on open sheets such as leaves and cloth.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub double_sided: bool,
+}
+
+fn is_zero(x: &f32) -> bool {
+    *x == 0.0
 }
 
 impl Default for Material {
@@ -32,6 +51,11 @@ impl Default for Material {
             color: [0.7; 3],
             metallic: 0.,
             roughness: 0.6,
+            transmission: 0.,
+            emission: 0.,
+            grain: 0.,
+            smooth: false,
+            double_sided: false,
         }
     }
 }

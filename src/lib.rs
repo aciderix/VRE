@@ -5,6 +5,7 @@ pub mod delivery;
 pub mod fit;
 pub mod library;
 pub mod lod;
+mod normals;
 pub mod reconstruction;
 pub mod render;
 pub mod review;
@@ -72,6 +73,7 @@ pub fn schemas() -> Value {
         "shape":schemars::schema_for!(vre_core::geometry::Shape),
         "edit":schemars::schema_for!(Edit),
         "camera":schemars::schema_for!(render::Camera),
+        "inlay":schemars::schema_for!(annotation::Inlay),
         "aging":schemars::schema_for!(aging::Aging),
         "search":schemars::schema_for!(review::Search),
         "goal":schemars::schema_for!(fit::Goal),

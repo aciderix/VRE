@@ -1,4 +1,6 @@
 //! CPU diagnostic captures with deterministic per-pixel component identity.
+mod beauty;
+mod crystal;
 mod lighting;
 mod sheet;
 pub use sheet::{contact_sheet, gallery};
@@ -18,6 +20,8 @@ use vre_core::Scene;
 pub enum Mode {
     #[default]
     Shaded,
+    /// Supersampled presentation with material finishes, soft shadows and ambient occlusion.
+    Beauty,
     Clay,
     Wireframe,
     Silhouette,
@@ -45,6 +49,12 @@ pub struct Camera {
     /// Vertical span at unit zoom in metres. Defaults to fit with a 12% margin.
     pub span: Option<f32>,
     pub mode: Mode,
+    /// Beauty pass exposure compensation in stops, from -4 through 4.
+    pub exposure_ev: f32,
+    /// Nonzero direction from surface to key in camera axes (right, up, toward eye).
+    pub key_light: [f32; 3],
+    /// In Beauty, receive the key shadow on a virtual horizontal plane at the asset base.
+    pub ground_shadow: bool,
 }
 
 impl Default for Camera {
@@ -58,6 +68,9 @@ impl Default for Camera {
             target: None,
             span: None,
             mode: Mode::Shaded,
+            exposure_ev: 0.,
+            key_light: [-0.49, 0.68, 0.59],
+            ground_shadow: false,
         }
     }
 }
@@ -76,7 +89,7 @@ pub(crate) struct SurfacePoint<'a> {
     pub point: Vec3,
     pub normal: Vec3,
     triangle: usize,
-    depth: f32,
+    pub depth: f32,
 }
 
 impl Frame {
@@ -116,6 +129,30 @@ impl Frame {
             triangle: face.triangle,
             depth: hit.depth,
         }))
+    }
+
+    /// Evaluate a subpixel path on the plane of a pixel's visible face.
+    /// Coverage and triangle identity always come from the pixel center.
+    pub(crate) fn projected_surface(
+        &self,
+        [x, y]: [u32; 2],
+        offset: glam::Vec2,
+    ) -> Result<Option<SurfacePoint<'_>>, String> {
+        let Some(mut hit) = self.surface(x, y)? else {
+            return Ok(None);
+        };
+        let view = self.raster.view;
+        let nz = hit.normal.dot(view.eye);
+        if nz.abs() < 0.1 {
+            return Err(format!(
+                "grazing surface at [{x}, {y}], change camera angle"
+            ));
+        }
+        let lateral = (offset.x * view.right - offset.y * view.up) / view.scale;
+        let dz = -lateral.dot(hit.normal) / nz;
+        hit.point += lateral + dz * view.eye;
+        hit.depth += dz;
+        Ok(Some(hit))
     }
 
     /// Pick the nearest triangle at the pixel center, relative to the upper left.
@@ -229,19 +266,29 @@ pub fn render(scene: &Scene, camera: &Camera) -> Result<Frame, String> {
                 .into(),
         );
     }
-    let raster = Raster::new(scene, View::new(scene, camera)?)?;
-    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
-    let studio = matches!(camera.mode, Mode::Shaded | Mode::Clay)
-        .then(|| lighting::Studio::new(scene, &raster, camera.mode))
-        .transpose()?;
-    for index in 0..raster.hits.len() {
-        let color = match &studio {
-            Some(light) => light.shade(&raster, index),
-            None => diagnostic(&raster, camera.mode, index),
-        };
-        rgba.extend_from_slice(&color);
-        rgba.push(255);
+    if !(-4.0..=4.0).contains(&camera.exposure_ev)
+        || Vec3::from(camera.key_light).try_normalize().is_none()
+    {
+        return Err("expected exposure_ev in [-4,4] and a finite nonzero key_light".into());
     }
+    let raster = Raster::new(scene, View::new(scene, camera)?)?;
+    let rgba = if camera.mode == Mode::Beauty {
+        beauty::capture(scene, &raster, camera)?
+    } else {
+        let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+        let studio = matches!(camera.mode, Mode::Shaded | Mode::Clay)
+            .then(|| lighting::Studio::new(scene, &raster, camera.mode))
+            .transpose()?;
+        for index in 0..raster.hits.len() {
+            let color = match &studio {
+                Some(light) => light.shade(&raster, index),
+                None => diagnostic(&raster, camera.mode, index),
+            };
+            rgba.extend_from_slice(&color);
+            rgba.push(255);
+        }
+        rgba
+    };
     Ok(Frame {
         width,
         height,

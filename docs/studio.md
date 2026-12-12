@@ -11,7 +11,7 @@ With no argument, Studio opens the built-in Celestial Relic. Pass a local JSON p
 
 ## Review a change
 
-1. Drag to orbit, scroll to zoom, or use a preset. Switch from **Shaded** to **Clay**, **Silhouette**, **Wireframe**, **Depth**, **Normals** or **Ids** to inspect form and construction. The viewport coalesces camera updates during rendering.
+1. Drag to orbit, scroll to zoom, or use a preset. Choose [**Beauty**](beauty.md) for a material review and adjust exposure or ground shadows. Dragging uses the faster shaded pass until release. Switch to **Clay**, **Silhouette**, **Wireframe**, **Depth**, **Normals** or **Ids** to inspect form and construction. The viewport coalesces camera updates during rendering.
 2. Select a part in the hierarchy or click a visible surface once rendering completes. The inspector shows the stable ID, triangle count and material values.
 3. In **Parameters**, choose `jewel` and enter `0.013` to shrink the central stone. Choose **Preview edit**. Switch between **Before** and **Preview** at the same camera angles, then **Apply** or **Discard**. Inspect the gap at the inner setting before deciding whether to keep the smaller jewel.
 4. Use **Undo** and **Redo** to navigate committed edits. **History** marks the current state. Applying a change after an undo replaces the redo branch.

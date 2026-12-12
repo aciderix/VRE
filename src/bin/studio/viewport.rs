@@ -51,6 +51,9 @@ impl Viewport {
             let (tx, rx) = mpsc::channel();
             let (scene, ctx, mut camera) = (Arc::clone(scene), ctx.clone(), self.camera.clone());
             if self.dragging {
+                if camera.mode == Mode::Beauty {
+                    camera.mode = Mode::Shaded;
+                }
                 camera.width /= 2;
                 camera.height /= 2;
             }
@@ -85,6 +88,7 @@ impl Viewport {
                 .show_ui(ui, |ui| {
                     for mode in [
                         Mode::Shaded,
+                        Mode::Beauty,
                         Mode::Clay,
                         Mode::Wireframe,
                         Mode::Silhouette,
@@ -97,6 +101,14 @@ impl Viewport {
                             .changed();
                     }
                 });
+            if self.camera.mode == Mode::Beauty {
+                self.dirty |= ui
+                    .add(egui::Slider::new(&mut self.camera.exposure_ev, -4.0..=4.0).text("EV"))
+                    .changed();
+                self.dirty |= ui
+                    .checkbox(&mut self.camera.ground_shadow, "Ground shadow")
+                    .changed();
+            }
             if ui.button("Reset").clicked() {
                 self.camera = Camera::default();
                 self.invalidate();

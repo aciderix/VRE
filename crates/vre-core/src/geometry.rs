@@ -1,4 +1,4 @@
-//! VCL parametric solids. Inputs are in metres, right-handed with +Y up.
+//! VCL parametric solids and surfaces. Inputs are in metres, right-handed with +Y up.
 //! Each solid is an indexed, outward-wound mesh. Repetitions preserve the
 //! independent shells of their source instead of silently unioning them.
 
@@ -8,6 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::f32::consts::TAU;
 
+mod patch;
 mod profile;
 mod sweep;
 mod volume;
@@ -15,8 +16,9 @@ pub use volume::Ellipsoid;
 #[cfg(test)]
 mod tests;
 
-const MAX_TRIANGLES: usize = 150_000;
-const MAX_COORDINATE: f32 = 10_000.0;
+pub(crate) const MAX_TRIANGLES: usize = 150_000;
+pub(crate) const MAX_VERTICES: usize = 3 * MAX_TRIANGLES;
+pub(crate) const MAX_COORDINATE: f32 = 10_000.0;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -30,6 +32,35 @@ pub enum Shape {
     Surface {
         positions: Vec<[f32; 3]>,
         indices: Vec<[u32; 3]>,
+    },
+    /// Open bicubic Bézier surface. The 4×4 controls are row-major (U fastest).
+    /// Both segment counts are in 2..=128. Front faces point along dU × dV.
+    BezierPatch {
+        control_points: [[f32; 3]; 16],
+        #[schemars(range(min = 2, max = 128))]
+        u_segments: u16,
+        #[schemars(range(min = 2, max = 128))]
+        v_segments: u16,
+    },
+    /// Convex XY extrusion with equal 45° chamfers on both caps.
+    Bevel {
+        #[schemars(length(min = 3, max = 256))]
+        profile: Vec<[f32; 2]>,
+        depth: f32,
+        width: f32,
+    },
+    /// Sweep a simple polygon along a path. Up defines the initial local +Y.
+    ProfileSweep {
+        #[schemars(length(min = 3, max = 256))]
+        profile: Vec<[f32; 2]>,
+        #[schemars(length(min = 2, max = 2048))]
+        path: Vec<[f32; 3]>,
+        up: [f32; 3],
+        #[serde(default = "one")]
+        #[schemars(range(min = 1, max = 64))]
+        subdivisions: u16,
+        #[serde(default)]
+        closed: bool,
     },
     /// Simple XY outline, implicitly closed. Extrudes from Z=0 toward +Z.
     Extrude { profile: Vec<[f32; 2]>, depth: f32 },
@@ -136,7 +167,7 @@ fn circle(mesh: &mut Mesh, segments: u32, radius: f32, z: f32, phase: f32) -> u3
     start
 }
 
-/// Build and validate a solid before it can enter the scene.
+/// Build and validate local geometry before it can enter the scene.
 pub fn build(shape: &Shape) -> Result<Mesh, String> {
     let mesh = generate(shape, MAX_TRIANGLES, 0)?;
     for &p in &mesh.positions {
@@ -162,7 +193,7 @@ fn generate(shape: &Shape, limit: usize, nesting: usize) -> Result<Mesh, String>
         } => volume::mesh(*resolution, strokes, limit),
         Shape::Surface { positions, indices } => {
             if positions.len() < 3
-                || positions.len() > MAX_TRIANGLES * 3
+                || positions.len() > MAX_VERTICES
                 || indices.is_empty()
                 || indices.len() > limit
             {
@@ -180,6 +211,23 @@ fn generate(shape: &Shape, limit: usize, nesting: usize) -> Result<Mesh, String>
                 indices: indices.clone(),
             })
         }
+        Shape::BezierPatch {
+            control_points,
+            u_segments,
+            v_segments,
+        } => patch::tessellate(control_points, *u_segments, *v_segments, limit),
+        Shape::Bevel {
+            profile,
+            depth,
+            width,
+        } => profile::bevel(profile, *depth, *width, limit),
+        Shape::ProfileSweep {
+            profile,
+            path,
+            up,
+            subdivisions,
+            closed,
+        } => sweep::polygon(profile, path, *up, *subdivisions, *closed, limit),
         Shape::Extrude { profile, depth } => profile::extrude(profile, *depth, limit),
         Shape::Lathe { profile, segments } => profile::lathe(profile, u32::from(*segments), limit),
         Shape::Sweep {
@@ -269,7 +317,7 @@ fn generate(shape: &Shape, limit: usize, nesting: usize) -> Result<Mesh, String>
             }
             let n = usize::from(*count);
             let source = generate(motif, limit / n, nesting + 1)?;
-            if source.positions.len() * n > MAX_TRIANGLES * 3 {
+            if source.positions.len() * n > MAX_VERTICES {
                 return Err("radial shape exceeds vertex budget".into());
             }
             let mut mesh = reserve(source.positions.len() * n, source.indices.len() * n, limit)?;

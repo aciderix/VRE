@@ -160,3 +160,21 @@ fn mcp_agent_creates_previews_edits_and_delivers() {
     assert_eq!(vre_core::Project::load(&project).unwrap().revision(), 3);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn cli_inlay_adds_only_a_border_to_the_visible_gate_banner() {
+    let dir = temp("inlay");
+    let file = dir.join("gate.vre");
+    let path = file.to_str().unwrap();
+    cli(&["open", "examples/gate.json", path], true);
+    let initial = std::fs::read(path).unwrap();
+    let edit = cli(&["inlay", path, "examples/inlay.json"], true);
+    assert_eq!(initial, std::fs::read(path).unwrap());
+    assert_eq!(edit["changes"][0]["part"]["parent"], "west_sash");
+    let edit_file = dir.join("border.json");
+    std::fs::write(&edit_file, edit.to_string()).unwrap();
+    let diff = cli(&["preview", path, edit_file.to_str().unwrap()], true);
+    assert_eq!(diff["changed"], json!(["west_sash_piping"]));
+    assert_eq!(diff["removed"], json!([]));
+    std::fs::remove_dir_all(dir).unwrap();
+}

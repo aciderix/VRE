@@ -22,6 +22,7 @@ fn sample() -> Scene {
                     color: [0.5, 0.0, 1.0],
                     metallic: 0.25,
                     roughness: 0.7,
+                    ..Material::default()
                 },
                 mesh: Some(Mesh {
                     positions: vec![[1., 0., 1.], [2., 0., 1.], [2., 1., 1.], [1., 1., 1.]],
@@ -179,4 +180,88 @@ fn bake_rejects_bad_requests_before_tracing() {
     assert!(bake_ao(&scene, 256, 0.1).unwrap_err().contains("2 pixels"));
     scene.parts[1].mesh = None;
     assert!(bake_ao(&scene, 512, 0.1).is_err());
+}
+
+#[test]
+fn material_finishes_and_smooth_normals_survive_a_round_trip() {
+    let mut scene = sample();
+    let part = &mut scene.parts[1];
+    let material = &mut part.material;
+    material.smooth = true;
+    material.double_sided = true;
+    material.emission = 0.6;
+    material.grain = 0.25;
+    material.transmission = 0.75;
+    part.mesh.as_mut().unwrap().positions[3][2] = 1.25;
+    let data = glb(&scene).unwrap();
+    let end = 20 + u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
+    let doc: Value = serde_json::from_slice(&data[20..end]).unwrap();
+    assert_eq!(doc["extensionsUsed"], json!(["KHR_materials_transmission"]));
+    let mat = &doc["materials"][0];
+    assert_eq!(
+        mat["extensions"]["KHR_materials_transmission"]["transmissionFactor"],
+        0.75
+    );
+    assert_eq!(mat["doubleSided"], true);
+    assert!((mat["emissiveFactor"][2].as_f64().unwrap() - 0.6).abs() < 1e-6);
+    let at = |i: usize| {
+        let start = end + 8 + i * STRIDE + 12;
+        &data[start..start + 12]
+    };
+    assert_eq!(at(0), at(3));
+    assert_ne!(at(0), at(1));
+    let restored = import_glb(&data).unwrap().compile().unwrap();
+    assert_eq!(scene, restored);
+    assert_eq!(data, glb(&restored).unwrap());
+
+    let plain = glb(&sample()).unwrap();
+    let n = 20 + u32::from_le_bytes(plain[12..16].try_into().unwrap()) as usize;
+    let legacy: Value = serde_json::from_slice(&plain[20..n]).unwrap();
+    assert!(legacy.get("extensionsUsed").is_none());
+    assert_eq!(
+        legacy["materials"][0]["extras"],
+        json!({"vre_srgb":[0.5,0.,1.]})
+    );
+}
+
+#[test]
+fn dense_assemblies_keep_shared_palettes_and_enforce_the_node_limit() {
+    let mut scene = sample();
+    let template = scene.parts[1].clone();
+    for i in 2..1024 {
+        let mut part = template.clone();
+        part.id = format!("leaf_{i}");
+        scene.parts.push(part);
+    }
+    let doc = import_glb(&glb(&scene).unwrap()).unwrap();
+    assert_eq!(doc.materials.len(), 1);
+    assert_eq!(doc.compile().unwrap(), scene);
+    let mut extra = template;
+    extra.id = "one_too_many".into();
+    scene.parts.push(extra);
+    assert!(glb(&scene).is_err());
+    let mut invalid = doc;
+    let mut extra = invalid.parts[1].clone();
+    extra.id = "one_too_many".into();
+    invalid.parts.push(extra);
+    assert!(invalid.compile().is_err());
+}
+
+#[test]
+fn finish_channels_are_bounded_on_both_entry_points() {
+    for value in [-0.01, 1.01, f32::NAN] {
+        for key in ["emission", "transmission", "grain"] {
+            let mut s = sample();
+            let mut doc = import_glb(&glb(&s).unwrap()).unwrap();
+            let m = &mut s.parts[1].material;
+            match key {
+                "emission" => m.emission = value,
+                "transmission" => m.transmission = value,
+                _ => m.grain = value,
+            }
+            doc.materials.insert("face".into(), m.clone());
+            assert!(glb(&s).is_err());
+            assert!(doc.compile().is_err());
+        }
+    }
 }

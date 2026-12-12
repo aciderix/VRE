@@ -81,6 +81,7 @@ fn all_passes_share_coverage_and_png_roundtrips() {
     for mode in [
         Mode::Clay,
         Mode::Shaded,
+        Mode::Beauty,
         Mode::Silhouette,
         Mode::Wireframe,
         Mode::Depth,
@@ -138,4 +139,77 @@ fn reject_invalid_cameras_and_meshes() {
     assert!(render(&scene, &camera(Mode::Clay)).is_err());
     scene.parts.clear();
     assert!(render(&scene, &camera(Mode::Clay)).is_err());
+}
+
+#[test]
+fn studio_settings_change_light_without_moving_the_picked_surface() {
+    let mut scene = scene();
+    let camera = camera(Mode::Beauty);
+    let reference = render(&scene, &camera).unwrap();
+    for other in [
+        Camera {
+            exposure_ev: -2.,
+            ..camera.clone()
+        },
+        Camera {
+            key_light: [0., 0., 1.],
+            ..camera.clone()
+        },
+        Camera {
+            mode: Mode::Ids,
+            ..camera.clone()
+        },
+    ] {
+        let frame = render(&scene, &other).unwrap();
+        assert_ne!(frame.rgba, reference.rgba);
+        assert!(reference.silhouette().eq(frame.silhouette()));
+        assert_eq!(
+            reference.inspect(32, 32).unwrap(),
+            frame.inspect(32, 32).unwrap()
+        );
+    }
+    scene.parts[0].material.grain = 0.72;
+    let brushed = render(&scene, &camera).unwrap();
+    assert_ne!(reference.rgba, brushed.rgba);
+    scene.parts[0].material.emission = 0.7;
+    let lit = render(&scene, &camera).unwrap();
+    assert_ne!(brushed.rgba, lit.rgba);
+    assert_eq!(lit.rgba, render(&scene, &lit.fixed_camera()).unwrap().rgba);
+    for other in [
+        Camera {
+            exposure_ev: 4.01,
+            ..camera.clone()
+        },
+        Camera {
+            key_light: [0.; 3],
+            ..camera.clone()
+        },
+        Camera {
+            key_light: [0., f32::NAN, 0.],
+            ..camera
+        },
+    ] {
+        assert!(render(&scene, &other).is_err());
+    }
+}
+
+#[test]
+fn long_thin_triangles_charge_scanlines_instead_of_empty_rectangles() {
+    let mut scene = scene();
+    scene.parts.truncate(1);
+    let mesh = scene.parts[0].mesh.as_mut().unwrap();
+    mesh.positions = vec![[-1., -1., 0.], [1., 1., 0.], [0.98, 1., 0.]];
+    mesh.indices = vec![[0, 1, 2]; 800];
+    let cam = Camera {
+        width: 512,
+        height: 512,
+        mode: Mode::Ids,
+        ..Default::default()
+    };
+    let frame = render(&scene, &cam).unwrap();
+    assert!(frame.silhouette().filter(|v| *v).count() > 750);
+    let mesh = scene.parts[0].mesh.as_mut().unwrap();
+    mesh.indices = vec![[2, 1, 0]];
+    let reversed = render(&scene, &cam).unwrap();
+    assert!(reversed.silhouette().eq(frame.silhouette()));
 }

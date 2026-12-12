@@ -1,4 +1,7 @@
 //! Map a pixel on a diagnostic capture back to an editable component.
+mod inlay;
+pub use inlay::{Inlay, inlay};
+
 use crate::render::{Camera, Mode, render};
 use glam::Mat3;
 use serde_json::json;

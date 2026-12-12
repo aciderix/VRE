@@ -21,6 +21,7 @@ const HELP: &str = r#"VRE — agent-native 3D workshop
   vre render PROJECT OUTPUT.png [CAMERA.json]
   vre pick PROJECT X Y [CAMERA.json]
   vre fit PROJECT GOAL.json
+  vre inlay PROJECT SETTINGS.json
   vre stroke PROJECT X Y RADIUS_M DISPLACEMENT_M [CAMERA.json]
   vre critique PROJECT | vre explore PROJECT SEARCH.json
   vre remember PROJECT LIBRARY.json CARD.json
@@ -151,6 +152,10 @@ fn run(args: &[String]) -> Result<Value, String> {
             render::render(&project.scene()?, &camera(settings)?)?.inspect(parse(x)?, parse(y)?)
         }
         ("fit", [goal]) => vre::fit::solve(project.document(), &read_json(Path::new(goal))?),
+        ("inlay", [settings]) => Ok(json!(vre::annotation::inlay(
+            &project,
+            &read_json(Path::new(settings))?
+        )?)),
         ("stroke", [x, y, r, d, settings @ ..]) => {
             let change = vre::annotation::stroke(
                 project.document(),

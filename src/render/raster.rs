@@ -1,6 +1,6 @@
 //! Orthographic projection and two-sided triangle rasterization, shared by
 //! diagnostic captures, exact picking and the directional shadow map.
-use glam::{Vec2, Vec3};
+use glam::{DVec3, Vec2, Vec3};
 use vre_core::Scene;
 
 use super::Camera;
@@ -96,6 +96,7 @@ pub(super) struct Hit {
     pub face: u32,
     pub depth: f32,
     pub edge: bool,
+    pub uv: [u16; 2],
 }
 
 impl Hit {
@@ -122,6 +123,7 @@ impl Raster {
             face: 0,
             depth: f32::NEG_INFINITY,
             edge: false,
+            uv: [0; 2],
         };
         let mut raster = Self {
             view,
@@ -169,6 +171,10 @@ impl Raster {
         }
         let [x0, y0] = lo.as_uvec2().to_array();
         let [x1, y1] = hi.as_uvec2().to_array();
+        // A thin projected face can involve large, nearly cancelling
+        // terms. Evaluate its edge equations in double precision so coverage
+        // at shared edges does not depend on which vertex is first.
+        let [a, b, c] = [a, b, c].map(|p| p.as_dvec3());
         let area = (b - a).truncate().perp_dot((c - a).truncate());
         if !area.is_finite() {
             return Err("projection overflow, reduce zoom or increase span".into());
@@ -176,32 +182,50 @@ impl Raster {
         if area.abs() < 1e-8 {
             return Ok(());
         }
-        *budget = budget
-            .checked_sub(u64::from((y1 - y0) * (x1 - x0)))
-            .ok_or("raster work limit exceeded, reduce resolution or overlapping geometry")?;
 
         // Barycentric coordinates are affine in screen space. Their gradient
         // lengths give the scale needed for a constant pixel wire width.
-        let dx = Vec3::new(b.y - c.y, c.y - a.y, a.y - b.y) / area;
-        let dy = Vec3::new(c.x - b.x, a.x - c.x, b.x - a.x) / area;
-        let border = Vec3::new(dx.x.hypot(dy.x), dx.y.hypot(dy.y), dx.z.hypot(dy.z)) * 0.64;
-        let z = Vec3::new(a.z, b.z, c.z);
+        let dx = DVec3::new(b.y - c.y, c.y - a.y, a.y - b.y) / area;
+        let dy = DVec3::new(c.x - b.x, a.x - c.x, b.x - a.x) / area;
+        let border = DVec3::new(dx.x.hypot(dy.x), dx.y.hypot(dy.y), dx.z.hypot(dy.z)) * 0.64;
+        let z = DVec3::new(a.z, b.z, c.z);
         let idx = self.faces.len() as u32;
         self.faces.push(face);
         for y in y0..y1 {
-            let row = Vec3::X + dy * (y as f32 + 0.5 - a.y);
-            for x in x0..x1 {
-                let weights = row + dx * (x as f32 + 0.5 - a.x);
+            let row = DVec3::X + dy * (y as f64 + 0.5 - a.y);
+            // Clip each scanline against the three affine edge equations.
+            // A long diagonal wire can cover a few pixels in a huge box.
+            // Keep a one-pixel guard around the interval. The test below
+            // remains authoritative for winding, edges and shared vertices.
+            let (mut begin, mut end) = (x0, x1);
+            if x1 - x0 > 12 {
+                for k in 0..3 {
+                    if dx[k] != 0. {
+                        let cut = a.x - 0.5 - (row[k] + 1e-6) / dx[k];
+                        if dx[k] > 0. {
+                            begin = begin.max(cut.floor() as u32);
+                        } else {
+                            end = end.min((cut.ceil() + 1.) as u32);
+                        }
+                    }
+                }
+            }
+            *budget = budget
+                .checked_sub(1 + u64::from(end.saturating_sub(begin)))
+                .ok_or("raster work limit exceeded, reduce resolution or overlapping geometry")?;
+            for x in begin..end {
+                let weights = row + dx * (x as f64 + 0.5 - a.x);
                 if weights.min_element() < -1e-6 {
                     continue;
                 }
-                let depth = weights.dot(z);
+                let depth = weights.dot(z) as f32;
                 let old = &mut self.hits[(y * self.view.width + x) as usize];
                 if depth > old.depth {
                     *old = Hit {
                         face: idx,
                         depth,
                         edge: weights.cmplt(border).any(),
+                        uv: [weights.y, weights.z].map(|x| (x * 65535. + 0.5) as u16),
                     };
                 }
             }

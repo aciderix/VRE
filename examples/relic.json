@@ -2,190 +2,517 @@
   "version": 1,
   "id": "relic",
   "name": "Celestial Relic — The Meridian",
-  "brief": "An observatory pendant of openwork gold and midnight enamel. A pale pole star catches the light above braided orbits. Keep the sky visible through the spaces between the eight rays. The suspended blue stone must read as a separate counterweight in silhouette.",
+  "provenance": {
+    "kind": "designed",
+    "authoring": "scripts/author/relic.py",
+    "note": "Ornamental pendant. The reverse, suspension, settings and wheel train are designed."
+  },
   "parameters": {
     "relief": 0.002,
     "wire": 0.00145,
     "orbit": 0.002,
     "jewel": 0.021
   },
+  "brief": "A gilt observatory pendant with an open clockwork dial. Paired arcs rise above the wheel train. Reserve the strongest colour for the polar stone, then echo it in the four compass points and the cap of a suspended blue counterweight.",
   "materials": {
-    "bronze": {"color": [0.51,0.27,0.125], "metallic": 0.82, "roughness": 0.45},
-    "gold": {"color": [0.98,0.695,0.31], "metallic": 0.8, "roughness": 0.26},
-    "electrum": {"color": [1.0,0.885,0.62], "metallic": 0.7, "roughness": 0.22},
-    "enamel": {"color": [0.066,0.14,0.25], "metallic": 0.3, "roughness": 0.28},
-    "turquoise": {"color": [0.08,0.67,0.73], "metallic": 0.12, "roughness": 0.17},
-    "sapphire": {"color": [0.1,0.39,0.73], "metallic": 0.15, "roughness": 0.14}
+    "electrum": {"color":[1.0,0.885,0.62],"metallic":0.7,"roughness":0.22,"grain":0.22,"smooth":true},
+    "gilt": {"color":[0.84,0.48,0.175],"metallic":0.85,"roughness":0.29,"grain":0.395,"smooth":true},
+    "umber": {"color":[0.21,0.096,0.065],"metallic":0.7,"roughness":0.43,"grain":0.395,"smooth":true},
+    "enamel": {"color":[0.032,0.29,0.415],"metallic":0.28,"roughness":0.215,"grain":0.395,"smooth":true},
+    "bronze": {"color":[0.48,0.24,0.102],"metallic":0.85,"roughness":0.4,"grain":0.395,"smooth":true},
+    "gold": {"color":[0.92,0.63,0.3],"metallic":0.85,"roughness":0.24,"grain":0.22,"smooth":true},
+    "turquoise": {"color":[0.018,0.695,0.73],"metallic":0.08,"roughness":0.1,"transmission":0.64},
+    "sapphire": {"color":[0.05,0.385,0.875],"metallic":0.085,"roughness":0.1,"transmission":0.64}
   },
   "parts": [
-    {"id":"dial", "name":"Hollow astronomical dial"},
+    {"id":"dial","name":"Hollow astronomical dial"},
     {
-      "id":"rim", "name":"Stepped bronze rim", "parent":"dial", "material":"bronze",
-      "shape":{"kind":"lathe", "segments":128, "profile":[
-        [0.061,-0.008],[0.064,-0.011],[0.07,-0.011],[0.074,-0.007],
-        [0.074,0.003],[0.072,0.006],[0.061,0.006],[0.059,0.004],[0.059,-0.004]
-      ]}
+      "id":"rim","name":"Stepped bronze rim","parent":"dial","material":"bronze",
+      "shape":{"kind":"lathe","segments":112,"profile":[[0.058,-0.012],[0.064,-0.017],[0.074,-0.017],[0.079,-0.012],[0.08,-0.007],
+        [0.08,0.004],[0.077,0.007],[0.058,0.006]]}
     },
     {
-      "id":"chapter", "name":"Midnight enamel annulus", "parent":"dial", "material":"enamel",
-      "shape":{"kind":"lathe", "segments":128, "profile":[
-        [0.061,0.0059],[0.072,0.0059],[0.072,0.007],[0.061,0.007]
-      ]}
+      "id":"chapter","name":"Midnight enamel annulus","parent":"dial","material":"enamel",
+      "shape":{"kind":"lathe","segments":112,"profile":[[0.0595,0.005],[0.075,0.006],[0.075,0.0071],[0.066,0.007],[0.0595,0.00723]]}
     },
     {
-      "id":"lip", "name":"Chamfered gold lip", "parent":"dial", "material":"gold",
-      "shape":{"kind":"lathe", "segments":128, "profile":[
-        [0.0708,0.0058],[0.074,0.003],[0.074,0.006],[0.072,0.0088],[0.0708,0.008]
-      ]}
+      "id":"lip","name":"Chamfered gold lip","parent":"dial","material":"gold",
+      "shape":{"kind":"lathe","segments":112,"profile":[[0.073,0.006],[0.08,0.004],[0.0815,0.005],[0.081,0.007],[0.08,0.0085],
+        [0.0795,0.0085],[0.079,0.007],[0.075,0.007],[0.0745,0.0084],[0.0735,0.0084]]}
     },
     {
-      "id":"bead", "name":"Inner raised welt", "parent":"dial", "material":"gold",
-      "shape":{"kind":"lathe", "segments":128, "profile":[
-        [0.058,0.003],[0.061,0.005],[0.0615,0.0075],[0.06,0.009],[0.058,0.0065]
-      ]}
+      "id":"bead","name":"Inner raised welt","parent":"dial","material":"gold",
+      "shape":{"kind":"lathe","segments":112,"profile":[[0.0565,0.003],[0.06,0.005],[0.061,0.0075],[0.06,0.009],[0.0585,0.009],
+        [0.0565,0.007]]}
     },
     {
-      "id":"graduation", "name":"Ninety-six fine hour marks", "parent":"dial", "material":"electrum",
-      "position":[0,0,0.00695],
-      "shape":{"kind":"radial", "count":96, "phase_degrees":1.875, "motif":{
-        "kind":"extrude", "depth":"$relief", "profile":[[-0.0005,0.069],[0.0005,0.069],[0,0.065]]
-      }}
+      "id":"graduation","name":"Ninety-six fine hour marks","parent":"dial","position":[0,0,0.0066],"material":"electrum",
+      "shape":{"kind":"radial","count":96,"motif":{"kind":"extrude","depth":"$relief","profile":[[-0.00042,0.0723],[0.00042,0.0723],
+        [0,0.0695]]},"phase_degrees":1.875}
     },
     {
-      "id":"hours", "name":"Champlevé lozenges", "parent":"dial", "material":"gold",
-      "position":[0,0,0.0069],
-      "shape":{"kind":"radial", "count":16, "phase_degrees":11.25, "motif":{
-        "kind":"extrude", "depth":"$relief", "profile":[[0,0.061],[0.0018,0.064],[0,0.067],[-0.0018,0.064]]
-      }}
+      "id":"hours","name":"Champlevé lozenges","parent":"dial","position":[0,0,0.0062],"material":"gold",
+      "shape":{"kind":"radial","count":16,"motif":{"kind":"extrude","depth":"$relief","profile":[[0,0.062],[0.0023,0.066],[0,0.07],
+        [-0.0023,0.066]]},"phase_degrees":11.25}
     },
     {
-      "id":"skirt", "name":"Reverse gold gallery", "parent":"dial", "material":"gold",
-      "shape":{"kind":"lathe", "segments":128, "profile":[
-        [0.063,-0.009],[0.066,-0.012],[0.072,-0.012],[0.074,-0.007],[0.070,-0.009]
-      ]}
-    },
-    {"id":"orbits", "name":"Interwoven orbital filigree", "parent":"dial"},
-    {
-      "id":"ascending", "name":"Rising orbit", "parent":"orbits", "material":"electrum",
-      "shape":{"kind":"rosette", "petals":8, "radius":0.046, "amplitude":0.0145, "wire_radius":"$wire", "lift":"$orbit"}
+      "id":"zenith","name":"Cut faces on the hours","parent":"dial","material":"electrum",
+      "shape":{"kind":"radial","count":16,"motif":{"kind":"surface","positions":[[0,0.062,0],[0.0022,0.066,0],[0,0.07,0],
+        [-0.0022,0.066,0],[0,0.066,0.002],[0,0.066,-0.0013]],"indices":[[0,1,4],[1,2,4],[2,3,4],[3,0,4],[1,0,5],[2,1,5],[3,2,5],
+        [0,3,5]]},"phase_degrees":11.25,"offset":[0,0,0.008]}
     },
     {
-      "id":"descending", "name":"Descending orbit", "parent":"orbits", "material":"gold",
-      "shape":{"kind":"rosette", "petals":8, "radius":0.046, "amplitude":-0.0145, "wire_radius":"$wire", "lift":{"param":"orbit","scale":-1}}
+      "id":"astrolabe","name":"Four-point ascendants","parent":"dial","material":"gilt",
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"extrude","depth":0.0017,"profile":[[0,0.0612],[0.001,0.065],[0.004,0.066],
+        [0.001,0.067],[0,0.0708],[-0.001,0.067],[-0.004,0.066],[-0.001,0.065]]},"phase_degrees":22.5,"offset":[0,0,0.0069]}
     },
     {
-      "id":"lace", "name":"Curls around the equinox", "parent":"orbits", "material":"gold",
-      "shape":{"kind":"radial", "count":8, "phase_degrees":22.5, "motif":{
-        "kind":"sweep", "radius":0.0014, "end_radius":0.00085, "subdivisions":4,
-        "path":[[0,0.031,0.002],[0.0045,0.037,0.003],[0.004,0.045,0.005],
-          [-0.002,0.051,0.003],[-0.007,0.05,0.003],[-0.008,0.046,0.003],
-          [-0.004,0.044,0.003],[-0.003,0.046,0.003]]
-      }}
+      "id":"satellites","name":"Heavenly bodies","parent":"dial","material":"gold",
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"gem","radius":0.0013,"sides":6,"depth":0.0024},"phase_degrees":22.5,"offset":[0,0.066,0.0087]}
     },
     {
-      "id":"spandrels", "name":"Gilded spiral terminals", "parent":"orbits", "material":"electrum",
-      "shape":{"kind":"radial", "count":8, "phase_degrees":22.5, "offset":[-0.003,0.046,0.0035],
-        "motif":{"kind":"gem", "radius":0.0017,"depth":0.003}}
+      "id":"skirt","name":"Reverse gold gallery","parent":"dial","material":"gilt",
+      "shape":{"kind":"lathe","segments":96,"profile":[[0.059,-0.012],[0.063,-0.018],[0.07,-0.019],[0.076,-0.016],[0.08,-0.01],
+        [0.078,-0.009],[0.073,-0.014],[0.064,-0.015]]}
     },
-    {"id":"rays", "name":"Celestial wind rose", "parent":"dial"},
+    {"id":"case","name":"Equatorial gallery","parent":"dial"},
     {
-      "id":"points", "name":"Cardinal rays", "parent":"rays", "material":"gold",
-      "position":[0,0,0.006],
-      "shape":{"kind":"radial", "count":4, "motif":{
-        "kind":"extrude", "depth":0.006, "profile":[[0,0.024],[0.008,0.033],[0.004,0.058],
-          [0.009,0.067],[0.0045,0.077],[0.006,0.08],[0,0.104],[-0.006,0.08],[-0.0045,0.077],
-          [-0.009,0.067],[-0.004,0.058],[-0.008,0.033]]
-      }}
+      "id":"flute","name":"Oxidised fluting","parent":"case","material":"umber",
+      "shape":{"kind":"lathe","segments":96,"profile":[[0.078,-0.01],[0.0805,-0.008],[0.0805,0.004],[0.079,0.005]]}
     },
     {
-      "id":"inlay", "name":"Tapered midnight channels", "parent":"rays", "material":"enamel",
-      "position":[0,0,0.0118],
-      "shape":{"kind":"radial", "count":4, "motif":{
-        "kind":"extrude", "depth":"$relief", "profile":[[0,0.03],[0.0048,0.034],[0.0018,0.059],
-          [0.006,0.067],[0.002,0.076],[0.003,0.08],[0,0.095],[-0.003,0.08],[-0.002,0.076],
-          [-0.006,0.067],[-0.0018,0.059],[-0.0048,0.034]]
-      }}
+      "id":"cincture","name":"Equatorial moulding","parent":"case","material":"gilt",
+      "shape":{"kind":"lathe","segments":96,"profile":[[0.079,-0.009],[0.0812,-0.009],[0.0815,-0.007],[0.0801,-0.0057]]}
     },
     {
-      "id":"ridge", "name":"Pale ridges along the meridian", "parent":"rays", "material":"electrum",
-      "position":[0,0,{"param":"relief","offset":0.01165}],
-      "shape":{"kind":"radial", "count":4, "motif":{
-        "kind":"extrude", "depth":0.0009, "profile":[[0,0.034],[0.002,0.036],[0,0.059],[-0.002,0.036]]
-      }}
+      "id":"band","name":"Crown moulding","parent":"case","material":"gold",
+      "shape":{"kind":"lathe","segments":96,"profile":[[0.079,0.0005],[0.081,0.001],[0.0816,0.0027],[0.08,0.0038]]}
     },
     {
-      "id":"cardinals", "name":"Four turquoise compass points", "parent":"rays", "material":"turquoise",
-      "shape":{"kind":"radial", "count":4, "offset":[0,0.067,{"param":"relief","offset":0.0128}],
-        "motif":{"kind":"gem", "sides":8, "radius":0.0041, "depth":0.005}}
+      "id":"pearls","name":"Punches in the outer lip","parent":"case","material":"bronze",
+      "shape":{"kind":"radial","count":64,"motif":{"kind":"lathe","segments":5,"profile":[[0,-0.0008],[0.0012,0],[0.0007,0.001],
+        [0,0.0011]]},"offset":[0,0.077,0.0075]}
     },
     {
-      "id":"diagonals", "name":"Pierced intercardinal petals", "parent":"rays", "material":"gold",
-      "shape":{"kind":"radial", "count":4, "phase_degrees":45, "motif":{
-        "kind":"sweep", "closed":true, "subdivisions":4, "radius":0.0022, "path":[
-          [0,0.03,0.006],[0.005,0.038,0.007],[0.008,0.058,0.008],[0.006,0.075,0.005],
-          [0,0.089,0.003],[-0.006,0.075,0.005],[-0.008,0.058,0.008],[-0.005,0.038,0.007]
-        ]
-      }}
+      "id":"vine","name":"Scalloped wave on the crown","parent":"case","material":"gilt",
+      "shape":{"kind":"radial","count":32,"motif":{"kind":"sweep","path":[[-0.0076,0.07645,0.0075],[-0.0043,0.077,0.0076],
+        [0,0.07835,0.0074],[0.0045,0.07735,0.0075],[0.0077,0.07645,0.0075]],"radius":0.00053,"segments":4,"subdivisions":2}}
     },
     {
-      "id":"knots", "name":"Pale enamel knots", "parent":"rays", "material":"electrum",
-      "shape":{"kind":"radial", "count":4, "phase_degrees":45, "offset":[0,0.066,0.008],
-        "motif":{"kind":"gem", "sides":4, "radius":0.005, "depth":0.006}}
-    },
-    {"id":"heart", "name":"Eye of the pole star", "parent":"dial"},
-    {
-      "id":"socket", "name":"Hollow star mount", "parent":"heart", "material":"bronze",
-      "shape":{"kind":"lathe", "segments":64, "profile":[[0.016,-0.01],[0.023,-0.013],
-        [0.03,-0.009],[0.033,-0.003],[0.033,0.007],[0.031,0.014],[0.018,0.014]]}
+      "id":"boss","name":"Raised escutcheons around the case","parent":"case","material":"gold",
+      "shape":{"kind":"radial","count":32,"motif":{"kind":"sweep","path":[[0,0.079,0.004],[0,0.0813,0.002],[0,0.081,-0.0025],
+        [0,0.0811,-0.008],[0,0.078,-0.012]],"radius":0.0012,"segments":5,"subdivisions":1,"end_radius":0.0009}}
     },
     {
-      "id":"halo", "name":"Stepped enamel halo", "parent":"heart", "material":"enamel",
-      "shape":{"kind":"lathe", "segments":64, "profile":[[0.021,0.013],[0.031,0.013],[0.03,0.016],[0.021,0.0175]]}
+      "id":"rivet","name":"Diamonds around the equator","parent":"case","material":"gilt",
+      "shape":{"kind":"radial","count":32,"motif":{"kind":"extrude","depth":0.006,"profile":[[0,0.079],[0.004,0.0803],[0,0.0827],
+        [-0.004,0.0803]]},"phase_degrees":5.625,"offset":[0,0,-0.0054]}
     },
     {
-      "id":"sunburst", "name":"Gilded sunburst relief", "parent":"heart", "material":"gold",
-      "position":[0,0,0.0155],
-      "shape":{"kind":"radial", "count":16, "motif":{
-        "kind":"extrude", "depth":"$relief", "profile":[[0,0.019],[0.004,0.023],[0,0.033],[-0.004,0.023]]
-      }}
+      "id":"retainer","name":"Back retaining collar","parent":"case","material":"enamel",
+      "shape":{"kind":"lathe","segments":80,"profile":[[0.058,-0.012],[0.062,-0.018],[0.071,-0.019],[0.071,-0.018],[0.062,-0.015]]}
     },
     {
-      "id":"bezel", "name":"Bevelled crown", "parent":"heart", "material":"electrum",
-      "shape":{"kind":"lathe", "segments":32, "profile":[[0.0185,0.012],[0.023,0.013],
-        [0.023,0.019],[0.021,0.021],[0.0185,0.018]]}
+      "id":"reverse","name":"Reverse hour markers","parent":"case","material":"gold",
+      "shape":{"kind":"radial","count":32,"motif":{"kind":"surface","positions":[[0,0.062,0],[0.0022,0.066,0],[0,0.07,0],
+        [-0.0022,0.066,0],[0,0.066,0.001],[0,0.066,-0.002]],"indices":[[0,1,4],[1,2,4],[2,3,4],[3,0,4],[1,0,5],[2,1,5],[3,2,5],
+        [0,3,5]]},"phase_degrees":5.625,"offset":[0,0,-0.0187]}
+    },
+    {"id":"orbits","name":"Interwoven orbital filigree","parent":"dial"},
+    {
+      "id":"ascending","name":"Rising orbit","parent":"orbits","position":[0,0,-0.007],"material":"electrum",
+      "shape":{"kind":"rosette","petals":8,"radius":0.046,"amplitude":0.0145,"wire_radius":"$wire","lift":"$orbit"}
     },
     {
-      "id":"star", "name":"Sixteen facet polar sapphire", "parent":"heart", "material":"turquoise",
-      "position":[0,0,0.021],
-      "shape":{"kind":"gem","sides":16,"radius":"$jewel","depth":0.026}
+      "id":"descending","name":"Descending orbit","parent":"orbits","position":[0,0,-0.007],"material":"gold",
+      "shape":{"kind":"rosette","petals":8,"radius":0.046,"amplitude":-0.0145,"wire_radius":"$wire","lift":{"param":"orbit","scale":-1}}
+    },
+    {"id":"wheelwork","name":"Planetary train of the north sky","parent":"orbits"},
+    {
+      "id":"wheel","name":"Eight brass wheels","parent":"wheelwork","material":"gilt",
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"lathe","segments":24,"profile":[[0.009,-0.0017],[0.012,-0.0017],
+        [0.012,0.00155],[0.0095,0.00155],[0.009,0.001]]},"phase_degrees":22.5,"offset":[0,0.044,-0.004]}
     },
     {
-      "id":"claws", "name":"Four electrum talons", "parent":"heart", "material":"electrum",
-      "shape":{"kind":"radial","count":4,"phase_degrees":45,"motif":{
-        "kind":"sweep","radius":0.0019,"end_radius":0.0013,"subdivisions":4,
-        "path":[[0,0.024,0.014],[0,0.021,0.022],[0,0.018,0.027],[0,0.016,0.027]]
-      }}
+      "id":"tooth","name":"Clock teeth","parent":"wheelwork","material":"gold",
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"radial","count":20,"motif":{"kind":"extrude","depth":0.0024,"profile":[[-0.001,0.0118],
+        [0.001,0.0118],[0.00065,0.0134],
+        [-0.00065,0.0134]]},"offset":[0,0,-0.0012]},"phase_degrees":22.5,"offset":[0,0.044,-0.004]}
     },
     {
-      "id":"loop", "name":"Hanging bail", "parent":"dial", "material":"gold", "position":[0,0.112,0.009],
-      "shape":{"kind":"lathe", "segments":48, "profile":[
-        [0.007,-0.002],[0.009,-0.0035],[0.012,-0.002],[0.012,0.002],[0.009,0.0035],[0.007,0.002]
-      ]}
+      "id":"spoke","name":"Six-spoke bridges","parent":"wheelwork","material":"bronze",
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"radial","count":6,"motif":{"kind":"extrude","depth":0.0018,"profile":[[-0.0016,0.001],
+        [0.0016,0.001],[0.0008,0.0095],[-0.0007,0.0095]]},"offset":[0,0,-0.0009]},"phase_degrees":22.5,"offset":[0,0.044,-0.004]}
     },
     {
-      "id":"link", "name":"Counterweight link", "parent":"dial", "material":"gold", "position":[0,-0.109,0.009],
-      "shape":{"kind":"lathe", "segments":40, "profile":[[0.004,-0.001],[0.006,-0.0025],[0.008,0],[0.006,0.0025],[0.004,0.001]]}
+      "id":"arbor","name":"Turned axles","parent":"wheelwork","material":"gold",
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"lathe","segments":12,"profile":[[0,-0.005],[0.003,-0.005],[0.003,0.002],
+        [0.002,0.0029],[0,0.0029]]},"phase_degrees":22.5,"offset":[0,0.044,-0.004]}
     },
     {
-      "id":"drop", "name":"Suspended sapphire", "parent":"link", "material":"sapphire",
-      "position":[0,-0.025,0], "scale":[1,1.8,1],
-      "shape":{"kind":"gem","radius":0.0105,"depth":0.015,"sides":8}
+      "id":"pin","name":"Axle caps","parent":"wheelwork","material":"umber",
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"gem","radius":0.0017,"sides":6,"depth":0.00295},"phase_degrees":22.5,"offset":[0,0.044,-0.00085]}
     },
     {
-      "id":"cage", "name":"Open gold pendulum cage", "parent":"link", "material":"gold",
-      "shape":{"kind":"sweep", "closed":true,"subdivisions":4, "radius":0.0016,
-        "path":[[0,-0.005,0],[0.007,-0.015,0],[0.012,-0.025,0],[0.007,-0.036,0],
-          [0,-0.045,0],[-0.007,-0.036,0],[-0.012,-0.025,0],[-0.007,-0.015,0]]}
+      "id":"lace","name":"Curls around the equinox","parent":"orbits","material":"gold",
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"sweep","path":[[0,0.029,0.006],[0.0047,0.036,0.007],[0.007,0.044,0.01],
+        [0.005,0.05,0.012],[-0.0005,0.053,0.011],[-0.007,0.051,0.009],[-0.009,0.046,0.009],[-0.007,0.042,0.01],[-0.003,0.042,0.01],
+        [-0.0018,0.045,0.011],
+        [-0.0035,0.047,0.011]],"radius":0.0018,"segments":6,"subdivisions":3,"end_radius":0.00066},"phase_degrees":22.5}
+    },
+    {
+      "id":"spandrels","name":"Gilded spiral terminals","parent":"orbits","material":"electrum",
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"gem","radius":0.00135,"sides":6,"depth":0.002},"phase_degrees":22.5,"offset":[-0.0035,0.047,0.0113]}
+    },
+    {
+      "id":"tendrils","name":"Diverging filigree sprays","parent":"orbits","material":"gilt",
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"sweep","path":[[-0.008,0.047,0.009],[-0.012,0.046,0.008],[-0.014,0.05,0.008],
+        [-0.011,0.0548,0.008],[-0.005,0.0569,0.008],[0.003,0.055,0.009],[0.009,0.051,0.009],[0.011,0.045,0.009],[0.01,0.041,0.009],
+        [0.007,0.041,0.01]],"radius":0.00095,"segments":5,"subdivisions":2,"end_radius":0.00048},"phase_degrees":22.5}
+    },
+    {"id":"rays","name":"Celestial wind rose","parent":"dial"},
+    {
+      "id":"points","name":"Cardinal rays","parent":"rays","position":[0,0,0.009],"material":"gold",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"extrude","depth":0.0052,"profile":[[0,0.02],[0.009,0.033],[0.006,0.044],
+        [0.0048,0.053],[0.005,0.057],[0.007,0.061],[0.0102,0.0665],[0.006,0.072],[0.004,0.077],[0.00475,0.082],[0,0.101],
+        [-0.00475,0.082],[-0.004,0.077],[-0.006,0.072],[-0.0102,0.0665],[-0.007,0.061],[-0.005,0.057],[-0.0048,0.053],
+        [-0.006,0.044],[-0.009,0.033]]}}
+    },
+    {
+      "id":"cove","name":"Bronze undercut to the wind rose","parent":"rays","position":[0,0,0.006],"material":"bronze",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"extrude","depth":0.0032,"profile":[[0,0.021],[0.008,0.033],[0.004,0.055],
+        [0.008,0.067],[0.0032,0.078],[0,0.094],[-0.0032,0.078],[-0.008,0.067],[-0.004,0.055],[-0.008,0.033]]}}
+    },
+    {
+      "id":"inlay","name":"Tapered midnight channels","parent":"rays","position":[0,0,0.01395],"material":"enamel",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"extrude","depth":"$relief","profile":[[0,0.024],[0.0076,0.033],[0.0045,0.044],
+        [0.0034,0.053],[0.004,0.058],[0.0083,0.0665],[0.0036,0.073],[0.0024,0.077],[0.0033,0.082],[0,0.096],[-0.0033,0.082],
+        [-0.0024,0.077],[-0.0036,0.073],[-0.0083,0.0665],[-0.004,0.058],[-0.0034,0.053],[-0.0045,0.044],[-0.0076,0.033]]}}
+    },
+    {
+      "id":"ridge","name":"Pale ridges along the meridian","parent":"rays","position":[0,0,{"param":"relief","offset":0.0139}],"material":"electrum",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"surface","positions":[[0,0.032,0],[0.0023,0.038,0],[0,0.057,0],
+        [-0.0023,0.038,0],[0,0.038,0.0025],[0,0.038,-0.001]],"indices":[[0,1,4],[1,2,4],[2,3,4],[3,0,4],[1,0,5],[2,1,5],[3,2,5],
+        [0,3,5]]}}
+    },
+    {
+      "id":"spear","name":"Faceted finials","parent":"rays","position":[0,0,0.016],"material":"gold",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"surface","positions":[[0,0.075,0],[0.0025,0.081,0],[0,0.098,0],
+        [-0.0025,0.081,0],[0,0.081,0.0023],[0,0.081,-0.0015]],"indices":[[0,1,4],[1,2,4],[2,3,4],[3,0,4],[1,0,5],[2,1,5],[3,2,5],
+        [0,3,5]]}}
+    },
+    {
+      "id":"cusp","name":"Star at the base of each setting","parent":"rays","position":[0,0,0.016],"material":"gold",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"surface","positions":[[0,0.054,0],[0.0016,0.057,0],[0,0.061,0],
+        [-0.0016,0.057,0],[0,0.057,0.0018],[0,0.057,-0.00135]],"indices":[[0,1,4],[1,2,4],[2,3,4],[3,0,4],[1,0,5],[2,1,5],[3,2,5],
+        [0,3,5]]}}
+    },
+    {
+      "id":"spur","name":"Upper collar rivets","parent":"rays","material":"electrum",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"gem","radius":0.00115,"sides":5,"depth":0.002},"offset":[0,0.0741,0.0165]}
+    },
+    {
+      "id":"seats","name":"Gilt cups for turquoise","parent":"rays","material":"gold",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"lathe","segments":24,"profile":[[0.004,0.014],[0.0061,0.015],[0.00615,0.0174],
+        [0.0055,0.0183],[0.0049,0.0183],[0.0048,0.017]]},"offset":[0,0.0665,0]}
+    },
+    {
+      "id":"cardinals","name":"Four turquoise compass points","parent":"rays","material":"turquoise",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"gem","radius":0.00525,"sides":10,"depth":0.008},"offset":[0,0.0665,{"param":"relief","offset":0.01605}]}
+    },
+    {
+      "id":"diagonals","name":"Pierced intercardinal petals","parent":"rays","material":"gold",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"profile_sweep","up":[0,0,1],"path":[[0.001,0.023,0.015],
+        [0.0032573,0.0257778,0.0157641],[0.00524,0.0285556,0.0164966],[0.0070359,0.0313333,0.0171667],
+        [0.0086243,0.0341111,0.0177456],[0.0099754,0.0368889,0.0182074],[0.0110601,0.0396667,0.0185295],
+        [0.0118536,0.0424444,0.0186937],[0.0123374,0.0452222,0.0186866],[0.0125,0.048,0.0185],[0.0123374,0.0507778,0.0181311],
+        [0.0118536,0.0535556,0.0175826],[0.0110601,0.0563333,0.0168628],[0.0099754,0.0591111,0.0159852],
+        [0.0086243,0.0618889,0.0149678],[0.0070359,0.0646667,0.0138333],[0.00524,0.0674444,0.0126077],
+        [0.0032573,0.0702222,0.0113197],[0.001,0.073,0.01]],"profile":[[-0.0025,-0.0017],[0.0025,-0.0017],[0.0025,0.00065],
+        [0.00185,0.0013],[-0.00185,0.0013],[-0.0025,0.00065]]},"phase_degrees":45}
+    },
+    {
+      "id":"diagonals_trim","name":"Electrum arris","parent":"rays","material":"electrum",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"sweep","path":[[0.00255,0.023,0.0162],[0.0048073,0.0257778,0.0169641],
+        [0.00679,0.0285556,0.0176966],[0.0085859,0.0313333,0.0183667],[0.0101743,0.0341111,0.0189456],
+        [0.0115254,0.0368889,0.0194074],[0.0126101,0.0396667,0.0197295],[0.0134036,0.0424444,0.0198937],
+        [0.0138874,0.0452222,0.0198866],[0.01405,0.048,0.0197],[0.0138874,0.0507778,0.0193311],[0.0134036,0.0535556,0.0187826],
+        [0.0126101,0.0563333,0.0180628],[0.0115254,0.0591111,0.0171852],[0.0101743,0.0618889,0.0161678],
+        [0.0085859,0.0646667,0.0150333],[0.00679,0.0674444,0.0138077],[0.0048073,0.0702222,0.0125197],
+        [0.00255,0.073,0.0112]],"radius":0.00044,"segments":4,"subdivisions":1},"phase_degrees":45}
+    },
+    {
+      "id":"diagonals_wave","name":"Dark meander","parent":"rays","material":"bronze",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"sweep","path":[[0.0027782,0.02425,0.0166658],[0.0030485,0.0255,0.0170086],
+        [0.0032724,0.02675,0.0173457],[0.0048582,0.028,0.0176741],[0.0064069,0.02925,0.0179911],[0.0065176,0.0305,0.0182939],
+        [0.0065881,0.03175,0.01858],[0.0080157,0.033,0.0188467],[0.0093978,0.03425,0.0190917],[0.0093314,0.0355,0.0193126],
+        [0.0092139,0.03675,0.0195074],[0.0104427,0.038,0.0196741],[0.0116154,0.03925,0.0198108],[0.0113297,0.0405,0.019916],
+        [0.0109837,0.04175,0.0199883],[0.0119756,0.043,0.0200263],[0.0129042,0.04425,0.0200292],[0.0123683,0.0455,0.0199961],
+        [0.011767,0.04675,0.0199265],[0.0125,0.048,0.01982],[0.013167,0.04925,0.0196765],[0.0123683,0.0505,0.0194961],
+        [0.0115042,0.05175,0.0192792],[0.0119756,0.053,0.0190263],[0.0123837,0.05425,0.0187383],[0.0113297,0.0555,0.018416],
+        [0.0102154,0.05675,0.0180608],[0.0104427,0.058,0.0176741],[0.0106139,0.05925,0.0172574],[0.0093314,0.0605,0.0168126],
+        [0.0079978,0.06175,0.0163417],[0.0080157,0.063,0.0158467],[0.0079881,0.06425,0.01533],[0.0065176,0.0655,0.0147939],
+        [0.0050069,0.06675,0.0142411],[0.0048582,0.068,0.0136741],[0.0046724,0.06925,0.0130957],[0.0030485,0.0705,0.0125086],
+        [0.0013782,0.07175,0.0119158]],"radius":0.00029,"segments":3,"subdivisions":1},"phase_degrees":45}
+    },
+    {
+      "id":"return_arch","name":"Return arches of the equinox","parent":"rays","material":"gold",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"profile_sweep","up":[0,0,1],"path":[[-0.001,0.023,0.015],
+        [-0.0032573,0.0257778,0.0157641],[-0.00524,0.0285556,0.0164966],[-0.0070359,0.0313333,0.0171667],
+        [-0.0086243,0.0341111,0.0177456],[-0.0099754,0.0368889,0.0182074],[-0.0110601,0.0396667,0.0185295],
+        [-0.0118536,0.0424444,0.0186937],[-0.0123374,0.0452222,0.0186866],[-0.0125,0.048,0.0185],[-0.0123374,0.0507778,0.0181311],
+        [-0.0118536,0.0535556,0.0175826],[-0.0110601,0.0563333,0.0168628],[-0.0099754,0.0591111,0.0159852],
+        [-0.0086243,0.0618889,0.0149678],[-0.0070359,0.0646667,0.0138333],[-0.00524,0.0674444,0.0126077],
+        [-0.0032573,0.0702222,0.0113197],[-0.001,0.073,0.01]],"profile":[[-0.0025,-0.0017],[0.0025,-0.0017],[0.0025,0.00065],
+        [0.00185,0.0013],[-0.00185,0.0013],[-0.0025,0.00065]]},"phase_degrees":45}
+    },
+    {
+      "id":"return_arch_trim","name":"Electrum arris","parent":"rays","material":"electrum",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"sweep","path":[[-0.00255,0.023,0.0162],[-0.0048073,0.0257778,0.0169641],
+        [-0.00679,0.0285556,0.0176966],[-0.0085859,0.0313333,0.0183667],[-0.0101743,0.0341111,0.0189456],
+        [-0.0115254,0.0368889,0.0194074],[-0.0126101,0.0396667,0.0197295],[-0.0134036,0.0424444,0.0198937],
+        [-0.0138874,0.0452222,0.0198866],[-0.01405,0.048,0.0197],[-0.0138874,0.0507778,0.0193311],[-0.0134036,0.0535556,0.0187826],
+        [-0.0126101,0.0563333,0.0180628],[-0.0115254,0.0591111,0.0171852],[-0.0101743,0.0618889,0.0161678],
+        [-0.0085859,0.0646667,0.0150333],[-0.00679,0.0674444,0.0138077],[-0.0048073,0.0702222,0.0125197],
+        [-0.00255,0.073,0.0112]],"radius":0.00044,"segments":4,"subdivisions":1},"phase_degrees":45}
+    },
+    {
+      "id":"return_arch_wave","name":"Dark meander","parent":"rays","material":"bronze",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"sweep","path":[[-0.0027782,0.02425,0.0166658],[-0.0030485,0.0255,0.0170086],
+        [-0.0032724,0.02675,0.0173457],[-0.0048582,0.028,0.0176741],[-0.0064069,0.02925,0.0179911],[-0.0065176,0.0305,0.0182939],
+        [-0.0065881,0.03175,0.01858],[-0.0080157,0.033,0.0188467],[-0.0093978,0.03425,0.0190917],[-0.0093314,0.0355,0.0193126],
+        [-0.0092139,0.03675,0.0195074],[-0.0104427,0.038,0.0196741],[-0.0116154,0.03925,0.0198108],[-0.0113297,0.0405,0.019916],
+        [-0.0109837,0.04175,0.0199883],[-0.0119756,0.043,0.0200263],[-0.0129042,0.04425,0.0200292],[-0.0123683,0.0455,0.0199961],
+        [-0.011767,0.04675,0.0199265],[-0.0125,0.048,0.01982],[-0.013167,0.04925,0.0196765],[-0.0123683,0.0505,0.0194961],
+        [-0.0115042,0.05175,0.0192792],[-0.0119756,0.053,0.0190263],[-0.0123837,0.05425,0.0187383],[-0.0113297,0.0555,0.018416],
+        [-0.0102154,0.05675,0.0180608],[-0.0104427,0.058,0.0176741],[-0.0106139,0.05925,0.0172574],[-0.0093314,0.0605,0.0168126],
+        [-0.0079978,0.06175,0.0163417],[-0.0080157,0.063,0.0158467],[-0.0079881,0.06425,0.01533],[-0.0065176,0.0655,0.0147939],
+        [-0.0050069,0.06675,0.0142411],[-0.0048582,0.068,0.0136741],[-0.0046724,0.06925,0.0130957],[-0.0030485,0.0705,0.0125086],
+        [-0.0013782,0.07175,0.0119158]],"radius":0.00029,"segments":3,"subdivisions":1},"phase_degrees":45}
+    },
+    {
+      "id":"petals","name":"Four pierced tips","parent":"rays","material":"gilt",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"sweep","path":[[-0.009,0.057,0.004],[-0.008,0.069,0.004],[-0.006,0.08,0.002],
+        [0,0.09,-0.001],[0.006,0.08,0.002],[0.008,0.069,0.004],
+        [0.009,0.057,0.004]],"radius":0.0019,"segments":6,"subdivisions":2},"phase_degrees":45}
+    },
+    {
+      "id":"knots","name":"Pale enamel knots","parent":"rays","material":"electrum",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"gem","radius":0.0041,"sides":6,"depth":0.0075},"phase_degrees":45,"offset":[0,0.0658,0.011]}
+    },
+    {"id":"heart","name":"Eye of the pole star","parent":"dial","position":[0,0,0.008]},
+    {
+      "id":"socket","name":"Hollow star mount","parent":"heart","material":"bronze",
+      "shape":{"kind":"lathe","segments":64,"profile":[[0.016,-0.018],[0.021,-0.021],[0.026,-0.019],[0.029,-0.014],[0.029,0.005],
+        [0.026,0.014],[0.018,0.014]]}
+    },
+    {
+      "id":"collar","name":"Oxidised collar","parent":"heart","material":"umber",
+      "shape":{"kind":"lathe","segments":64,"profile":[[0.026,-0.017],[0.03,-0.014],[0.03,0.007],[0.028,0.011]]}
+    },
+    {
+      "id":"seat","name":"Turned base of the crown","parent":"heart","material":"gold",
+      "shape":{"kind":"lathe","segments":64,"profile":[[0.027,-0.017],[0.031,-0.014],[0.031,-0.012],[0.028,-0.01]]}
+    },
+    {
+      "id":"halo","name":"Stepped enamel halo","parent":"heart","material":"enamel",
+      "shape":{"kind":"lathe","segments":64,"profile":[[0.019,0.005],[0.03,0.005],[0.0305,0.009],[0.028,0.014],[0.019,0.014]]}
+    },
+    {
+      "id":"sunburst","name":"Gilded sunburst relief","parent":"heart","material":"gold",
+      "shape":{"kind":"radial","count":16,"motif":{"kind":"surface","positions":[[0,0.017,0],[0.0049,0.026,0],[0,0.036,0],
+        [-0.0049,0.026,0],[0,0.026,0.006],[0,0.026,-0.0065]],"indices":[[0,1,4],[1,2,4],[2,3,4],[3,0,4],[1,0,5],[2,1,5],[3,2,5],
+        [0,3,5]]},"phase_degrees":11.25,"offset":[0,0,{"param":"relief","offset":0.01205}]}
+    },
+    {
+      "id":"corona","name":"Smaller rays between the flames","parent":"heart","material":"gilt",
+      "shape":{"kind":"radial","count":16,"motif":{"kind":"surface","positions":[[0,0.019,0],[0.0046,0.025,0],[0,0.032,0],
+        [-0.0046,0.025,0],[0,0.025,0.0043],[0,0.025,-0.004]],"indices":[[0,1,4],[1,2,4],[2,3,4],[3,0,4],[1,0,5],[2,1,5],[3,2,5],
+        [0,3,5]]},"offset":[0,0,0.0125]}
+    },
+    {
+      "id":"roundel","name":"Star circlet","parent":"heart","material":"gilt",
+      "shape":{"kind":"lathe","segments":64,"profile":[[0.02,0.01],[0.024,0.012],[0.026,0.016],[0.026,0.018],[0.0255,0.0195],
+        [0.024,0.0189],[0.02255,0.0195],[0.02,0.017]]}
+    },
+    {
+      "id":"bezel","name":"Bevelled crown","parent":"heart","material":"electrum",
+      "shape":{"kind":"lathe","segments":32,"profile":[[0.0185,0.012],[0.023,0.013],[0.023,0.019],[0.021,0.021],[0.0185,0.018]]}
+    },
+    {
+      "id":"star","name":"Sixteen facet polar sapphire","parent":"heart","position":[0,0,0.021],"material":"turquoise",
+      "shape":{"kind":"gem","radius":"$jewel","sides":16,"depth":0.026}
+    },
+    {
+      "id":"petites","name":"Eight claw cups","parent":"heart","material":"gold",
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"lathe","segments":12,"profile":[[0,0.014],[0.00245,0.015],[0.00245,0.01915],
+        [0.0019,0.0205],[0,0.0205]]},"offset":[0,0.02375,0]}
+    },
+    {
+      "id":"lapis","name":"Turquoise cabochons","parent":"heart","material":"turquoise",
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"gem","radius":0.00155,"sides":8,"depth":0.0038},"offset":[0,0.02375,0.0206]}
+    },
+    {
+      "id":"claws","name":"Four electrum talons","parent":"heart","material":"electrum",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"sweep","path":[[0,0.024,0.017],[0,0.0208,0.024],[0,0.01925,0.026],
+        [0,0.0171,0.028]],"radius":0.00165,"segments":6,"subdivisions":2,"end_radius":0.00085},"phase_degrees":45}
+    },
+    {
+      "id":"chase","name":"Braided chase around the pole star","parent":"heart","material":"bronze",
+      "shape":{"kind":"radial","count":16,"motif":{"kind":"sweep","path":[[-0.00475,0.0239,0.0192],[-0.002,0.02485,0.0193],
+        [0,0.0245,0.01945],[0.002,0.02345,0.01925],[0.00475,0.0239,0.0192]],"radius":0.00042,"segments":4,"subdivisions":2}}
+    },
+    {
+      "id":"backsight","name":"Retaining ring of the pavilion","parent":"heart","material":"gold",
+      "shape":{"kind":"lathe","segments":48,"profile":[[0.016,-0.016],[0.019,-0.021],[0.022,-0.0215],[0.023,-0.02],[0.021,-0.018]]}
+    },
+    {
+      "id":"rear_studs","name":"Pavilion bosses","parent":"heart","material":"gilt",
+      "shape":{"kind":"radial","count":16,"motif":{"kind":"gem","radius":0.0012,"sides":5,"depth":0.0026},"offset":[0,0.0207,-0.0213]}
+    },
+    {
+      "id":"horizon","name":"Gilt bridge across each pair of rings","parent":"rays","material":"gold",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"sweep","path":[[-0.005,0.063,0.012],[0,0.063,0.013],
+        [0.005,0.063,0.012]],"radius":0.0012,"segments":6,"subdivisions":2},"phase_degrees":45}
+    },
+    {
+      "id":"chronos","name":"The inner hour wheel","parent":"wheelwork","material":"gilt",
+      "shape":{"kind":"lathe","segments":96,"profile":[[0.053,-0.0033],[0.0567,-0.0033],[0.057,0.002],[0.056,0.003],[0.053,0.0019]]}
+    },
+    {
+      "id":"idler","name":"Inward facing teeth","parent":"wheelwork","material":"bronze",
+      "shape":{"kind":"radial","count":64,"motif":{"kind":"extrude","depth":0.0027,"profile":[[-0.001,0.051],[0.001,0.051],
+        [0.0015,0.054],[-0.0015,0.054]]},"offset":[0,0,-0.00125]}
+    },
+    {
+      "id":"trellis","name":"Tapered gates beneath the pierced tips","parent":"rays","material":"gilt",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"sweep","path":[[0,0.023,0.006],[0.005,0.032,0.006],[0.006,0.04,0.007],
+        [0.0055,0.05,0.005],[0,0.056,0.004],[-0.0055,0.05,0.005],[-0.006,0.04,0.007],
+        [-0.005,0.032,0.006]],"radius":0.0011,"segments":6,"subdivisions":2,"closed":true},"phase_degrees":45}
+    },
+    {
+      "id":"palmette","name":"Paired astral scrolls","parent":"orbits","material":"electrum",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"sweep","path":[[-0.003,0.03,0.009],[-0.007,0.038,0.01],[-0.0055,0.044,0.011],
+        [0,0.046,0.011],[0.003,0.043,0.011],[0.002,0.04,0.011],
+        [0.0003,0.04,0.011]],"radius":0.00115,"segments":6,"subdivisions":3,"end_radius":0.00042},"phase_degrees":45}
+    },
+    {
+      "id":"counter_scroll","name":"Trailing tendrils","parent":"orbits","material":"gold",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"sweep","path":[[0,0.046,0.011],[0.006,0.051,0.011],[0.008,0.046,0.011],
+        [0.005,0.043,0.011],
+        [0.003,0.044,0.011]],"radius":0.001,"segments":6,"subdivisions":3,"end_radius":0.00046},"phase_degrees":45}
+    },
+    {
+      "id":"equator","name":"Fine gilt track inside the annulus","parent":"dial","material":"electrum",
+      "shape":{"kind":"lathe","segments":112,"profile":[[0.0579,0.0077],[0.059,0.0085],[0.05875,0.0093],[0.05825,0.0093]]}
+    },
+    {
+      "id":"punctuation","name":"Dark points at the foot of the dial","parent":"dial","material":"bronze",
+      "shape":{"kind":"radial","count":48,"motif":{"kind":"surface","positions":[[0,0.0578,0],[0.00065,0.059,0],[0,0.0601,0],
+        [-0.00065,0.059,0],[0,0.059,0.0007],[0,0.059,-0.0007]],"indices":[[0,1,4],[1,2,4],[2,3,4],[3,0,4],[1,0,5],[2,1,5],[3,2,5],
+        [0,3,5]]},"phase_degrees":3.75,"offset":[0,0,0.00925]}
+    },
+    {
+      "id":"tiny_scrolls","name":"Volutes in the arms of the wind rose","parent":"rays","material":"gold",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"sweep","path":[[0,0.054,0.01595],[0.002,0.051,0.0163],[0.0025,0.045,0.016],
+        [0.0038,0.04,0.01625],[0.0054,0.039,0.01615],[0.006,0.04125,0.016],[0.0045,0.0425,0.016],
+        [0.0041,0.0414,0.016]],"radius":0.00054,"segments":5,"subdivisions":2,"end_radius":0.00035}}
+    },
+    {
+      "id":"tiny_scrolls_left","name":"Reflected meridian volutes","parent":"rays","material":"gold",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"sweep","path":[[0,0.054,0.01595],[-0.002,0.051,0.0163],[-0.0025,0.045,0.016],
+        [-0.0038,0.04,0.01625],[-0.0054,0.039,0.01615],[-0.006,0.04125,0.016],[-0.0045,0.0425,0.016],
+        [-0.0041,0.0414,0.016]],"radius":0.00054,"segments":5,"subdivisions":2,"end_radius":0.00035}}
+    },
+    {
+      "id":"loop","name":"Hanging bail","parent":"dial","position":[0,0.112,0.003],"material":"gold",
+      "shape":{"kind":"lathe","segments":48,"profile":[[0.01,-0.002],[0.011,-0.0032],[0.013,-0.0032],[0.014,-0.002],[0.014,0.002],
+        [0.013,0.0032],[0.011,0.0032],[0.01,0.002]]}
+    },
+    {
+      "id":"intaglio","name":"Oxidised recess around the bail","parent":"loop","material":"umber",
+      "shape":{"kind":"lathe","segments":48,"profile":[[0.011,0.003],[0.013,0.003],[0.0128,0.0035],[0.0112,0.0035]]}
+    },
+    {
+      "id":"punch","name":"Stamped chevrons around the bail","parent":"loop","material":"electrum",
+      "shape":{"kind":"radial","count":28,"motif":{"kind":"extrude","depth":0.00055,"profile":[[-0.001,0.01125],[0.0005,0.01195],
+        [-0.001,0.0127],[-0.001,0.0123],[-0.0002,0.01195],[-0.001,0.01155]]},"offset":[0,0,0.0034]}
+    },
+    {
+      "id":"clasp","name":"Captive link","parent":"dial","position":[0,0.097,0.005],"rotation":[0,90,0],"scale":[1.35,1,1],"material":"gilt",
+      "shape":{"kind":"lathe","segments":32,"profile":[[0.004,-0.0018],[0.005,-0.0025],[0.007,-0.0023],[0.008,0],[0.007,0.0023],
+        [0.005,0.0025],[0.004,0.0018]]}
+    },
+    {
+      "id":"inset","name":"Enamel inset on the clasp","parent":"clasp","material":"enamel",
+      "shape":{"kind":"lathe","segments":32,"profile":[[0.007,-0.001],[0.0082,-0.0008],[0.0082,0.0008],[0.007,0.001]]}
+    },
+    {
+      "id":"stirrup","name":"Upper suspension eye","parent":"dial","position":[0,0.089,0.006],"material":"gold",
+      "shape":{"kind":"lathe","segments":24,"profile":[[0.003,-0.002],[0.005,-0.002],[0.006,0],[0.004,0.002],[0.003,0.002]]}
+    },
+    {
+      "id":"link","name":"Counterweight link","parent":"dial","position":[0,-0.103,0.01],"material":"gold",
+      "shape":{"kind":"lathe","segments":32,"profile":[[0.0046,-0.001],[0.006,-0.0016],[0.007,0],[0.006,0.0016],[0.0046,0.001]]}
+    },
+    {
+      "id":"jump","name":"Pivoted counterweight eye","parent":"link","position":[0,-0.008,0],"rotation":[0,90,0],"material":"gilt",
+      "shape":{"kind":"lathe","segments":24,"profile":[[0.0028,-0.001],[0.004,-0.0015],[0.005,0],[0.004,0.0015],[0.0028,0.001]]}
+    },
+    {
+      "id":"drop","name":"Suspended sapphire","parent":"link","position":[0,-0.033,0],"scale":[1,1.67,1],"material":"sapphire",
+      "shape":{"kind":"gem","radius":0.0126,"sides":8,"depth":0.02}
+    },
+    {
+      "id":"cage","name":"Open gold pendulum cage","parent":"link","material":"gold",
+      "shape":{"kind":"sweep","path":[[0,-0.01,0],[0.0087,-0.017,0],[0.013,-0.034,0],[0.008,-0.046,0],[0,-0.055,0],[-0.008,-0.046,0],
+        [-0.013,-0.034,0],[-0.0087,-0.017,0]],"radius":0.0011,"segments":6,"subdivisions":3,"closed":true}
+    },
+    {
+      "id":"cap","name":"Turned cap of the drop","parent":"link","rotation":[-90,0,0],"material":"bronze",
+      "shape":{"kind":"lathe","segments":32,"profile":[[0,-0.01],[0.005,-0.01],[0.006,-0.012],[0.006,-0.014],[0.011,-0.022],
+        [0.01,-0.023],[0,-0.022]]}
+    },
+    {
+      "id":"cap_lip","name":"Gilt pendulum lip","parent":"cap","material":"gold",
+      "shape":{"kind":"lathe","segments":32,"profile":[[0.009,-0.02],[0.012,-0.022],[0.012,-0.023],[0.009,-0.023]]}
+    },
+    {
+      "id":"cap_bands","name":"Ball finial","parent":"cap","material":"gold",
+      "shape":{"kind":"lathe","segments":32,"profile":[[0,-0.013],[0.0065,-0.013],[0.0065,-0.012],[0.005,-0.011],[0.005,-0.01],
+        [0.003,-0.009],[0,-0.009]]}
+    },
+    {
+      "id":"cap_flutes","name":"Pendant crown fluting","parent":"cap","material":"gold",
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"sweep","path":[[0,0.004,-0.012],[0,0.006,-0.014],[0,0.0108,-0.021],
+        [0,0.0115,-0.023],[0,0.0116,-0.028]],"radius":0.00115,"segments":5,"subdivisions":2,"end_radius":0.00042}}
+    },
+    {
+      "id":"cap_seat","name":"Setting for the small drop stone","parent":"link","position":[0,-0.0175,0.0084],"rotation":[-32,0,0],"material":"gold",
+      "shape":{"kind":"lathe","segments":20,"profile":[[0,-0.003],[0.004,-0.001],[0.004,0.001],[0.003,0.002],[0,0.002]]}
+    },
+    {
+      "id":"cap_gem","name":"Small turquoise on the drop","parent":"cap_seat","position":[0,0,0.00205],"material":"turquoise",
+      "shape":{"kind":"gem","radius":0.0032,"sides":8,"depth":0.005}
+    },
+    {
+      "id":"finial","name":"Lowest point of the pendulum","parent":"link","rotation":[-90,0,0],"material":"gold",
+      "shape":{"kind":"lathe","segments":8,"profile":[[0,-0.059],[0.0055,-0.049],[0.001,-0.05],[0,-0.05]]}
+    },
+    {
+      "id":"taper","name":"Finial setting","parent":"finial","material":"gilt",
+      "shape":{"kind":"radial","count":4,"motif":{"kind":"sweep","path":[[0,0.0047,-0.05],[0,0.006,-0.048],
+        [0,0.0073,-0.045]],"radius":0.0012,"segments":5,"subdivisions":2,"end_radius":0.00036},"phase_degrees":45}
+    },
+    {
+      "id":"drops","name":"Droplet accents at the cap edge","parent":"cap","material":"gilt",
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"gem","radius":0.00112,"sides":6,"depth":0.00265},"phase_degrees":22.5,"offset":[0,0.0114,-0.0223]}
+    },
+    {
+      "id":"pendant_scrolls","name":"Small leaves on the cap","parent":"cap","material":"gold",
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"sweep","path":[[0,0.0056,-0.014],[0.0024,0.0075,-0.0163],
+        [0.0029,0.00925,-0.019],[0.0012,0.00975,-0.0197],
+        [0.001,0.0095,-0.0185]],"radius":0.00051,"segments":4,"subdivisions":2,"end_radius":0.00035}}
     }
   ]
 }

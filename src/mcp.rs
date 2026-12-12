@@ -89,6 +89,11 @@ fn tools(export: bool) -> Value {
             "Identify the nearest visible part and world point at a pixel. Origin is upper left."
         ),
         tool!(
+            "inlay",
+            vre::annotation::Inlay,
+            "Propose a raised trim as a new child of one visible target. Checks every pixel traversed by the centerline. Preview before applying."
+        ),
+        tool!(
             "stroke",
             Stroke,
             "Propose a local sculpt edit along the picked surface normal. Radius and signed displacement in metres."
@@ -194,6 +199,7 @@ impl Host<'_> {
                     } = decode(args)?;
                     render::render(&project.scene()?, &camera)?.inspect(x, y)?
                 }
+                "inlay" => json!(vre::annotation::inlay(&project, &decode(args)?)?),
                 "stroke" => {
                     let Stroke {
                         camera,

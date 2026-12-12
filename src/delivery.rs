@@ -49,8 +49,8 @@ struct Layout {
 // before indexing into a scene for either an inspection or a binary export.
 fn layout(scene: &Scene) -> Result<Layout, String> {
     let n = scene.parts.len();
-    if n > 256 {
-        return Err("scene exceeds 256 parts".into());
+    if n > 1024 {
+        return Err("scene exceeds 1024 parts".into());
     }
     let mut result = Layout {
         roots: Vec::new(),
@@ -80,7 +80,13 @@ fn layout(scene: &Scene) -> Result<Layout, String> {
         if !mat
             .color
             .into_iter()
-            .chain([mat.metallic, mat.roughness])
+            .chain([
+                mat.metallic,
+                mat.roughness,
+                mat.transmission,
+                mat.grain,
+                mat.emission,
+            ])
             .all(|v| (0.0..=1.0).contains(&v))
         {
             return Err(format!("{id}: invalid material channels"));
@@ -137,7 +143,7 @@ fn material_json(material: &Material, name: &str) -> Value {
             ((c + 0.055) / 1.055).powf(2.4)
         }
     });
-    json!({
+    let mut data = json!({
         "name": name,
         "extras":{"vre_srgb":material.color},
         "pbrMetallicRoughness": {
@@ -145,7 +151,25 @@ fn material_json(material: &Material, name: &str) -> Value {
             "metallicFactor": material.metallic,
             "roughnessFactor": material.roughness
         }
-    })
+    });
+    if material.double_sided {
+        data["doubleSided"] = json!(true);
+    }
+    if material.smooth {
+        data["extras"]["vre_smooth"] = json!(true);
+    }
+    if material.grain > 0. {
+        data["extras"]["vre_grain"] = json!(material.grain);
+    }
+    if material.transmission > 0. {
+        data["extensions"] =
+            json!({"KHR_materials_transmission":{"transmissionFactor":material.transmission}});
+    }
+    if material.emission > 0. {
+        data["extras"]["vre_emission"] = json!(material.emission);
+        data["emissiveFactor"] = json!([r, g, b].map(|x| x * material.emission));
+    }
+    data
 }
 
 fn chart_side(count: usize) -> usize {
@@ -158,6 +182,7 @@ fn write_triangle(
     bin: &mut Vec<u8>,
     points: [DVec3; 3],
     indices: [u32; 3],
+    normals: Option<&[glam::Vec3; 3]>,
     tile: usize,
     side: usize,
 ) {
@@ -186,7 +211,7 @@ fn write_triangle(
             .as_vec3()
             .to_array()
             .into_iter()
-            .chain(normal)
+            .chain(normals.map_or(normal, |n| n[i].to_array()))
             .chain(uv)
         {
             bin.extend(value.to_le_bytes());
@@ -221,8 +246,16 @@ pub fn glb(scene: &Scene) -> Result<Vec<u8>, String> {
         }
         if let (Some(mesh), Some(bounds)) = (&part.mesh, layout.bounds[i]) {
             let offset = bin.len();
-            for indices in &mesh.indices {
-                write_triangle(&mut bin, triangle(mesh, *indices), *indices, tile, side);
+            let normals = part.material.smooth.then(|| crate::normals::smooth(mesh));
+            for (face, indices) in mesh.indices.iter().enumerate() {
+                write_triangle(
+                    &mut bin,
+                    triangle(mesh, *indices),
+                    *indices,
+                    normals.as_ref().map(|n| &n[face]),
+                    tile,
+                    side,
+                );
                 tile += 1;
             }
             let view = views.len();
@@ -257,13 +290,16 @@ pub fn glb(scene: &Scene) -> Result<Vec<u8>, String> {
         nodes.push(node);
     }
 
-    let document = json!({
+    let mut document = json!({
         "asset":{"version":"2.0","generator":"VRE"},
         "scene":0, "scenes":[{"name":scene.name,"nodes":layout.roots,
                              "extras":{"vre_id":scene.id}}],
         "nodes":nodes, "meshes":meshes, "materials":materials,
         "buffers":[{"byteLength":bin.len()}],"bufferViews":views, "accessors":accessors
     });
+    if palette.iter().any(|m| m.transmission > 0.) {
+        document["extensionsUsed"] = json!(["KHR_materials_transmission"]);
+    }
     let mut json = serde_json::to_vec(&document).map_err(|e| e.to_string())?;
     json.resize(json.len().next_multiple_of(4), b' ');
     let total = u32::try_from(12 + 8 + json.len() + 8 + bin.len())

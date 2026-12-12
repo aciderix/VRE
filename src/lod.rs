@@ -80,6 +80,13 @@ fn reduce(shape: &mut Value, ratio: f32) {
             let along = scale_count(shape, "subdivisions", 1, 1, ratio.sqrt());
             scale_count(shape, "segments", 8, 3, ratio / along);
         }
+        Some("profile_sweep") => {
+            scale_count(shape, "subdivisions", 1, 1, ratio);
+        }
+        Some("bezier_patch") => {
+            let u = scale_count(shape, "u_segments", 2, 2, ratio.sqrt());
+            scale_count(shape, "v_segments", 2, 2, ratio / u);
+        }
         Some("volume") => {
             // Triangles on a sampled surface grow roughly with resolution².
             scale_count(shape, "resolution", 8, 8, ratio.sqrt());
@@ -121,6 +128,33 @@ mod tests {
         motif["segments"] = 4.into();
         assert_eq!(lower, expected);
         assert_eq!(4 * triangles(&lower).unwrap(), triangles(&doc).unwrap());
+    }
+
+    #[test]
+    fn curved_shapes_retain_profiles_and_control_points() {
+        let points: Vec<_> = (0..16).map(|i| [i % 4, i / 4, i % 2]).collect();
+        let doc:Document=serde_json::from_value(json!({
+            "version":1,"id":"awning","name":"Awning","brief":"Fabric and trim",
+            "parts":[
+                {"id":"panel","name":"Panel","shape":{"kind":"bezier_patch","control_points":points,"u_segments":16,"v_segments":8}},
+                {"id":"trim","name":"Trim","modifiers":[{"kind":"array","count":4,"step":[0,0.2,0]}],
+                "shape":{"kind":"profile_sweep","path":[[0,0,0],[1,0,0],[2,1,1]],
+                "profile":[[0,0],[0.02,0],[0.02,0.01]],"up":[0,0,1],"subdivisions":8}}
+            ]
+        })).unwrap();
+        let lower = lod(&doc, 0.25).unwrap();
+        let start_section = |doc: &Document| {
+            let scene = doc.compile().unwrap();
+            let trim = scene.parts[1].mesh.as_ref().unwrap();
+            trim.positions[..3].to_vec()
+        };
+        assert_eq!(start_section(&doc), start_section(&lower));
+        let mut expected = doc.clone();
+        let panel = expected.parts[0].shape.as_mut().unwrap();
+        panel["u_segments"] = 8.into();
+        panel["v_segments"] = 4.into();
+        expected.parts[1].shape.as_mut().unwrap()["subdivisions"] = 2.into();
+        assert_eq!(lower, expected);
     }
 
     #[test]

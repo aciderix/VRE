@@ -1,20 +1,20 @@
 # The Drowned Sun
 
-This [Abandoned Sanctuary](../examples/sanctuary.json) scene uses a maple canopy, broken column, tilted lantern and submerged causeway to tell the story of a flood. The ring behind the bell should remain open to the sky. The front view checks that opening. The [three-quarter camera](../examples/sanctuary-camera.json) separates the pools, steps and offering plate.
+This [Abandoned Sanctuary](../examples/sanctuary.json) scene uses a maple canopy, broken column, tilted lantern and submerged causeway to tell the story of a flood. The ring behind the bell should remain open to the sky. The front view checks that opening. The [three-quarter camera](../examples/sanctuary.camera.json) separates the pools, steps and offering plate.
 
 Run from the repository root with a fresh output directory.
 
 ```sh
-cargo build --locked
+cargo build --release --locked
 mkdir -p out
-target/debug/vre open examples/sanctuary.json out/shrine.vre
-target/debug/vre render out/shrine.vre out/before.png examples/sanctuary-camera.json
-target/debug/vre age out/shrine.vre examples/aging.json > out/patina.json
-target/debug/vre preview out/shrine.vre out/patina.json
-target/debug/vre apply out/shrine.vre out/patina.json
-target/debug/vre render out/shrine.vre out/after.png examples/sanctuary-camera.json
-target/debug/vre export out/shrine.vre out/shrine.glb
-target/debug/vre undo out/shrine.vre
+target/release/vre open examples/sanctuary.json out/shrine.vre
+target/release/vre render out/shrine.vre out/before.png examples/sanctuary.camera.json
+target/release/vre age out/shrine.vre examples/aging.json > out/patina.json
+target/release/vre preview out/shrine.vre out/patina.json
+target/release/vre apply out/shrine.vre out/patina.json
+target/release/vre render out/shrine.vre out/after.png examples/sanctuary.camera.json
+target/release/vre export out/shrine.vre out/shrine.glb
+target/release/vre undo out/shrine.vre
 ```
 
 Compare the two captures. The lower steps develop a much stronger green cast than the sheltered plinths. The maple, ornaments, water and bell retain their materials. The scene exposes four controls. `tide` sets the water height and raises the floating lilies together in metres. `sun_turn` rotates the ring in degrees and `bell_swing` tilts the bell around its hanging point. `wire` sets the radius of the chime cords in metres. These are geometric controls, independent of the historical high-water mark.

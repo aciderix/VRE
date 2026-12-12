@@ -26,6 +26,7 @@ pub struct Document {
     /// Source observations and generation metadata.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provenance: Option<Value>,
+    #[schemars(length(max = 1024))]
     pub parts: Vec<Node>,
 }
 
@@ -58,6 +59,7 @@ pub struct Node {
     #[serde(default)]
     pub shape: Option<Value>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(length(max = 32))]
     pub modifiers: Vec<Modifier>,
 }
 
@@ -117,7 +119,7 @@ pub(crate) fn scalar(value: &Value, params: &Parameters) -> Result<f32, String> 
         .ok_or("non-finite scalar".into())
 }
 
-fn vector(expr: &[Value; 3], p: &Parameters) -> Result<Vec3, String> {
+pub(crate) fn vector(expr: &[Value; 3], p: &Parameters) -> Result<Vec3, String> {
     Ok(Vec3::new(
         scalar(&expr[0], p)?,
         scalar(&expr[1], p)?,
@@ -180,7 +182,12 @@ impl Document {
             Quat::from_euler(EulerRot::XYZ, r.x, r.y, r.z),
             vector(&node.position, &self.parameters)?,
         );
-        Ok(parent * local)
+        let world = parent * local;
+        let determinant = world.determinant();
+        if !world.is_finite() || !determinant.is_finite() || determinant <= 0. {
+            return Err("singular or non-finite transform".into());
+        }
+        Ok(world)
     }
 
     /// The local-to-world transform of an evaluated component.
@@ -234,7 +241,7 @@ impl Document {
             .len();
         *budget = budget
             .checked_sub(bytes)
-            .ok_or("expanded shape budget exceeded")?;
+            .ok_or("expanded shape budget exceeded (32 MiB)")?;
         let mut shape = template.clone();
         substitute(&mut shape, params.as_ref().unwrap_or(&self.parameters), 0)?;
         serde_json::from_value(shape).map_err(|e| format!("invalid shape: {e}"))
@@ -249,12 +256,12 @@ impl Document {
         if self.name.trim().is_empty() || self.name.len() > 256 || self.brief.len() > 8192 {
             return Err("invalid asset name or brief".into());
         }
-        if self.parts.len() > 256
+        if self.parts.len() > 1024
             || self.parameters.len() > 256
             || self.materials.len() > 256
             || self.recipes.len() > 64
         {
-            return Err("document exceeds collection limits".into());
+            return Err("document exceeds collection limits (1024 parts, 256 parameters, 256 materials, 64 recipes)".into());
         }
         check_parameters(&self.parameters)?;
         for (id, m) in &self.materials {
@@ -262,7 +269,13 @@ impl Document {
             if !m
                 .color
                 .iter()
-                .chain([&m.metallic, &m.roughness])
+                .chain([
+                    &m.metallic,
+                    &m.roughness,
+                    &m.transmission,
+                    &m.emission,
+                    &m.grain,
+                ])
                 .all(|x| (0.0..=1.0).contains(x))
             {
                 return Err(format!("material {id} values must be in [0,1]"));
@@ -289,7 +302,7 @@ impl Document {
         let mut parts = Vec::new();
         let mut triangles = 0;
         let mut vertices = 0;
-        let mut budget = 16 * 1024 * 1024;
+        let mut budget = 32 * 1024 * 1024;
         while parts.len() < self.parts.len() {
             let start = parts.len();
             for node in &self.parts {
@@ -308,9 +321,6 @@ impl Document {
                 };
                 let result = (|| -> Result<(), String> {
                     let world = self.transform(parent, node)?;
-                    if !world.is_finite() || world.determinant() <= 0. {
-                        return Err("singular or non-finite transform".into());
-                    }
                     let material = match &node.material {
                         None => Material::default(),
                         Some(id) => self
@@ -322,7 +332,13 @@ impl Document {
                     let mesh = if let Some(spec) = &node.shape {
                         let shape = self.shape(spec, &mut budget)?;
                         let mut mesh = geometry::build(&shape)?;
-                        crate::modifiers::apply(&mut mesh, &node.modifiers, &self.parameters)?;
+                        crate::modifiers::apply(
+                            &mut mesh,
+                            &node.modifiers,
+                            &self.parameters,
+                            MAX_ELEMENTS - vertices,
+                            MAX_ELEMENTS - triangles,
+                        )?;
                         triangles += mesh.indices.len();
                         vertices += mesh.positions.len();
                         if triangles > MAX_ELEMENTS || vertices > MAX_ELEMENTS {
@@ -371,5 +387,50 @@ impl Document {
             brief: self.brief.clone(),
             parts,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn transform_lookup_and_compilation_both_reject_overflowing_determinants() {
+        let doc: Document = serde_json::from_value(json!({
+            "version":1,"id":"assembly","name":"Assembly","brief":"",
+            "parts":[
+                {"id":"base","name":"Base","scale":[1e8,1e8,1e8]},
+                {"id":"child","name":"Child","parent":"base","scale":[1e8,1e8,1e8]}
+            ]
+        }))
+        .unwrap();
+        assert!(doc.world_transform("base").is_ok());
+        assert!(doc.world_transform("child").is_err());
+        assert!(doc.compile().unwrap_err().contains("child"));
+    }
+
+    #[test]
+    fn node_budget_includes_groups_and_matches_schema() {
+        let mut doc: Document = serde_json::from_value(json!({
+            "version":1,"id":"scene","name":"Scene","brief":"","parts":[]
+        }))
+        .unwrap();
+        for i in 0..1024 {
+            doc.parts.push(
+                serde_json::from_value(json!({
+                    "id":format!("g{i}"),"name":"Group"
+                }))
+                .unwrap(),
+            );
+        }
+        let schema = schemars::schema_for!(Document);
+        assert_eq!(
+            schema.as_value()["properties"]["parts"]["maxItems"],
+            doc.parts.len()
+        );
+        assert_eq!(doc.compile().unwrap().parts.len(), 1024);
+        doc.parts
+            .push(serde_json::from_value(json!({"id":"extra","name":"Extra"})).unwrap());
+        assert!(doc.compile().unwrap_err().contains("1024 parts"));
     }
 }

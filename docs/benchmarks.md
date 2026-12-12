@@ -1,6 +1,22 @@
-# Two editable reference projects
+# Five editable reference projects
 
 The [evaluation protocol](quality-and-evaluation.md) separates geometric checks from artistic review. These examples exercise repeatable edits, fixed views and interchange. Use fresh output paths for each run. Keep the VCL JSON or native project for further edits. A GLB preserves the evaluated meshes and loses the authoring controls.
+
+![Five rendered assemblies](gallery.png)
+
+| VCL source | Studio portrait | Nodes | Triangles | Check at a second angle |
+|---|---|---:|---:|---|
+| [Celestial Relic](../examples/relic.json) | [Pendant](artwork/relic.png) | 97 | 64,496 | [Wire crossings and bezel clearance](relic.md) |
+| [Observatory Gate](../examples/gate.json) | [Arch](artwork/gate.png) | 787 | 187,780 | [A projected border on folded fabric](inlay.md) |
+| [Stone Guardian](../examples/guardian.json) | [Caracal](artwork/guardian.png) | 301 | 194,316 | [Ear tips, halo and sculpted skull](geometry.md) |
+| [Ancient Automaton](../examples/automaton.json) | [Owl](artwork/automaton.png) | 469 | 289,004 | Feather overlap and shoulder pivots |
+| [Abandoned Sanctuary](../examples/sanctuary.json) | [Shrine](artwork/sanctuary.png) | 990 | 375,372 | [Water level and exposed stone](aging.md) |
+
+![Clay studies of the five assemblies from 68 degrees](artwork/profiles.png)
+
+Run `cargo run --release --locked --example gallery` to regenerate the portraits and both strips from the VCL documents and their matching `.camera.json` files. [Authoring scripts](../scripts/author/README.md) record how each example was assembled. Their proportions, hidden surfaces and decoration were designed for the exercise. The pictures are rendered directly by VRE.
+
+Run `cargo test --release --locked --test artwork -- --ignored` for the full-resolution checks. Each scene must fit the supplied camera, preserve its parts through [GLB delivery](delivery.md) and produce an identical re-export. The test checks edge orientation, manifold edges and the two-sided flag on open meshes. The shrine uses open sheets for leaves, flowers and roof corners. Inspect joints and intersections separately before fabrication.
 
 ## Observatory Gate — High Noon
 
@@ -12,7 +28,7 @@ The [evaluation protocol](quality-and-evaluation.md) separates geometric checks 
 
 ## Ancient Automaton — The Night Clerk
 
-[Open the source](../examples/automaton.json). The owl has two clockwork shoulders, layered flight feathers, porcelain eyes and a brass-ringed chest. Its shoulders and dial use repeated recipes. Look for an expressive change in the negative space between wing and torso.
+[Open the source](../examples/automaton.json). The owl has two clockwork shoulders, layered flight feathers, concentric glass eyes and a brass-ringed chest. Its shoulders and dial use repeated recipes. Look for an expressive change in the negative space between wing and torso.
 
 - Set `spread` to 32 degrees. Both wings should rotate outward in opposite directions and retain their inlays and feather pins.
 - Set `minute` to 104 degrees to turn the gears and swing the pendulum. The teeth illustrate the motion. There is no contact or gear simulation.
@@ -41,5 +57,3 @@ target/debug/vre undo out/owl.vre
 target/debug/vre render out/owl.vre out/owl-undo.png out/owl-view.json
 cmp out/owl-before.png out/owl-undo.png
 ```
-
-At the original settings the gate has 127 nodes and 23,936 triangles. The owl has 125 nodes and 20,244 triangles. Both consist of multiple separate shells. Closed boundaries on each mesh leave intersections between assembled parts possible.

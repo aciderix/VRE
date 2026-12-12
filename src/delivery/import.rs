@@ -86,7 +86,7 @@ fn read_mesh(bytes: &[u8], remaining: &mut usize) -> Result<Mesh, String> {
 
 impl Descriptor {
     fn decode(self, mut binary: &[u8]) -> Result<Scene, String> {
-        if self.nodes.len() > 256 || self.materials.len() > 256 {
+        if self.nodes.len() > 1024 || self.materials.len() > 256 {
             return Err("too many GLB nodes or materials".into());
         }
         let mut parents = vec![None; self.nodes.len()];
@@ -123,6 +123,14 @@ impl Descriptor {
                         .map_err(|_| PROFILE)?,
                     metallic: pbr["metallicFactor"].as_f64().ok_or(PROFILE)? as f32,
                     roughness: pbr["roughnessFactor"].as_f64().ok_or(PROFILE)? as f32,
+                    transmission:
+                        mat["extensions"]["KHR_materials_transmission"]["transmissionFactor"]
+                            .as_f64()
+                            .unwrap_or_default() as f32,
+                    double_sided: mat["doubleSided"].as_bool().unwrap_or_default(),
+                    smooth: mat["extras"]["vre_smooth"].as_bool().unwrap_or_default(),
+                    grain: mat["extras"]["vre_grain"].as_f64().unwrap_or_default() as f32,
+                    emission: mat["extras"]["vre_emission"].as_f64().unwrap_or_default() as f32,
                 };
             }
             parts.push(part);
@@ -170,8 +178,17 @@ pub fn import_glb(bytes: &[u8]) -> Result<Document, String> {
     for part in scene.parts {
         let mut node = json!({"id":part.id,"name":part.name,"parent":part.parent});
         if let Some(mesh) = part.mesh {
-            document.materials.insert(part.id.clone(), part.material);
-            node["material"] = json!(part.id);
+            let key = document
+                .materials
+                .iter()
+                .find(|(_, m)| **m == part.material)
+                .map(|(key, _)| key.clone())
+                .unwrap_or_else(|| part.id.clone());
+            document
+                .materials
+                .entry(key.clone())
+                .or_insert(part.material);
+            node["material"] = json!(key);
             node["shape"] =
                 json!({"kind":"surface","positions":mesh.positions,"indices":mesh.indices});
         }

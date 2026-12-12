@@ -114,6 +114,7 @@ pub fn propose(doc: &Document, settings: &Aging) -> Result<Vec<Change>, String> 
             color: std::array::from_fn(|i| blend(p.material.color[i], settings.tint[i])),
             metallic: blend(p.material.metallic, 0.),
             roughness: blend(p.material.roughness, 0.9),
+            ..p.material.clone()
         };
         part.material = Some(key.clone());
         changes.push(Change::Material { id: key, material });

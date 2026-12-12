@@ -25,7 +25,7 @@ async def exercise(session, export):
     check(handshake.serverInfo.name == "vre", "unexpected server")
     tools = {t.name for t in (await session.list_tools()).tools}
     required = {"create", "inspect", "summary", "preview", "render", "pick",
-                "apply", "undo", "redo", "export_glb"}
+                "apply", "undo", "redo", "export_glb", "inlay"}
     check(required <= tools, f"missing tools: {required - tools}")
     resources = {str(r.uri) for r in (await session.list_resources()).resources}
     check({"vre://schema", "vre://source"} <= resources, "missing resources")
@@ -50,7 +50,7 @@ async def exercise(session, export):
         return json.loads(block.text)
 
     schemas = await read("vre://schema")
-    check({"vcl", "shape", "edit"} <= schemas.keys(), "missing VCL schemas")
+    check({"vcl", "shape", "edit", "inlay"} <= schemas.keys(), "missing VCL schemas")
     source = json.loads((ROOT / "examples/relic.json").read_text(encoding="utf-8"))
     created = await call("create", source)
     await call("create", source, expect_error="already exists")
@@ -71,6 +71,15 @@ async def exercise(session, export):
     check(frame["covered_pixels"] > 0, "empty preview")
     check((await call("pick", {"camera": camera, "pixel": [64, 64]}))["hit"], "pick missed")
     check(await read("vre://source") == baseline, "preview modified the source")
+
+    trim = await call("inlay", {
+        "camera": {"width": 768, "height": 768}, "target": "star",
+        "pixels": [[377, 344], [384, 340], [391, 344]],
+        "id": "test_inlay", "name": "Trial gold chevron", "material": "gold",
+        "radius_m": 0.0004, "max_depth_step_m": 0.001,
+    })
+    check((await call("preview", trim))["changed"] == ["test_inlay"], "unexpected inlay targets")
+    check(await read("vre://source") == baseline, "inlay modified the source")
 
     saved = await call("apply", edit)
     await call("apply", edit, expect_error="stale revision")

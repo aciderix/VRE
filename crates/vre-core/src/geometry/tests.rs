@@ -198,3 +198,161 @@ fn guardian_keeps_the_carved_skull_and_separate_inlays_closed() {
         solid(part.mesh.as_ref().unwrap());
     }
 }
+
+fn curved_patch() -> [[f32; 3]; 16] {
+    std::array::from_fn(|i| {
+        let (u, v) = (i % 4, i / 4);
+        let raised = matches!(u, 1 | 2) && matches!(v, 1 | 2);
+        [u as f32, v as f32, if raised { 1. } else { 0. }]
+    })
+}
+
+#[test]
+fn patch_interpolates_corners_blends_controls_and_faces_du_cross_dv() {
+    let patch = Shape::BezierPatch {
+        control_points: curved_patch(),
+        u_segments: 4,
+        v_segments: 2,
+    };
+    let mesh = build(&patch).unwrap();
+    assert_eq!(mesh.positions.len(), 15);
+    assert_eq!(mesh.indices.len(), 16);
+    assert_eq!(mesh.positions[4], [3., 0., 0.]);
+    assert_eq!(mesh.positions[10], [0., 3., 0.]);
+    assert_eq!(mesh.positions[7], [1.5, 1.5, 0.5625]);
+    for &face in &mesh.indices {
+        let [a, b, c] = face.map(|i| Vec3::from_array(mesh.positions[i as usize]));
+        assert!((b - a).cross(c - a).z > 0.);
+    }
+    let encoded = serde_json::to_string(&patch).unwrap();
+    assert_eq!(shape(&encoded), patch);
+}
+
+#[test]
+fn profile_sweep_orients_concave_caps_and_transports_closed_sections() {
+    let rail = shape(
+        r#"{"kind":"profile_sweep","path":[[0,0,0],[2,0,0]],"up":[1,1,0],
+        "profile":[[0,3],[1,3],[1,1],[3,1],[3,0],[0,0]]}"#,
+    );
+    let mesh = build(&rail).unwrap();
+    assert!(Vec3::from_array(mesh.positions[1]).abs_diff_eq(Vec3::new(0., 0., -3.), 1e-6));
+    assert!(Vec3::from_array(mesh.positions[2]).abs_diff_eq(Vec3::new(0., 1., -3.), 1e-6));
+    assert!((solid(&mesh) - 10.0).abs() < 1e-5);
+    let looped = shape(
+        r#"{"kind":"profile_sweep","path":[[0,0,0],[1,0,1],[1,3,2],[0,2,0]],
+        "up":[0,1,0],"closed":true,"subdivisions":8,
+        "profile":[[0,0],[0.02,0],[0.02,0.01]]}"#,
+    );
+    let mesh = build(&looped).unwrap();
+    assert_eq!(mesh.positions.len(), 96);
+    assert_eq!(mesh.indices.len(), 192);
+    solid(&mesh);
+    for section in mesh.positions.as_chunks::<3>().0 {
+        let delta = Vec3::from_array(section[1]) - Vec3::from_array(section[0]);
+        assert!((delta.length() - 0.02).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn bevel_insets_caps_and_shares_the_middle_ring_at_half_depth() {
+    let plate = |depth| {
+        build(&Shape::Bevel {
+            profile: vec![[0., 0.], [2., 0.], [2., 2.], [0., 2.]],
+            depth,
+            width: 0.5,
+        })
+        .unwrap()
+    };
+    let part = plate(2.);
+    assert_eq!(part.positions[0], [0.5, 0.5, 0.]);
+    assert_eq!(part.positions[4], [0., 0., 0.5]);
+    assert!((solid(&part) - 19. / 3.).abs() < 1e-6);
+    let edge = plate(1.);
+    assert_eq!(edge.positions.len(), 12);
+    assert!((solid(&edge) - 7. / 3.).abs() < 1e-6);
+}
+
+#[test]
+fn rejects_bad_controls_over_budget_patches_ambiguous_frames_and_collapsed_bevels() {
+    let patch = |control_points, u_segments, v_segments| Shape::BezierPatch {
+        control_points,
+        u_segments,
+        v_segments,
+    };
+    assert!(
+        serde_json::from_str::<Shape>(
+            r#"{"kind":"bezier_patch","control_points":[],"u_segments":4,"v_segments":4}"#
+        )
+        .is_err()
+    );
+    let mut invalid = curved_patch();
+    invalid[3][0] = f32::NAN;
+    for part in [
+        patch(invalid, 2, 2),
+        patch(curved_patch(), 1, 2),
+        patch(curved_patch(), 128, 129),
+        patch([[0.; 3]; 16], 2, 2),
+        Shape::Radial {
+            motif: Box::new(patch(curved_patch(), 128, 128)),
+            count: 5,
+            offset: [0.; 3],
+            phase_degrees: 0.,
+        },
+    ] {
+        assert!(build(&part).is_err());
+    }
+    for case in [
+        r#"{"kind":"profile_sweep","profile":[[0,0],[1,0],[0,1]],"path":[[0,0,0],[1,0,0]],"up":[1,0,0]}"#,
+        r#"{"kind":"profile_sweep","profile":[[0,0],[1,0],[0,1]],"path":[[0,0,0],[1,0,0],[0,0,0]],"up":[0,1,0]}"#,
+        r#"{"kind":"profile_sweep","profile":[[0,0],[1,0],[0,1]],"path":[[0,0,0],[0,0,0]],"up":[0,1,0]}"#,
+        r#"{"kind":"bevel","profile":[[0,0],[2,0],[1,1],[2,2],[0,2]],"depth":1,"width":0.1}"#,
+        r#"{"kind":"bevel","profile":[[0,0],[2,0],[2,1],[0,1]],"depth":2,"width":0.6}"#,
+        r#"{"kind":"bevel","profile":[[0,0],[2,0],[2,1],[0,1]],"depth":0.1,"width":0.1}"#,
+    ] {
+        assert!(build(&shape(case)).is_err(), "unexpected success: {case}");
+    }
+}
+
+#[test]
+fn profile_edits_are_previewable_and_undoable_with_stable_identity() {
+    use crate::{Change, Project};
+    let mut project = Project::new(
+        serde_json::from_value(serde_json::json!({
+            "version":1,"id":"dial","name":"Dial","brief":"Hour markers",
+            "parameters":{"rim":0.1},
+            "parts":[{"id":"marker","name":"Marker","shape":{
+                "kind":"bevel","profile":[[0,0],[1,0],[1,1],[0,1]],"depth":1,"width":"$rim"
+            }}]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let base = project.scene().unwrap();
+    let edits = [Change::Set {
+        key: "rim".into(),
+        value: 0.2,
+    }];
+    let preview = project.preview(&edits).unwrap().compile().unwrap();
+    assert_eq!(preview.parts[0].id, base.parts[0].id);
+    assert_ne!(preview.parts[0].mesh, base.parts[0].mesh);
+    assert_eq!(project.revision(), 0);
+    assert!(project.set("rim", 0.6).is_err());
+    project.commit(0, "Widen bevel", &edits).unwrap();
+    assert_eq!(
+        project.scene().unwrap().parts[0].mesh,
+        preview.parts[0].mesh
+    );
+    project.undo().unwrap();
+    assert_eq!(project.scene().unwrap().parts[0].mesh, base.parts[0].mesh);
+}
+
+#[test]
+fn interpolating_does_not_hide_repeated_controls_or_an_ambiguous_up_axis() {
+    for case in [
+        r#"{"kind":"sweep","path":[[0,0,0],[1,0,0],[1,0,0],[1,1,1]],"radius":0.1,"subdivisions":4}"#,
+        r#"{"kind":"profile_sweep","path":[[0,0,0],[1,0,0],[1,1,0],[0,0,0]],"profile":[[0,0],[0.2,0],[0,0.2]],"up":[0,0,1],"subdivisions":4,"closed":true}"#,
+        r#"{"kind":"profile_sweep","path":[[0,0,0],[1,0,0],[1,1,0]],"profile":[[0,0],[0.2,0],[0,0.2]],"up":[1,0,0],"subdivisions":4}"#,
+    ] {
+        assert!(build(&shape(case)).is_err(), "unexpected success: {case}");
+    }
+}

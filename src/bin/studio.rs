@@ -239,8 +239,11 @@ impl Studio {
                     ui.monospace(format!("#{r:02X}{g:02X}{b:02X}"));
                 });
                 ui.label(format!(
-                    "Metallic {:.2}\nRoughness {:.2}",
-                    part.material.metallic, part.material.roughness
+                    "Metallic {:.2}\nRoughness {:.2}\nTransmission {:.2}\nEmission {:.2}\nGrain {:.2}\n{} · {}",
+                    part.material.metallic, part.material.roughness, part.material.transmission,
+                    part.material.emission, part.material.grain,
+                    if part.material.smooth { "Smooth" } else { "Flat" },
+                    if part.material.double_sided { "Two-sided" } else { "One-sided" }
                 ));
             } else {
                 ui.weak("Assembly");

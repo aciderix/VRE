@@ -10,6 +10,8 @@ VRE is a 3D workshop designed for AI agents and human artists. An agent should b
 
 ![The Celestial Relic, Observatory Gate, Stone Guardian, Ancient Automaton and Abandoned Sanctuary rendered by VRE](docs/gallery.png)
 
+[View the five models at full resolution](docs/benchmarks.md) · [Inspect material and lighting controls](docs/beauty.md) · [Project an editable border onto a folded banner](docs/inlay.md)
+
 ## Run VRE
 
 From the repository root with stable Rust installed, open the editable Celestial Relic in [Studio](docs/studio.md).
@@ -21,8 +23,8 @@ cargo run --locked --features studio --bin studio
 For a headless session, render an example and export the same assembly to glTF 2.0.
 
 ```sh
-cargo run --locked -- render examples/automaton.json owl.png
-cargo run --locked -- export examples/automaton.json owl.glb
+cargo run --release --locked -- render examples/automaton.json owl.png examples/automaton.camera.json
+cargo run --release --locked -- export examples/automaton.json owl.glb
 ```
 
 See the [quickstart](docs/quickstart.md) for project edits, camera controls, MCP, critique, depth reconstruction and tests.

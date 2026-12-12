@@ -37,6 +37,10 @@ The [Rust and inference decision](decisions/0001-rust-first-core-and-replaceable
 
 ## M2 Creative tools
 
+**Current implementation.** [Curved patches, oriented profiles, bevels and repeated motifs](geometry.md) extend VCL. An agent can [project, preview and undo a border](inlay.md) on the gate. [Studio lighting and material controls](beauty.md) support close inspection. The [five example assemblies](benchmarks.md) test authored assets, editing and static delivery. [ADR 0003](decisions/0003-editable-ornament-and-surface-review.md) records the distinction between editable geometry, picks and lighting.
+
+**Next checks.** Keep projected marks attached through shape changes, preserve local detail during coarse sculpting and test intersections at joints. Extend material work toward transferable texture maps and review hidden surfaces, contact shadows and finish under several light directions. The visual targets remain subject to artistic review.
+
 - **M2.1 Hybrid geometry.** Combine polygon and subdivision meshes, curves and profiles, parametric features and sculptable volumes or signed distance fields. Test bevels, creases, booleans, symmetry and deformation. Recompute affected dependencies, preserve originals and report conversion settings and approximation errors.
 - **M2.2 Agent-created tools.** Compose existing operations into named, versioned VCL recipes. Declare inputs, capabilities and budgets. Validate and test a recipe on a fixture before reuse. Enforce permissions and quotas during execution.
 - **M2.3 Sketch-to-Geometry.** Project strokes, masks and annotations from a recorded camera onto selected surfaces. Resolve depth and occlusion, cross-check other views and preview an editable curve, cut or relief.

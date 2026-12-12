@@ -4,7 +4,7 @@ VRE runs locally. The Rust CLI, SDK and MCP server share the same project evalua
 
 ![Five examples rendered by VRE](gallery.png)
 
-From left to right, the [Celestial Relic](../examples/relic.json), [Observatory Gate](../examples/gate.json), [Stone Guardian](../examples/guardian.json), [Ancient Automaton](../examples/automaton.json) and [Abandoned Sanctuary](../examples/sanctuary.json) are editable VCL programs. Run `cargo run --locked --example gallery` from the repository root to regenerate this image.
+From left to right, the [Celestial Relic](../examples/relic.json), [Observatory Gate](../examples/gate.json), [Stone Guardian](../examples/guardian.json), [Ancient Automaton](../examples/automaton.json) and [Abandoned Sanctuary](../examples/sanctuary.json) are editable VCL programs. Run `cargo run --release --locked --example gallery` from the repository root to regenerate the strip, [portraits and profile study](benchmarks.md).
 
 ## First session
 
@@ -27,7 +27,7 @@ echo "$d"
 "$v" export "$d/relic.vre" "$d/relic.glb"
 ```
 
-Open the GLB in a glTF 2.0 viewer. Keep the native project to edit it later. The sample edit deepens the raised ornament and narrows the central stone, revealing more of its setting. Check the edges of the stone in the detail view. Seven parts change and the triangle count stays at 25,760. For a comparison of alternative corrections see the [review protocol](review.md).
+Open the GLB in a glTF 2.0 viewer. Keep the native project to edit it later. The sample edit deepens the raised ornament and narrows the central stone, revealing more of its setting. Check the edges of the stone in the detail view. Seven parts change and the triangle count stays at 64,496. For a comparison of alternative corrections see the [review protocol](review.md).
 
 The command `vre open examples/gate.json gate.vre` makes a working copy. A bare VCL file is also a valid input. **Applying an edit, setting a control, undoing or redoing writes project history into the input path.** Keep authored examples unchanged by editing copies. Creation commands require a new destination. Render and export commands replace their named outputs. Use one writer per project.
 
@@ -78,12 +78,13 @@ target/debug/vre source garden.vre edited.json
 | `turntable PROJECT orbit.png` | Twelve shaded views at 30° intervals with constant magnification. |
 | `pick PROJECT 384 344` | Visible part, triangle, world position and normal at a pixel. |
 | `stroke PROJECT 384 344 0.02 0.001` | Proposed edit displacing vertices near the hit along its normal. Redirect to JSON and preview before applying. |
+| `inlay PROJECT examples/inlay.json` | Propose an editable [raised trim](inlay.md) along a visible pixel path on the gate. |
 | `fit PROJECT examples/fit.json` | A coarse-to-fine search for the jewel radius, with silhouette overlap before and after. Put the returned changes in a revisioned edit. |
 | `explore PROJECT examples/search.json` | Up to eight independent parameter variants at fixed cameras. Review the [comparison metrics](review.md) before selecting a candidate. |
 | `lod PROJECT light.vre 0.4` | A separate project with reduced tessellation. The ratio is a target. Explicit surfaces, controls and repetition counts remain intact. |
 | `age PROJECT examples/aging.json` | Proposed material edits for the [sanctuary](aging.md), based on rain exposure and dampness. |
 
-Camera JSON accepts width and height from 1 to 2048 pixels, yaw and pitch in degrees, zoom, optional target and vertical span in metres. Modes are `shaded`, `clay`, `silhouette`, `wireframe`, `depth`, `normals` and `ids`. Pixel coordinates start at the upper left. Pass the same camera file as the final argument to render, pick and stroke. Strokes act on existing vertices in the selected component. Subdivide coarse faces before making a small mark. See [delivery](delivery.md) for UVs, baking and GLB round trips.
+Camera JSON accepts width and height from 1 to 2048 pixels, yaw and pitch in degrees, zoom, optional target and vertical span in metres. Modes are `shaded`, [`beauty`](beauty.md), `clay`, `silhouette`, `wireframe`, `depth`, `normals` and `ids`. Pixel coordinates start at the upper left. Pass the same camera file as the final argument to render, pick and stroke. Strokes act on existing vertices in the selected component. Subdivide coarse faces before making a small mark. See [delivery](delivery.md) for UVs, baking and GLB round trips.
 
 ## Reconstruct from measured or estimated depth
 

@@ -14,7 +14,7 @@ fn intersects(a: DVec2, b: DVec2, c: DVec2, d: DVec2) -> bool {
 
 /// Work in f64 for predicates on supplied f32 vertices. A repeated closing
 /// point would introduce a zero-length edge, so closure is always implicit.
-fn contour(input: &[[f32; 2]]) -> Result<Vec<DVec2>, String> {
+pub(super) fn contour(input: &[[f32; 2]]) -> Result<Vec<DVec2>, String> {
     let n = input.len();
     if !(3..=256).contains(&n) {
         return Err("profile requires 3..=256 points".into());
@@ -61,6 +61,12 @@ pub(super) fn extrude(profile: &[[f32; 2]], depth: f32, limit: usize) -> Result<
     let top = n as u32;
     bridge(&mut mesh, 0, top, top, false, false);
 
+    cap(&mut mesh, &pts, top)?;
+    Ok(mesh)
+}
+
+pub(super) fn cap(mesh: &mut Mesh, pts: &[DVec2], top: u32) -> Result<(), String> {
+    let n = pts.len();
     // Clip ears of the polygon. An ear whose diagonal passes through
     // another vertex must be skipped to keep both caps fully triangulated.
     let mut ring: Vec<usize> = (0..n).collect();
@@ -89,6 +95,57 @@ pub(super) fn extrude(profile: &[[f32; 2]], depth: f32, limit: usize) -> Result<
         }
         ring.remove(ear.ok_or("cannot triangulate profile")?);
     }
+    Ok(())
+}
+
+pub(super) fn bevel(
+    profile: &[[f32; 2]],
+    depth: f32,
+    width: f32,
+    limit: usize,
+) -> Result<Mesh, String> {
+    positive(depth, "depth")?;
+    positive(width, "width")?;
+    if width > depth * 0.5 {
+        return Err("bevel width exceeds half the depth".into());
+    }
+    let pts = contour(profile)?;
+    let n = pts.len();
+    let mut inner = Vec::with_capacity(n);
+    for i in 0..n {
+        let p = pts[i];
+        let a = (p - pts[(i + n - 1) % n]).normalize();
+        let b = (pts[(i + 1) % n] - p).normalize();
+        if a.perp_dot(b) <= 0.0 {
+            return Err("bevel needs a strictly convex profile".into());
+        }
+        // Intersect the inward-shifted edges on the angle bisector.
+        let offset = (a + b).perp() * (f64::from(width) / (1.0 + a.dot(b)));
+        inner.push((p + offset).as_vec2().as_dvec2());
+    }
+    for i in 0..n {
+        let j = (i + 1) % n;
+        if !inner[i].is_finite() || (inner[j] - inner[i]).dot(pts[j] - pts[i]) <= 0.0 {
+            return Err("bevel width collapses a profile edge".into());
+        }
+    }
+    let mut rings = vec![(&inner, 0.0), (&pts, width)];
+    if depth - width > width {
+        rings.push((&pts, depth - width));
+    }
+    rings.push((&inner, depth));
+    let vertices = n * rings.len();
+    let mut mesh = reserve(vertices, 2 * vertices - 4, limit)?;
+    let stride = n as u32;
+    for (points, z) in rings {
+        let start = mesh.positions.len() as u32;
+        mesh.positions
+            .extend(points.iter().map(|p| [p.x as f32, p.y as f32, z]));
+        if start > 0 {
+            bridge(&mut mesh, start - stride, start, stride, false, false);
+        }
+    }
+    cap(&mut mesh, &inner, vertices as u32 - stride)?;
     Ok(mesh)
 }
 
