@@ -1,0 +1,81 @@
+//! Shared VRE adapters and edit API.
+pub mod aging;
+pub mod annotation;
+pub mod delivery;
+pub mod fit;
+pub mod library;
+pub mod lod;
+pub mod reconstruction;
+pub mod render;
+pub mod review;
+
+pub fn relic() -> Result<vre_core::Project, String> {
+    vre_core::Project::new(
+        serde_json::from_str(include_str!("../examples/relic.json")).map_err(|e| e.to_string())?,
+    )
+}
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use vre_core::{Change, Project, Scene};
+
+/// One atomic edit against a known project revision.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Edit {
+    pub revision: u64,
+    pub label: String,
+    pub changes: Vec<Change>,
+}
+
+impl Edit {
+    pub fn preview(&self, project: &Project) -> Result<Scene, String> {
+        let mut copy = project.clone();
+        self.commit(&mut copy)?;
+        copy.scene()
+    }
+    pub fn commit(&self, project: &mut Project) -> Result<(), String> {
+        project.commit(self.revision, &self.label, &self.changes)
+    }
+}
+
+pub fn summary(project: &Project) -> Value {
+    let doc = project.document();
+    json!({"revision":project.revision(),"can_undo":project.can_undo(),"can_redo":project.can_redo(),"id":doc.id,"name":doc.name,"brief":doc.brief,"parameters":doc.parameters,"parts":doc.parts.len()})
+}
+pub fn inspect(project: &Project) -> Result<Value, String> {
+    let mut report = delivery::inspect(&project.scene()?);
+    report["project"] = summary(project);
+    report["provenance"] = json!(project.document().provenance);
+    Ok(report)
+}
+pub fn diff(before: &Scene, after: &Scene) -> Value {
+    let changed: Vec<_> = after
+        .parts
+        .iter()
+        .filter(|part| !before.parts.contains(part))
+        .map(|part| &part.id)
+        .collect();
+    let removed: Vec<_> = before
+        .parts
+        .iter()
+        .filter(|part| !after.parts.iter().any(|other| part.id == other.id))
+        .map(|part| &part.id)
+        .collect();
+    json!({"changed":changed,"removed":removed,"brief_changed":before.brief!=after.brief,"triangles":after.parts.iter().filter_map(|p|p.mesh.as_ref()).map(|m|m.indices.len()).sum::<usize>()})
+}
+
+pub fn schemas() -> Value {
+    json!({
+        "vcl":schemars::schema_for!(vre_core::Document),
+        "shape":schemars::schema_for!(vre_core::geometry::Shape),
+        "edit":schemars::schema_for!(Edit),
+        "camera":schemars::schema_for!(render::Camera),
+        "aging":schemars::schema_for!(aging::Aging),
+        "search":schemars::schema_for!(review::Search),
+        "goal":schemars::schema_for!(fit::Goal),
+        "card":schemars::schema_for!(library::Card),
+        "capture":schemars::schema_for!(reconstruction::Capture)
+    })
+}

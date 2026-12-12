@@ -26,6 +26,12 @@ Before creating geometry, an agent should be able to define or extract a brief c
 
 The brief should remain attached to the asset. It becomes a source of context for later critique and refinement.
 
+### Art direction from a part to a world
+
+Record required shapes, forbidden choices and areas where the agent may explore freely. For the Observatory Gate, a brief might require deep radial cuts above the opening, reserve metal for the focal point and exclude repeating emblems on the piers. Check those constraints in the blockout and again after detail passes.
+
+At scene scale, define common proportions, materials, motifs, environmental conditions and historical events. Allow documented local exceptions. In the Abandoned Sanctuary, a repaired stair can use a newer stone while retaining the original course height. Trace each exception to its location, rationale and revision.
+
 ## 3. Design language and shape hierarchy
 
 VRE should expose controls that correspond to artistic intent.
@@ -99,6 +105,12 @@ Every conversion should record:
 
 A point cloud or Gaussian scene representation may support reconstruction preview, but should not be silently treated as a finished, editable mesh.
 
+### Sketch-to-Geometry
+
+Store the original stroke with its camera, scene revision, intended surface and mask. Cast rays through the drawing and check visibility against that surface. Split the stroke at occlusions, flag ambiguous depth and request another view where needed. Additional views constrain the same 3D feature. Keep the correspondence available for revision.
+
+On the Observatory Gate, preview a projected band as a curve with adjustable relief depth and width. Inspect it from the side for drift or unintended penetration. Keep hidden faces protected and require a new projection if the target has changed since capture.
+
 ## 6. Sculpting as an expressive system
 
 Sculpting must support more than generic add/subtract/smooth brushes.
@@ -120,6 +132,12 @@ Candidate brush and field operations:
 Brushes should expose meaningful parameters such as radius, falloff, strength, spacing, orientation, symmetry, and target representation.
 
 Where a sculpt is semantically tied to a component, preserve that identity through remeshing and refinement where possible.
+
+### Multiresolution editing
+
+Use coarse levels for proportions, intermediate levels for anatomy and fine levels for carving. Preserve the correspondence between resolutions, protected regions and source geometry. Before remeshing, preview any loss of correspondence and retain the original. Report regions where a detail transfer failed.
+
+For the Stone Guardian, broaden the shoulders at coarse resolution and verify at close range that protected facial carving survives. Compare silhouette, normals and mask boundaries after conversion to the delivery mesh.
 
 ## 7. Designed detail operations
 
@@ -233,6 +251,12 @@ A visual critique should refer to concrete regions and properties. For example:
 
 The agent should then be able to target the relevant part or region and apply a specific refinement.
 
+### Autonomous critique and visual causality
+
+Run separate critiques of composition, construction, material response and delivery. Each finding should cite a camera, region, observed defect, hypothesis and proposed test. Preserve disagreements for the artist. Stop on acceptance, exhaustion of the agreed budget or lack of improvement. Keep the best reviewed revision available.
+
+If a carving disappears, hold the camera fixed. Vary light direction, then restore it and vary roughness, then restore both and vary groove depth. Compare each intervention against the same baseline. Test the most promising explanation in another view and report interactions or unresolved alternatives. A scene dependency alone cannot establish the visual cause.
+
 ## 12. Creative exploration
 
 VRE should support branching design alternatives:
@@ -245,6 +269,8 @@ VRE should support branching design alternatives:
 - side-by-side previews.
 
 A variant must remain editable and traceable to its parent state. The agent should be able to merge a promising component from one branch into another without replacing the whole asset.
+
+For parallel exploration, give each branch a distinct hypothesis, common parent revision and bounded budget. For the Ancient Automaton, compare a low, broad assembly with a tall, suspended one under identical cameras. Review silhouette and joint clearance before ornament. Save rejection reasons in project memory. Merge a selected part only after checking references, attachment points and conflicts with intervening edits.
 
 ## 13. Asset quality contract
 

@@ -1,0 +1,211 @@
+//! Orthographic projection and two-sided triangle rasterization, shared by
+//! diagnostic captures, exact picking and the directional shadow map.
+use glam::{Vec2, Vec3};
+use vre_core::Scene;
+
+use super::Camera;
+
+#[derive(Clone, Copy)]
+pub(super) struct View {
+    pub width: u32,
+    pub height: u32,
+    pub center: Vec3,
+    pub scale: f32,
+    pub right: Vec3,
+    pub up: Vec3,
+    pub eye: Vec3,
+    pub near: f32,
+    pub far: f32,
+}
+
+impl View {
+    pub fn new(scene: &Scene, camera: &Camera) -> Result<Self, String> {
+        let (sy, cy) = camera.yaw.to_radians().sin_cos();
+        let (sp, cp) = camera.pitch.to_radians().sin_cos();
+        let right = Vec3::new(cy, 0., -sy);
+        let eye = Vec3::new(sy * cp, sp, cy * cp);
+        let mut view = Self {
+            right,
+            eye,
+            up: eye.cross(right),
+            width: camera.width,
+            height: camera.height,
+            center: Vec3::ZERO,
+            scale: 1.,
+            near: 0.,
+            far: 0.,
+        };
+        let mut lo = Vec3::splat(f32::INFINITY);
+        let mut hi = -lo;
+        for mesh in scene.parts.iter().filter_map(|p| p.mesh.as_ref()) {
+            for &xyz in &mesh.positions {
+                let v = view.to_view(Vec3::from(xyz));
+                if !v.is_finite() {
+                    return Err("cannot project nonfinite geometry".into());
+                }
+                lo = lo.min(v);
+                hi = hi.max(v);
+            }
+        }
+        let size = hi - lo;
+        if !size.is_finite() || size.max_element() <= 0. {
+            return Err("a render needs geometry with nonzero extent".into());
+        }
+        let aspect = camera.width as f32 / camera.height as f32;
+        let span = camera.span.unwrap_or(1.12 * size.y.max(size.x / aspect));
+        view.scale = camera.height as f32 * camera.zoom / span;
+        view.center = camera
+            .target
+            .map(Vec3::from)
+            .unwrap_or_else(|| view.to_world((hi + lo) * 0.5));
+        view.near = hi.z - view.center.dot(eye);
+        view.far = lo.z - view.center.dot(eye);
+        if !view.scale.is_finite() || view.scale <= 0. || !view.center.is_finite() {
+            return Err("invalid camera framing".into());
+        }
+        Ok(view)
+    }
+
+    pub fn to_world(self, p: Vec3) -> Vec3 {
+        p.x * self.right + p.y * self.up + p.z * self.eye
+    }
+
+    pub fn to_view(self, p: Vec3) -> Vec3 {
+        Vec3::new(p.dot(self.right), p.dot(self.up), p.dot(self.eye))
+    }
+
+    /// Z remains in metres relative to the target, increasing toward the eye.
+    pub fn project(self, world: Vec3) -> Vec3 {
+        let p = self.to_view(world - self.center);
+        Vec3::new(
+            self.width as f32 * 0.5 + p.x * self.scale,
+            self.height as f32 * 0.5 - p.y * self.scale,
+            p.z,
+        )
+    }
+
+    pub fn unproject(self, x: u32, y: u32, depth: f32) -> Vec3 {
+        let px = x as f32 + 0.5 - self.width as f32 * 0.5;
+        let py = self.height as f32 * 0.5 - (y as f32 + 0.5);
+        self.center + self.to_world(Vec3::new(px / self.scale, py / self.scale, depth))
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Hit {
+    pub face: u32,
+    pub depth: f32,
+    pub edge: bool,
+}
+
+impl Hit {
+    pub fn visible(self) -> bool {
+        self.depth.is_finite()
+    }
+}
+
+pub(super) struct Face {
+    pub part: usize,
+    pub triangle: usize,
+    pub normal: Vec3,
+}
+
+pub(super) struct Raster {
+    pub view: View,
+    pub hits: Vec<Hit>,
+    pub faces: Vec<Face>,
+}
+
+impl Raster {
+    pub fn new(scene: &Scene, view: View) -> Result<Self, String> {
+        let empty = Hit {
+            face: 0,
+            depth: f32::NEG_INFINITY,
+            edge: false,
+        };
+        let mut raster = Self {
+            view,
+            hits: vec![empty; (view.width * view.height) as usize],
+            faces: vec![],
+        };
+        // A triangle count alone does not bound work on overlapping full-screen faces.
+        let mut budget = 128_000_000u64;
+        for (part, object) in scene.parts.iter().enumerate() {
+            let Some(mesh) = &object.mesh else { continue };
+            let vertices: Vec<_> = mesh
+                .positions
+                .iter()
+                .map(|&xyz| view.project(xyz.into()))
+                .collect();
+            for (triangle, &indices) in mesh.indices.iter().enumerate() {
+                let [i, j, k] = indices.map(|i| i as usize);
+                if i.max(j).max(k) >= vertices.len() {
+                    return Err(format!("invalid triangle {triangle} in part {}", object.id));
+                }
+                let [a, b, c] = [vertices[i], vertices[j], vertices[k]];
+                let [p, q, r] = [i, j, k].map(|idx| Vec3::from(mesh.positions[idx]));
+                let normal = (q - p).cross(r - p).normalize_or_zero();
+                let face = Face {
+                    part,
+                    triangle,
+                    normal,
+                };
+                raster.draw([a, b, c], face, &mut budget)?;
+            }
+        }
+        Ok(raster)
+    }
+
+    fn draw(&mut self, [a, b, c]: [Vec3; 3], face: Face, budget: &mut u64) -> Result<(), String> {
+        let lo = a.min(b).min(c).truncate().floor().max(Vec2::ZERO);
+        let hi = a
+            .max(b)
+            .max(c)
+            .truncate()
+            .ceil()
+            .min(Vec2::new(self.view.width as f32, self.view.height as f32));
+        if lo.x >= hi.x || lo.y >= hi.y {
+            return Ok(());
+        }
+        let [x0, y0] = lo.as_uvec2().to_array();
+        let [x1, y1] = hi.as_uvec2().to_array();
+        let area = (b - a).truncate().perp_dot((c - a).truncate());
+        if !area.is_finite() {
+            return Err("projection overflow, reduce zoom or increase span".into());
+        }
+        if area.abs() < 1e-8 {
+            return Ok(());
+        }
+        *budget = budget
+            .checked_sub(u64::from((y1 - y0) * (x1 - x0)))
+            .ok_or("raster work limit exceeded, reduce resolution or overlapping geometry")?;
+
+        // Barycentric coordinates are affine in screen space. Their gradient
+        // lengths give the scale needed for a constant pixel wire width.
+        let dx = Vec3::new(b.y - c.y, c.y - a.y, a.y - b.y) / area;
+        let dy = Vec3::new(c.x - b.x, a.x - c.x, b.x - a.x) / area;
+        let border = Vec3::new(dx.x.hypot(dy.x), dx.y.hypot(dy.y), dx.z.hypot(dy.z)) * 0.64;
+        let z = Vec3::new(a.z, b.z, c.z);
+        let idx = self.faces.len() as u32;
+        self.faces.push(face);
+        for y in y0..y1 {
+            let row = Vec3::X + dy * (y as f32 + 0.5 - a.y);
+            for x in x0..x1 {
+                let weights = row + dx * (x as f32 + 0.5 - a.x);
+                if weights.min_element() < -1e-6 {
+                    continue;
+                }
+                let depth = weights.dot(z);
+                let old = &mut self.hits[(y * self.view.width + x) as usize];
+                if depth > old.depth {
+                    *old = Hit {
+                        face: idx,
+                        depth,
+                        edge: weights.cmplt(border).any(),
+                    };
+                }
+            }
+        }
+        Ok(())
+    }
+}

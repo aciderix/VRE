@@ -1,0 +1,184 @@
+//! Strict round trip for VRE's static GLB profile. Re-encode the recovered
+//! scene before accepting it, so hidden transforms, unsupported channels or
+//! corrupt offsets cannot be silently ignored.
+
+use super::{STRIDE, glb};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use vre_core::{Document, Material, Mesh, Part, Scene};
+
+const PROFILE: &str = "expected a static GLB produced by this version of VRE";
+
+#[derive(Deserialize)]
+struct Descriptor {
+    scenes: [Named; 1],
+    nodes: Vec<Named>,
+    meshes: Vec<Value>,
+    materials: Vec<Value>,
+    #[serde(rename = "bufferViews")]
+    views: Vec<View>,
+}
+
+#[derive(Deserialize)]
+struct Named {
+    extras: Identity,
+    name: String,
+    #[serde(default)]
+    mesh: Option<usize>,
+    #[serde(default)]
+    children: Vec<usize>,
+}
+
+#[derive(Deserialize)]
+struct Identity {
+    vre_id: String,
+}
+
+#[derive(Deserialize)]
+struct View {
+    #[serde(rename = "byteLength")]
+    size: usize,
+}
+
+fn chunk<'a>(input: &mut &'a [u8], tag: &[u8; 4]) -> Result<&'a [u8], String> {
+    let (header, bytes) = input.split_at_checked(8).ok_or("truncated GLB header")?;
+    if &header[4..] != tag {
+        return Err(PROFILE.into());
+    }
+    let size = u32::from_le_bytes(header[..4].try_into().unwrap()) as usize;
+    let (data, tail) = bytes.split_at_checked(size).ok_or("truncated GLB chunk")?;
+    *input = tail;
+    Ok(data)
+}
+
+fn read_mesh(bytes: &[u8], remaining: &mut usize) -> Result<Mesh, String> {
+    const FACE: usize = 3 * STRIDE;
+    if !bytes.len().is_multiple_of(FACE) || bytes.len() / FACE > 150_000 {
+        return Err("unsupported triangle data or part exceeds 150000 faces".into());
+    }
+    let mut positions = Vec::new();
+    let mut indices = Vec::new();
+    for triangle in bytes.as_chunks::<FACE>().0 {
+        let mut face = [0; 3];
+        for (i, vertex) in triangle.as_chunks::<STRIDE>().0.iter().enumerate() {
+            let at =
+                |offset: usize| f32::from_le_bytes(vertex[offset..offset + 4].try_into().unwrap());
+            let id = at(32);
+            if !(0.0..*remaining as f32).contains(&id) || id.fract() != 0.0 {
+                return Err("invalid VRE source vertex or scene exceeds 500000 vertices".into());
+            }
+            let index = id as usize;
+            if index >= positions.len() {
+                positions.resize(index + 1, None);
+            }
+            positions[index] = Some([at(0), at(4), at(8)]);
+            face[i] = index as u32;
+        }
+        indices.push(face);
+    }
+    *remaining -= positions.len();
+    let positions = positions
+        .into_iter()
+        .collect::<Option<_>>()
+        .ok_or("missing source vertices")?;
+    Ok(Mesh { positions, indices })
+}
+
+impl Descriptor {
+    fn decode(self, mut binary: &[u8]) -> Result<Scene, String> {
+        if self.nodes.len() > 256 || self.materials.len() > 256 {
+            return Err("too many GLB nodes or materials".into());
+        }
+        let mut parents = vec![None; self.nodes.len()];
+        for node in &self.nodes {
+            for &i in &node.children {
+                let parent = parents.get_mut(i).ok_or("invalid child node")?;
+                if parent.is_some() {
+                    return Err("GLB node has multiple parents".into());
+                }
+                *parent = Some(node.extras.vre_id.clone());
+            }
+        }
+        let mut remaining = 500_000;
+        let mut parts = Vec::new();
+        for (node, parent) in self.nodes.into_iter().zip(parents) {
+            let mut part = Part {
+                id: node.extras.vre_id,
+                name: node.name,
+                parent,
+                material: Material::default(),
+                mesh: None,
+            };
+            if let Some(i) = node.mesh {
+                let size = self.views.get(i).ok_or(PROFILE)?.size;
+                let (data, rest) = binary.split_at_checked(size).ok_or("truncated GLB mesh")?;
+                binary = rest;
+                part.mesh = Some(read_mesh(data, &mut remaining)?);
+                let primitive = &self.meshes.get(i).ok_or(PROFILE)?["primitives"][0];
+                let key = primitive["material"].as_u64().ok_or(PROFILE)? as usize;
+                let mat = self.materials.get(key).ok_or(PROFILE)?;
+                let pbr = &mat["pbrMetallicRoughness"];
+                part.material = Material {
+                    color: serde_json::from_value(mat["extras"]["vre_srgb"].clone())
+                        .map_err(|_| PROFILE)?,
+                    metallic: pbr["metallicFactor"].as_f64().ok_or(PROFILE)? as f32,
+                    roughness: pbr["roughnessFactor"].as_f64().ok_or(PROFILE)? as f32,
+                };
+            }
+            parts.push(part);
+        }
+        let [scene] = self.scenes;
+        Ok(Scene {
+            id: scene.extras.vre_id,
+            name: scene.name,
+            brief: String::new(),
+            parts,
+        })
+    }
+}
+
+/// Restore a new editable document with one static surface per delivered mesh.
+/// This profile intentionally has no external references, animation or scripts.
+pub fn import_glb(bytes: &[u8]) -> Result<Document, String> {
+    if bytes.len() > 64 * 1024 * 1024 || bytes.get(..8) != Some(b"glTF\x02\0\0\0") {
+        return Err("expected GLB 2.0, up to 64 MiB".into());
+    }
+    let mut body = bytes.get(12..).ok_or(PROFILE)?;
+    let json = chunk(&mut body, b"JSON")?;
+    let binary = chunk(&mut body, b"BIN\0")?;
+    if !body.is_empty() || json.len() > 2 * 1024 * 1024 {
+        return Err(PROFILE.into());
+    }
+    let descriptor: Descriptor =
+        serde_json::from_slice(json).map_err(|e| format!("{PROFILE}: {e}"))?;
+    let scene = descriptor.decode(binary)?;
+    if glb(&scene)? != bytes {
+        return Err(format!("{PROFILE}, file changed or corrupt"));
+    }
+
+    let mut document = Document {
+        version: 1,
+        id: scene.id,
+        name: scene.name,
+        brief: String::new(),
+        provenance: Some(json!({"kind":"imported", "format":"VRE GLB 2.0"})),
+        parameters: Default::default(),
+        materials: Default::default(),
+        recipes: Default::default(),
+        parts: Vec::new(),
+    };
+    for part in scene.parts {
+        let mut node = json!({"id":part.id,"name":part.name,"parent":part.parent});
+        if let Some(mesh) = part.mesh {
+            document.materials.insert(part.id.clone(), part.material);
+            node["material"] = json!(part.id);
+            node["shape"] =
+                json!({"kind":"surface","positions":mesh.positions,"indices":mesh.indices});
+        }
+        document
+            .parts
+            .push(serde_json::from_value(node).map_err(|e| e.to_string())?);
+    }
+    document.compile()?;
+    Ok(document)
+}

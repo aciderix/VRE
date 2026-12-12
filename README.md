@@ -2,69 +2,46 @@
 
 **An AI-native environment for 3D reconstruction, creation, and artistic refinement.**
 
-VRE is a Rust-first 3D environment designed around a different assumption: **AI agents are not occasional assistants inside a human-oriented 3D editor. They are first-class creators, and the environment should be designed around the way they reason, plan, inspect, and iterate.**
+VRE is a 3D workshop designed for AI agents and human artists. An agent should be able to work from a brief or visual references, build an object from named parts, inspect the result from several angles, correct a flaw and deliver a usable asset. The artist directs the work and can review or revise individual decisions.
 
-The goal is not to generate another primitive mesh with a procedural material. VRE aims to give agents the tools and feedback loops needed to create detailed, coherent, art-directed assets and complete scenes: objects with considered silhouettes, layered construction, believable geometry, intentional surface details, strong materials, and production-ready topology.
-
-> **Design thesis:** do not make an AI imitate a person clicking through a traditional 3D application. Give it a 3D workshop whose concepts, operations, feedback, and internal data are native to AI-driven creation.
-
-VRE is currently at the **architecture and project-definition stage**. The capabilities described below are design goals, not claims that a working application already exists.
+**Status — early Rust prototype.** Start with the [quickstart](docs/quickstart.md) for supported commands and current limitations. The capabilities below describe the product direction. The [roadmap](docs/roadmap.md) defines how to test each milestone.
 
 ---
 
-## Why VRE?
+![The Celestial Relic, Observatory Gate, Stone Guardian, Ancient Automaton and Abandoned Sanctuary rendered by VRE](docs/gallery.png)
 
-Most 3D applications were designed for people manipulating viewports, menus, brushes, and panels. Exposing those interfaces to an AI through scripts or a thin tool layer is useful, but it does not solve the deeper problem:
+## Run VRE
 
-- A model is asked to translate artistic intent into long sequences of low-level UI actions.
-- The application exposes implementation details rather than meaningful creative operations.
-- The agent often receives too little structured information about the scene and too little useful feedback about the result.
-- Complex assets are reduced to a few primitives, noisy displacement, or textures that imitate detail without creating convincing geometry.
-- Reconstruction tools may produce depth maps, point clouds, splats, or plausible-looking surfaces without producing a clean, editable, semantically organized asset.
-- Iteration is fragile: agents need to understand what changed, what failed, what remains uncertain, and how to improve the result.
+From the repository root with stable Rust installed, open the editable Celestial Relic in [Studio](docs/studio.md).
 
-VRE is intended to address the whole loop: **understand → design → build → inspect → critique → refine → validate → export**.
+```sh
+cargo run --locked --features studio --bin studio
+```
 
-## Two engines, one creative environment
+For a headless session, render an example and export the same assembly to glTF 2.0.
 
-VRE combines two deeply integrated capabilities.
+```sh
+cargo run --locked -- render examples/automaton.json owl.png
+cargo run --locked -- export examples/automaton.json owl.glb
+```
 
-### 1. Reconstruction Engine — understand visual references
+See the [quickstart](docs/quickstart.md) for project edits, camera controls, MCP, critique, depth reconstruction and tests.
 
-Turn one or more images, a video, or a set of references into a structured and editable 3D interpretation.
+## What should the first agent build?
 
-The reconstruction pipeline should be able to:
+The **Celestial Relic** is the first test. An agent should be able to change a ring's proportions while keeping its ornament aligned, inspect the silhouette and relief, undo the change and export the selected revision as a GLB. This small project tests the entire creative loop.
 
-- identify objects, components, materials, and spatial relationships;
-- estimate camera parameters, relative or metric depth, and 3D structure;
-- fuse multiple views while keeping track of which observations support each part;
-- distinguish directly observed geometry from inferred, occluded, and creatively completed regions;
-- represent an environment as a semantic scene graph, not merely a point cloud;
-- ask for the most useful additional view when uncertainty is too high.
+The **VRE Creative Language (VCL)** expresses construction as typed declarations with named parameters and dependencies. The VCL compiler in Rust translates these declarations into the same geometry operations used by the other interfaces. The first representation uses versioned JSON. The [VCL decision](docs/decisions/0002-vcl-and-inspection.md) describes the boundary and open questions.
 
-A single image cannot reveal every hidden surface. VRE must preserve that uncertainty instead of presenting guesses as facts.
+## Two engines, one editable project
 
-### 2. Authoring Engine — create and refine with artistic intent
+**Reconstruction** starts from images or video. It should identify objects, estimate camera positions and depth, combine views and link each reconstructed region to the available evidence. A single image leaves hidden surfaces uncertain. The agent should be able to request a better view or mark an invented completion explicitly.
 
-Create assets from a brief or refine reconstructed assets into deliberate artistic work.
-
-The authoring pipeline should support:
-
-- blockout and proportion design;
-- silhouette refinement and shape-language control;
-- semantic part construction and layered assemblies;
-- hard-surface modeling and organic sculpting;
-- curves, ornamental patterns, engraved details, panel lines, seams, bevels, folds, and surface wear;
-- hybrid geometry representations, rather than forcing every task into one mesh type;
-- materials, UVs, retopology, baking, LODs, collision proxies, and export.
-
-These are not separate products. Reconstruction provides structure and evidence; authoring turns that structure into a designed, refined asset.
+**Authoring** starts from a brief, a reconstructed asset or both. It should give the agent control over proportions, silhouette, assembly, sculpting, materials and production geometry. A sculpted body, curve-based border and parametric ornament can belong to the same object. Each remains individually editable.
 
 ## Artistic quality is a core requirement
 
-VRE should not define success as “the object is recognizable” or “the output contains a mesh.”
-
-A strong result needs several levels of intention:
+Review the result at several scales and keep artistic judgments separate from technical checks.
 
 | Level | What VRE must help an agent control |
 |---|---|
@@ -75,93 +52,33 @@ A strong result needs several levels of intention:
 | **Surface** | Material identity, roughness, metallic response, color variation, and texture scale |
 | **Production** | Topology, UVs, normals, baking, LODs, collisions, and export validation |
 
-Detail should be designed at the appropriate scale. Texture must not be used to fake geometry that changes the silhouette or needs to hold up in close-up renders. Random noise is not a substitute for authored detail.
+Use real geometry for details that affect silhouette, shadow or close-up readability. Check the result under different lighting and at the intended viewing distance.
 
-## Built for agents from the data model outward
+## One core for agents and artists
 
-VRE should expose a stable, typed, discoverable API through:
+The Rust core owns the project, scene, operations and geometry. Vision models should connect through replaceable adapters so that part IDs, provenance, uncertainty and history remain independent of the model that produced an observation.
 
-- **MCP** for model-facing tools and resources;
-- a **headless CLI** for deterministic automation and scripting;
-- a **Rust SDK** for integrations and higher-level agent workflows;
-- a native desktop application for visual review, art direction, and human intervention.
+The CLI supports headless automation. MCP is the interface for agent tools and project resources. The Rust SDK and VRE Studio should use the same domain operations. An artist should be able to inspect what an agent changed, compare revisions, undo an edit or approve a result.
 
-The agent interface is not an afterthought. It shapes the underlying architecture.
+## Technology direction
 
-A typical interaction should look conceptually like this:
-
-1. Ask VRE to inspect the project and return a compact scene summary.
-2. Provide a visual brief and reference images.
-3. Ask VRE to identify the main parts and propose a construction plan.
-4. Review the plan and its uncertainty before applying it.
-5. Build and refine parts through semantic operations.
-6. Request diagnostic views and structured quality reports.
-7. Make targeted changes, compare revisions, and validate the final asset.
-8. Export the asset and its scene metadata.
-
-Agents should be able to inspect before acting, preview risky changes, apply reversible operations, and receive concise results with stable object identifiers.
-
-## Rust-first architecture
-
-Rust is the language of the application core, scene model, geometry orchestration, operation system, CLI, agent interfaces, storage, validation, and desktop host.
-
-The initial architecture should not require every machine-learning model to be reimplemented in Rust. Vision and reconstruction models can run behind isolated, replaceable adapters (for example, ONNX Runtime, an external executable, or a dedicated inference worker). This preserves a Rust-first product without delaying the project by rebuilding every research model.
-
-The intended separation is:
-
-```text
-AI agents / human artists
-          |
-   MCP · CLI · Rust SDK
-          |
-   Agent-facing operation layer
-          |
-  Project + semantic scene graph
-          |
-  ------------------------------------------------
-  Reconstruction | Geometry | Sculpt | Materials
-  Pipeline       | Core     | Engine | and UVs
-  ------------------------------------------------
-          |
-  Inspection · Rendering · Validation · History
-          |
-  glTF / GLB · scene package · other formats
-```
-
-See [Architecture](docs/architecture.md) for the proposed Rust workspace and subsystem boundaries.
-
-## Core design principles
-
-1. **Intent before clicks.** Expose high-level, meaningful creative operations, not only low-level UI automation.
-2. **Hybrid geometry.** Use meshes, subdivision surfaces, SDF/volumes, curves, parametric features, and point-based representations where each is strongest.
-3. **Semantic structure.** Assets and scenes must retain meaningful parts, relationships, and stable identities.
-4. **Inspectability.** Every important operation should be explainable, previewable, and measurable.
-5. **Explicit uncertainty.** Observed, inferred, and artistically invented content must remain distinguishable.
-6. **Iterative artistry.** Silhouette, proportions, construction, detail, and materials must be refined in repeatable passes.
-7. **Reversible operations.** Changes should be recorded, diffable, undoable, and reproducible where practical.
-8. **Replaceable intelligence.** Models and external reconstruction tools are adapters, not the owners of the project format.
-9. **Interoperability.** VRE should create editable native projects and export assets to established formats.
-10. **Human and agent collaboration.** The desktop interface remains valuable, but it must not be required for automation.
-
-## Proposed technology direction
-
-These are initial architectural choices to validate with prototypes, not immutable dependencies.
+The Rust core, replaceable inference boundary and initial VCL approach are recorded decisions. The specific renderer, geometry libraries, model integrations and full VCL grammar are open research choices.
 
 | Area | Initial direction |
 |---|---|
 | Language and core | Rust workspace |
-| Desktop viewport | wgpu-based renderer, with a Rust-native UI layer |
+| Inspection and desktop | Deterministic CPU views first, then evaluate wgpu for an interactive viewport |
 | Automation | MCP server, CLI, Rust SDK |
-| Data contracts | Versioned schemas and typed operations |
+| Data contracts | Versioned JSON VCL and shared typed operations |
 | Project storage | Versioned project manifest, scene data, geometry assets, references, previews, and operation history |
 | Geometry | Separate mesh, curve, volume/SDF, and procedural subsystems |
 | Vision inference | Replaceable model adapters and isolated workers |
 | Reconstruction | Multi-view geometry, depth estimation, segmentation, point-cloud fusion |
-| Delivery | glTF/GLB first; additional formats through import/export adapters |
+| Delivery | glTF/GLB first, with additional formats through import/export adapters |
 
 ## Documentation
 
-- [Product vision](docs/vision.md) — the problem, user experience, creative ambition, and product principles.
+- [Twelve capabilities](docs/vision.md#twelve-capabilities-to-develop) — product vision and examples of intended use.
 - [Technical architecture](docs/architecture.md) — Rust workspace, subsystems, project model, and integration boundaries.
 - [Agent interface](docs/agent-interface.md) — MCP, semantic tools, planning, inspection, transactions, and context design.
 - [Visual reconstruction](docs/reconstruction.md) — images, depth, camera recovery, multi-view fusion, semantic scenes, and uncertainty.
@@ -170,21 +87,24 @@ These are initial architectural choices to validate with prototypes, not immutab
 - [Quality and evaluation](docs/quality-and-evaluation.md) — artistic quality dimensions, diagnostics, and benchmark strategy.
 - [Agent contributor guide](AGENTS.md) — working rules for coding agents contributing to this repository.
 - [ADR 0001](docs/decisions/0001-rust-first-core-and-replaceable-inference.md) — why the product core is Rust-first while model inference remains replaceable.
+- [ADR 0002](docs/decisions/0002-vcl-and-inspection.md) — how VCL compiles to shared operations and supports headless inspection.
 
 ## Roadmap at a glance
 
-1. **Foundation:** Rust workspace, project format, semantic scene graph, operation history, test fixtures.
-2. **First vertical slice:** headless scene creation, a real viewport, semantic geometry operations, and agent access.
-3. **Creative geometry:** hybrid representation, sculpting, detail operations, and design-oriented workflows.
-4. **Visual reconstruction:** references, segmentation, depth, camera estimation, multi-view fusion, and uncertainty.
-5. **Artistic refinement:** materials, UVs, retopology, baking, diagnostics, and iterative quality improvement.
-6. **Production and ecosystem:** reliable import/export, desktop polish, plugins, and broader model integrations.
+| Stage | What the agent or artist should be able to do |
+|---|---|
+| M0–M1 | Save and reopen a project, build and refine the Celestial Relic through VCL, inspect it and export a GLB. |
+| M2 | Create reusable tools, project drawings onto geometry, sculpt at several resolutions and direct the style of the Observatory Gate and Stone Guardian. |
+| M3 | Critique and compare parallel Ancient Automaton designs using private creative memory and an attributed knowledge base. |
+| M4–M5 | Reconstruct editable scenes, ask for better views, work backward from visual targets and model the physical history of a place. |
+| M6 | Test what caused a visible change, prepare production assets and maintain artistic coherence across the Abandoned Sanctuary. |
+| M7–M8 | Review work in VRE Studio and transfer projects between applications and machines. |
 
-The full plan and exit criteria are in [the roadmap](docs/roadmap.md).
+See the [implementation sequence](docs/roadmap.md#first-implementation-sequence) and [five benchmark projects](docs/quality-and-evaluation.md#benchmark-projects).
 
 ## Research and interoperability references
 
-VRE will build on proven work where it makes sense, rather than attempting to recreate every model:
+These projects are research references and interoperability targets.
 
 - [VGGT](https://vgg-t.github.io/) — multi-view visual geometry inference, including camera parameters, point maps, depth maps, and tracks.
 - [Depth Anything V2](https://depth-anything-v2.github.io/) — monocular depth estimation, including metric-depth variants.
@@ -192,11 +112,3 @@ VRE will build on proven work where it makes sense, rather than attempting to re
 - [COLMAP](https://colmap.github.io/) — scriptable Structure-from-Motion and Multi-View Stereo.
 - [Model Context Protocol](https://modelcontextprotocol.io/) — a standard interface for model-facing tools and resources.
 - [glTF 2.0](https://registry.khronos.org/glTF/) — an interoperable runtime 3D asset delivery format.
-
-These projects solve parts of the problem. VRE's value is the coherent, editable, artistic workflow that connects them.
-
-## Project status
-
-**Status: design foundation.** The repository currently defines the product direction and technical plan. No production-ready application, geometry engine, or model integration is claimed yet.
-
-The first implementation should prove one complete, inspectable, agent-driven creation loop before expanding into a large collection of disconnected features.

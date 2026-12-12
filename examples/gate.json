@@ -1,0 +1,459 @@
+{
+  "version": 1,
+  "id": "gate",
+  "name": "Observatory Gate — High Noon",
+  "brief": "A sun dial suspended in a horseshoe arch. A traveler should glimpse the sky between the petals and through the tall opening. The thin meridian must stand apart from the heavy limestone piers.",
+  "parameters": {"azimuth":25,"pendulum":0.49,"trim":0.024,"spire":1},
+  "materials": {
+    "limestone": {"color":[0.94,0.83,0.65],"metallic":0,"roughness":0.8},
+    "marl": {"color":[0.73,0.54,0.39],"metallic":0.05,"roughness":0.7},
+    "basalt": {"color":[0.085,0.15,0.23],"metallic":0.22,"roughness":0.71},
+    "copper": {"color":[0.035,0.293,0.331],"metallic":0.4,"roughness":0.36},
+    "brass": {"color":[0.96,0.625,0.245],"metallic":0.72,"roughness":0.23},
+    "gold": {"color":[1,0.83,0.47],"metallic":0.69,"roughness":0.2},
+    "glass": {"color":[0.14,0.86,0.89],"metallic":0.24,"roughness":0.15}
+  },
+  "recipes": {
+    "foot": {"parameters":{},"shape":{"kind":"lathe","segments":8,"profile":[[0,0],[0.57,0],[0.57,0.14],[0.52,0.17],[0.52,0.22],[0.48,0.29],[0.46,0.32],[0.46,0.78],[0.49,0.82],[0.49,0.94],[0.42,0.98],[0.42,1.05],[0,1.05]]}},
+    "torus": {"parameters":{},"shape":{"kind":"lathe","segments":12,"profile":[[0,0],[0.41,0],[0.46,0.04],[0.46,0.09],[0.43,0.13],[0,0.13]]}},
+    "column": {"parameters":{},"shape":{"kind":"lathe","segments":16,"profile":[[0,0],[0.36,0],[0.38,0.13],[0.33,0.21],[0.33,2.62],[0.39,2.67],[0.39,2.82],[0,2.82]]}},
+    "capital": {"parameters":{},"shape":{"kind":"lathe","segments":8,"profile":[[0,0],[0.4,0],[0.45,0.09],[0.47,0.21],[0.59,0.36],[0.59,0.43],[0.55,0.47],[0.62,0.48],[0.62,0.59],[0,0.59]]}},
+    "drum": {"parameters":{},"shape":{"kind":"lathe","segments":12,"profile":[[0,0],[0.41,0],[0.41,0.2],[0.335,0.28],[0.335,0.83],[0.4,0.89],[0.4,1.02],[0,1.02]]}},
+    "spire": {"parameters":{},"shape":{"kind":"lathe","segments":12,"profile":[[0,0],[0.51,0],[0.51,0.1],[0.43,0.13],[0.34,0.31],[0.22,0.58],[0.09,1.03],[0.045,1.29],[0,1.36]]}},
+    "finial": {"parameters":{},"shape":{"kind":"lathe","segments":12,"profile":[[0,0],[0.08,0.12],[0.08,0.19],[0.04,0.23],[0.065,0.31],[0.041,0.41],[0.021,0.76],[0,0.84]]}},
+    "flutes": {"parameters":{},"shape":{"kind":"radial","count":12,"motif":{"kind":"sweep","path":[[0.32,0,0.2],[0.359,0,0.4],[0.36,0,1.86],[0.34,0,2.61]],"radius":0.028,"subdivisions":1,"closed":false}}},
+    "annulus": {"parameters":{},"shape":{"kind":"lathe","segments":12,"profile":[[0,0],[0.43,0],[0.445,0.025],[0.43,0.055],[0,0.055]]}},
+    "arrow": {"parameters":{"depth":0.06},"shape":{"kind":"extrude","depth":"$depth","profile":[[0,-0.8],[0.068,-0.6],[0.029,-0.49],[0.029,0.38],[0.13,0.53],[0,0.8],[-0.13,0.53],[-0.029,0.38],[-0.029,-0.49],[-0.068,-0.6]]}},
+    "pin": {"parameters":{},"shape":{"kind":"gem","radius":0.089,"depth":0.12,"sides":10}},
+    "arch_block": {"parameters":{"depth":1.02},"shape":{"kind":"extrude","depth":"$depth","profile":[[-0.19909,1.93981],[-0.06647,1.94887],[0.06647,1.94887],[0.19909,1.93981],[0.28996,2.82516],[0.0968,2.83835],[-0.0968,2.83835],[-0.28996,2.82516]]}},
+    "knee": {"parameters":{},"shape":{"kind":"extrude","depth":0.58,"profile":[[0.36,3.98],[0.57,3.76],[0.81,3.32],[0.92,2.87],[0.98,2.31],[1.25,2.31],[1.18,2.85],[0.85,4.39],[0.4,5.03]]}},
+    "cusp": {"parameters":{},"shape":{"kind":"extrude","depth":0.09,"profile":[[0.38,4.18],[0.81,3.53],[1.06,2.62],[0.8,4.21],[0.38,4.85]]}},
+    "azure": {"parameters":{},"shape":{"kind":"extrude","depth":0.04,"profile":[[0,2.12],[0.12,2.46],[0,2.64],[-0.12,2.46]]}}
+  },
+  "parts": [
+    {"id":"steps","name":"Approach"},
+    {
+      "id": "tread1", "name": "Landing 1", "parent": "steps", "material": "basalt", "position": [0,0,-0.9],
+      "shape": {"kind":"extrude","depth":2.4,"profile":[[-4.62,0],[4.62,0],[4.62,0.125],[4.565,0.18],[-4.565,0.18],[-4.62,0.125]]}
+    },
+    {
+      "id": "lip1", "name": "Bronze tread lip 1", "parent": "steps", "material": "brass", "position": [0,0.095,1.48],
+      "shape": {"kind":"extrude","depth":0.04,"profile":[[-4.555,0],[4.555,0],[4.555,0.035],[-4.555,0.035]]}
+    },
+    {
+      "id": "tread2", "name": "Landing 2", "parent": "steps", "material": "marl", "position": [0,0.18,-0.9],
+      "shape": {"kind":"extrude","depth":2.02,"profile":[[-4.48,0],[4.48,0],[4.48,0.125],[4.425,0.18],[-4.425,0.18],[-4.48,0.125]]}
+    },
+    {
+      "id": "lip2", "name": "Bronze tread lip 2", "parent": "steps", "material": "brass", "position": [0,0.275,1.1],
+      "shape": {"kind":"extrude","depth":0.04,"profile":[[-4.415,0],[4.415,0],[4.415,0.035],[-4.415,0.035]]}
+    },
+    {
+      "id": "tread3", "name": "Landing 3", "parent": "steps", "material": "basalt", "position": [0,0.36,-0.9],
+      "shape": {"kind":"extrude","depth":1.64,"profile":[[-4.34,0],[4.34,0],[4.34,0.125],[4.285,0.18],[-4.285,0.18],[-4.34,0.125]]}
+    },
+    {
+      "id": "lip3", "name": "Bronze tread lip 3", "parent": "steps", "material": "brass", "position": [0,0.455,0.72],
+      "shape": {"kind":"extrude","depth":0.04,"profile":[[-4.275,0],[4.275,0],[4.275,0.035],[-4.275,0.035]]}
+    },
+    {"id":"west","name":"West pier","position":[-2.42,0.54,0]},
+    {"id":"west_wing","name":"West outer buttress","parent":"west","position":[-1.42,0,0]},
+    {
+      "id": "west_foot", "name": "West stone footing", "parent": "west", "material": "limestone", "position": [0,0,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"foot"}
+    },
+    {
+      "id": "west_plate", "name": "West copper collar", "parent": "west", "material": "copper", "position": [0,0.91,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"torus"}
+    },
+    {
+      "id": "west_column", "name": "West basalt shaft", "parent": "west", "material": "basalt", "position": [0,1.04,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"column"}
+    },
+    {
+      "id": "west_flutes", "name": "West gilt ribs", "parent": "west", "material": "brass", "position": [0,1.04,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"flutes"}
+    },
+    {
+      "id": "west_capital", "name": "West flared capital", "parent": "west", "material": "limestone", "position": [0,3.76,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"capital"}
+    },
+    {
+      "id": "west_band", "name": "West neck band", "parent": "west", "material": "brass", "position": [0,3.63,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"torus"}
+    },
+    {
+      "id": "west_lantern", "name": "West lantern base", "parent": "west", "material": "basalt", "position": [0,4.35,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"drum"}
+    },
+    {
+      "id": "west_trim", "name": "West lantern support", "parent": "west", "material": "brass", "position": [0,5.31,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"annulus"}
+    },
+    {
+      "id": "west_roof", "name": "West oxidized spire", "parent": "west", "material": "copper", "position": [0,5.37,0], "rotation": [-90,0,0], "scale": [1,1,{"param":"spire","scale":1,"offset":0}],
+      "shape": {"recipe":"spire"}
+    },
+    {
+      "id": "west_tip", "name": "West gilded finial", "parent": "west", "material": "gold", "position": [0,{"param":"spire","scale":1.24,"offset":5.37},0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"finial"}
+    },
+    {"id":"west_dial","name":"West niche","parent":"west","material":"brass","position":[0,2.44,0.344],"scale":[1.43,1.33,1],"shape":{"recipe":"arrow"}},
+    {"id":"west_window","name":"West glass tile","parent":"west","material":"glass","position":[0,3.14,0.411],"scale":[1,1.35,1],"shape":{"recipe":"pin"}},
+    {
+      "id": "west_facet", "name": "West lantern glass", "parent": "west", "material": "glass", "position": [0,4.89,0.32], "scale": [1.25,0.37,0.69],
+      "shape": {"recipe":"arrow"}
+    },
+    {
+      "id": "west_wing_foot", "name": "West outer stone footing", "parent": "west_wing", "material": "limestone", "position": [0,0,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"foot"}
+    },
+    {
+      "id": "west_wing_plate", "name": "West outer copper collar", "parent": "west_wing", "material": "copper", "position": [0,0.48685,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"torus"}
+    },
+    {
+      "id": "west_wing_column", "name": "West outer basalt shaft", "parent": "west_wing", "material": "basalt", "position": [0,0.5564,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"column"}
+    },
+    {
+      "id": "west_wing_flutes", "name": "West outer gilt ribs", "parent": "west_wing", "material": "brass", "position": [0,0.5564,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"flutes"}
+    },
+    {
+      "id": "west_wing_capital", "name": "West outer flared capital", "parent": "west_wing", "material": "limestone", "position": [0,2.0116,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"capital"}
+    },
+    {
+      "id": "west_wing_band", "name": "West outer neck band", "parent": "west_wing", "material": "brass", "position": [0,1.94205,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"torus"}
+    },
+    {
+      "id": "west_wing_lantern", "name": "West outer lantern base", "parent": "west_wing", "material": "basalt", "position": [0,2.32725,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"drum"}
+    },
+    {
+      "id": "west_wing_trim", "name": "West outer lantern support", "parent": "west_wing", "material": "brass", "position": [0,2.84085,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"annulus"}
+    },
+    {
+      "id": "west_wing_roof", "name": "West outer oxidized spire", "parent": "west_wing", "material": "copper", "position": [0,2.87295,0], "rotation": [-90,0,0], "scale": [0.79,0.79,{"param":"spire","scale":0.535,"offset":0}],
+      "shape": {"recipe":"spire"}
+    },
+    {
+      "id": "west_wing_tip", "name": "West outer gilded finial", "parent": "west_wing", "material": "gold", "position": [0,{"param":"spire","scale":0.6634,"offset":2.87295},0], "rotation": [-90,0,0], "scale": [0.79,0.79,1],
+      "shape": {"recipe":"finial"}
+    },
+    {
+      "id": "west_wing_dial", "name": "West niche", "parent": "west_wing", "material": "brass", "position": [0,1.3054,0.27176], "scale": [1.1297,0.71155,1],
+      "shape": {"recipe":"arrow"}
+    },
+    {
+      "id": "west_wing_window", "name": "West glass tile", "parent": "west_wing", "material": "glass", "position": [0,1.6799,0.32469], "scale": [0.79,1.0665,1],
+      "shape": {"recipe":"pin"}
+    },
+    {
+      "id": "west_wing_facet", "name": "West lantern glass", "parent": "west_wing", "material": "glass", "position": [0,2.61615,0.2528], "scale": [0.9875,0.19795,0.69],
+      "shape": {"recipe":"arrow"}
+    },
+    {"id":"west_knee","name":"West flying buttress","parent":"west","material":"marl","position":[0,0,0.29],"shape":{"recipe":"knee"},"rotation":[0,180,0]},
+    {"id":"west_plaque","name":"West copper inset","parent":"west","material":"copper","position":[0,0,0.36],"rotation":[0,180,0],"shape":{"recipe":"cusp"}},
+    {"id":"east","name":"East pier","position":[2.42,0.54,0]},
+    {"id":"east_wing","name":"East outer buttress","parent":"east","position":[1.42,0,0]},
+    {
+      "id": "east_foot", "name": "East stone footing", "parent": "east", "material": "limestone", "position": [0,0,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"foot"}
+    },
+    {
+      "id": "east_plate", "name": "East copper collar", "parent": "east", "material": "copper", "position": [0,0.91,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"torus"}
+    },
+    {
+      "id": "east_column", "name": "East basalt shaft", "parent": "east", "material": "basalt", "position": [0,1.04,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"column"}
+    },
+    {
+      "id": "east_flutes", "name": "East gilt ribs", "parent": "east", "material": "brass", "position": [0,1.04,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"flutes"}
+    },
+    {
+      "id": "east_capital", "name": "East flared capital", "parent": "east", "material": "limestone", "position": [0,3.76,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"capital"}
+    },
+    {
+      "id": "east_band", "name": "East neck band", "parent": "east", "material": "brass", "position": [0,3.63,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"torus"}
+    },
+    {
+      "id": "east_lantern", "name": "East lantern base", "parent": "east", "material": "basalt", "position": [0,4.35,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"drum"}
+    },
+    {
+      "id": "east_trim", "name": "East lantern support", "parent": "east", "material": "brass", "position": [0,5.31,0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"annulus"}
+    },
+    {
+      "id": "east_roof", "name": "East oxidized spire", "parent": "east", "material": "copper", "position": [0,5.37,0], "rotation": [-90,0,0], "scale": [1,1,{"param":"spire","scale":1,"offset":0}],
+      "shape": {"recipe":"spire"}
+    },
+    {
+      "id": "east_tip", "name": "East gilded finial", "parent": "east", "material": "gold", "position": [0,{"param":"spire","scale":1.24,"offset":5.37},0], "rotation": [-90,0,0], "scale": [1,1,1],
+      "shape": {"recipe":"finial"}
+    },
+    {"id":"east_dial","name":"East niche","parent":"east","material":"brass","position":[0,2.44,0.344],"scale":[1.43,1.33,1],"shape":{"recipe":"arrow"}},
+    {"id":"east_window","name":"East glass tile","parent":"east","material":"glass","position":[0,3.14,0.411],"scale":[1,1.35,1],"shape":{"recipe":"pin"}},
+    {
+      "id": "east_facet", "name": "East lantern glass", "parent": "east", "material": "glass", "position": [0,4.89,0.32], "scale": [1.25,0.37,0.69],
+      "shape": {"recipe":"arrow"}
+    },
+    {
+      "id": "east_wing_foot", "name": "East outer stone footing", "parent": "east_wing", "material": "limestone", "position": [0,0,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"foot"}
+    },
+    {
+      "id": "east_wing_plate", "name": "East outer copper collar", "parent": "east_wing", "material": "copper", "position": [0,0.48685,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"torus"}
+    },
+    {
+      "id": "east_wing_column", "name": "East outer basalt shaft", "parent": "east_wing", "material": "basalt", "position": [0,0.5564,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"column"}
+    },
+    {
+      "id": "east_wing_flutes", "name": "East outer gilt ribs", "parent": "east_wing", "material": "brass", "position": [0,0.5564,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"flutes"}
+    },
+    {
+      "id": "east_wing_capital", "name": "East outer flared capital", "parent": "east_wing", "material": "limestone", "position": [0,2.0116,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"capital"}
+    },
+    {
+      "id": "east_wing_band", "name": "East outer neck band", "parent": "east_wing", "material": "brass", "position": [0,1.94205,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"torus"}
+    },
+    {
+      "id": "east_wing_lantern", "name": "East outer lantern base", "parent": "east_wing", "material": "basalt", "position": [0,2.32725,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"drum"}
+    },
+    {
+      "id": "east_wing_trim", "name": "East outer lantern support", "parent": "east_wing", "material": "brass", "position": [0,2.84085,0], "rotation": [-90,0,0], "scale": [0.79,0.79,0.535],
+      "shape": {"recipe":"annulus"}
+    },
+    {
+      "id": "east_wing_roof", "name": "East outer oxidized spire", "parent": "east_wing", "material": "copper", "position": [0,2.87295,0], "rotation": [-90,0,0], "scale": [0.79,0.79,{"param":"spire","scale":0.535,"offset":0}],
+      "shape": {"recipe":"spire"}
+    },
+    {
+      "id": "east_wing_tip", "name": "East outer gilded finial", "parent": "east_wing", "material": "gold", "position": [0,{"param":"spire","scale":0.6634,"offset":2.87295},0], "rotation": [-90,0,0], "scale": [0.79,0.79,1],
+      "shape": {"recipe":"finial"}
+    },
+    {
+      "id": "east_wing_dial", "name": "East niche", "parent": "east_wing", "material": "brass", "position": [0,1.3054,0.27176], "scale": [1.1297,0.71155,1],
+      "shape": {"recipe":"arrow"}
+    },
+    {
+      "id": "east_wing_window", "name": "East glass tile", "parent": "east_wing", "material": "glass", "position": [0,1.6799,0.32469], "scale": [0.79,1.0665,1],
+      "shape": {"recipe":"pin"}
+    },
+    {
+      "id": "east_wing_facet", "name": "East lantern glass", "parent": "east_wing", "material": "glass", "position": [0,2.61615,0.2528], "scale": [0.9875,0.19795,0.69],
+      "shape": {"recipe":"arrow"}
+    },
+    {"id":"east_knee","name":"East flying buttress","parent":"east","material":"marl","position":[0,0,-0.29],"rotation":[0,0,0],"shape":{"recipe":"knee"}},
+    {"id":"east_plaque","name":"East copper inset","parent":"east","material":"copper","position":[0,0,0.27],"rotation":[0,0,0],"shape":{"recipe":"cusp"}},
+    {"id":"arch","name":"Arch stones","position":[0,4.89,0]},
+    {
+      "id": "stone_1", "name": "Voussoir 1", "parent": "arch", "material": "limestone", "position": [0,0,-0.53], "rotation": [0,0,-84],
+      "shape": {"recipe":"arch_block","args":{"depth":1.06}}
+    },
+    {
+      "id": "stone_2", "name": "Voussoir 2", "parent": "arch", "material": "marl", "position": [0,0,-0.5], "rotation": [0,0,-72],
+      "shape": {"recipe":"arch_block","args":{"depth":1}}
+    },
+    {
+      "id": "stone_3", "name": "Voussoir 3", "parent": "arch", "material": "limestone", "position": [0,0,-0.53], "rotation": [0,0,-60],
+      "shape": {"recipe":"arch_block","args":{"depth":1.06}}
+    },
+    {
+      "id": "stone_4", "name": "Voussoir 4", "parent": "arch", "material": "marl", "position": [0,0,-0.5], "rotation": [0,0,-48],
+      "shape": {"recipe":"arch_block","args":{"depth":1}}
+    },
+    {
+      "id": "stone_5", "name": "Voussoir 5", "parent": "arch", "material": "limestone", "position": [0,0,-0.53], "rotation": [0,0,-36],
+      "shape": {"recipe":"arch_block","args":{"depth":1.06}}
+    },
+    {
+      "id": "stone_6", "name": "Voussoir 6", "parent": "arch", "material": "marl", "position": [0,0,-0.5], "rotation": [0,0,-24],
+      "shape": {"recipe":"arch_block","args":{"depth":1}}
+    },
+    {
+      "id": "stone_7", "name": "Voussoir 7", "parent": "arch", "material": "limestone", "position": [0,0,-0.53], "rotation": [0,0,-12],
+      "shape": {"recipe":"arch_block","args":{"depth":1.06}}
+    },
+    {
+      "id": "stone_8", "name": "Keystone", "parent": "arch", "material": "marl", "position": [0,0,-0.59], "rotation": [0,0,0],
+      "shape": {"recipe":"arch_block","args":{"depth":1.18}}
+    },
+    {
+      "id": "stone_9", "name": "Voussoir 9", "parent": "arch", "material": "limestone", "position": [0,0,-0.53], "rotation": [0,0,12],
+      "shape": {"recipe":"arch_block","args":{"depth":1.06}}
+    },
+    {
+      "id": "stone_10", "name": "Voussoir 10", "parent": "arch", "material": "marl", "position": [0,0,-0.5], "rotation": [0,0,24],
+      "shape": {"recipe":"arch_block","args":{"depth":1}}
+    },
+    {
+      "id": "stone_11", "name": "Voussoir 11", "parent": "arch", "material": "limestone", "position": [0,0,-0.53], "rotation": [0,0,36],
+      "shape": {"recipe":"arch_block","args":{"depth":1.06}}
+    },
+    {
+      "id": "stone_12", "name": "Voussoir 12", "parent": "arch", "material": "marl", "position": [0,0,-0.5], "rotation": [0,0,48],
+      "shape": {"recipe":"arch_block","args":{"depth":1}}
+    },
+    {
+      "id": "stone_13", "name": "Voussoir 13", "parent": "arch", "material": "limestone", "position": [0,0,-0.53], "rotation": [0,0,60],
+      "shape": {"recipe":"arch_block","args":{"depth":1.06}}
+    },
+    {
+      "id": "stone_14", "name": "Voussoir 14", "parent": "arch", "material": "marl", "position": [0,0,-0.5], "rotation": [0,0,72],
+      "shape": {"recipe":"arch_block","args":{"depth":1}}
+    },
+    {
+      "id": "stone_15", "name": "Voussoir 15", "parent": "arch", "material": "limestone", "position": [0,0,-0.53], "rotation": [0,0,84],
+      "shape": {"recipe":"arch_block","args":{"depth":1.06}}
+    },
+    {
+      "id": "inner_band", "name": "Inner band", "parent": "arch", "material": "copper", "position": [0,0,-0.575],
+      "shape": {"kind":"extrude","depth":1.15,"profile":[[-1.795,0],[-1.78817,0.15644],[-1.76773,0.3117],[-1.73384,0.46458],[-1.68675,0.61393],[-1.62682,0.7586],[-1.55452,0.8975],[-1.47038,1.02957],[-1.37505,1.1538],[-1.26926,1.26926],[-1.1538,1.37505],[-1.02957,1.47038],[-0.8975,1.55452],[-0.7586,1.62682],[-0.61393,1.68675],[-0.46458,1.73384],[-0.3117,1.76773],[-0.15644,1.78817],[0,1.795],[0.15644,1.78817],[0.3117,1.76773],[0.46458,1.73384],[0.61393,1.68675],[0.7586,1.62682],[0.8975,1.55452],[1.02957,1.47038],[1.1538,1.37505],[1.26926,1.26926],[1.37505,1.1538],[1.47038,1.02957],[1.55452,0.8975],[1.62682,0.7586],[1.68675,0.61393],[1.73384,0.46458],[1.76773,0.3117],[1.78817,0.15644],[1.795,0],[2.04,0],[2.03224,0.1778],[2.00901,0.35424],[1.97049,0.52799],[1.91697,0.69772],[1.84887,0.86214],[1.76669,1.02],[1.67107,1.1701],[1.56273,1.31129],[1.4425,1.4425],[1.31129,1.56273],[1.1701,1.67107],[1.02,1.76669],[0.86214,1.84887],[0.69772,1.91697],[0.52799,1.97049],[0.35424,2.00901],[0.1778,2.03224],[0,2.04],[-0.1778,2.03224],[-0.35424,2.00901],[-0.52799,1.97049],[-0.69772,1.91697],[-0.86214,1.84887],[-1.02,1.76669],[-1.1701,1.67107],[-1.31129,1.56273],[-1.4425,1.4425],[-1.56273,1.31129],[-1.67107,1.1701],[-1.76669,1.02],[-1.84887,0.86214],[-1.91697,0.69772],[-1.97049,0.52799],[-2.00901,0.35424],[-2.03224,0.1778],[-2.04,0]]}
+    },
+    {
+      "id": "outer_band", "name": "Outer band", "parent": "arch", "material": "basalt", "position": [0,0,-0.56],
+      "shape": {"kind":"extrude","depth":1.12,"profile":[[-2.73,0],[-2.71961,0.23794],[-2.68853,0.47406],[-2.63698,0.70658],[-2.56536,0.93371],[-2.47422,1.15375],[-2.36425,1.365],[-2.23629,1.56586],[-2.0913,1.75481],[-1.9304,1.9304],[-1.75481,2.0913],[-1.56586,2.23629],[-1.365,2.36425],[-1.15375,2.47422],[-0.93371,2.56536],[-0.70658,2.63698],[-0.47406,2.68853],[-0.23794,2.71961],[0,2.73],[0.23794,2.71961],[0.47406,2.68853],[0.70658,2.63698],[0.93371,2.56536],[1.15375,2.47422],[1.365,2.36425],[1.56586,2.23629],[1.75481,2.0913],[1.9304,1.9304],[2.0913,1.75481],[2.23629,1.56586],[2.36425,1.365],[2.47422,1.15375],[2.56536,0.93371],[2.63698,0.70658],[2.68853,0.47406],[2.71961,0.23794],[2.73,0],[2.935,0],[2.92383,0.2558],[2.89041,0.50966],[2.83499,0.75963],[2.758,1.00383],[2.66001,1.24038],[2.54178,1.4675],[2.40421,1.68345],[2.24834,1.88658],[2.07536,2.07536],[1.88658,2.24834],[1.68345,2.40421],[1.4675,2.54178],[1.24038,2.66001],[1.00383,2.758],[0.75963,2.83499],[0.50966,2.89041],[0.2558,2.92383],[0,2.935],[-0.2558,2.92383],[-0.50966,2.89041],[-0.75963,2.83499],[-1.00383,2.758],[-1.24038,2.66001],[-1.4675,2.54178],[-1.68345,2.40421],[-1.88658,2.24834],[-2.07536,2.07536],[-2.24834,1.88658],[-2.40421,1.68345],[-2.54178,1.4675],[-2.66001,1.24038],[-2.758,1.00383],[-2.83499,0.75963],[-2.89041,0.50966],[-2.92383,0.2558],[-2.935,0]]}
+    },
+    {
+      "id": "bead_1", "name": "Brass molding 1", "parent": "arch", "material": "gold",
+      "shape": {"kind":"sweep","path":[[-1.804,0,0.594],[-1.78857,0.23547,0.594],[-1.74253,0.46691,0.594],[-1.66668,0.69036,0.594],[-1.56231,0.902,0.594],[-1.43121,1.09821,0.594],[-1.27562,1.27562,0.594],[-1.09821,1.43121,0.594],[-0.902,1.56231,0.594],[-0.69036,1.66668,0.594],[-0.46691,1.74253,0.594],[-0.23547,1.78857,0.594],[0,1.804,0.594],[0.23547,1.78857,0.594],[0.46691,1.74253,0.594],[0.69036,1.66668,0.594],[0.902,1.56231,0.594],[1.09821,1.43121,0.594],[1.27562,1.27562,0.594],[1.43121,1.09821,0.594],[1.56231,0.902,0.594],[1.66668,0.69036,0.594],[1.74253,0.46691,0.594],[1.78857,0.23547,0.594],[1.804,0,0.594]],"radius":"$trim","subdivisions":3,"closed":false}
+    },
+    {
+      "id": "bead_2", "name": "Brass molding 2", "parent": "arch", "material": "brass",
+      "shape": {"kind":"sweep","path":[[-2.03,0,0.593],[-2.01263,0.26497,0.593],[-1.96083,0.5254,0.593],[-1.87548,0.77685,0.593],[-1.75803,1.015,0.593],[-1.61051,1.23579,0.593],[-1.43543,1.43543,0.593],[-1.23579,1.61051,0.593],[-1.015,1.75803,0.593],[-0.77685,1.87548,0.593],[-0.5254,1.96083,0.593],[-0.26497,2.01263,0.593],[0,2.03,0.593],[0.26497,2.01263,0.593],[0.5254,1.96083,0.593],[0.77685,1.87548,0.593],[1.015,1.75803,0.593],[1.23579,1.61051,0.593],[1.43543,1.43543,0.593],[1.61051,1.23579,0.593],[1.75803,1.015,0.593],[1.87548,0.77685,0.593],[1.96083,0.5254,0.593],[2.01263,0.26497,0.593],[2.03,0,0.593]],"radius":"$trim","subdivisions":3,"closed":false}
+    },
+    {
+      "id": "bead_3", "name": "Brass molding 3", "parent": "arch", "material": "gold",
+      "shape": {"kind":"sweep","path":[[-2.75,0,0.571],[-2.72647,0.35895,0.571],[-2.6563,0.71175,0.571],[-2.54067,1.05238,0.571],[-2.38157,1.375,0.571],[-2.18172,1.67409,0.571],[-1.94454,1.94454,0.571],[-1.67409,2.18172,0.571],[-1.375,2.38157,0.571],[-1.05238,2.54067,0.571],[-0.71175,2.6563,0.571],[-0.35895,2.72647,0.571],[0,2.75,0.571],[0.35895,2.72647,0.571],[0.71175,2.6563,0.571],[1.05238,2.54067,0.571],[1.375,2.38157,0.571],[1.67409,2.18172,0.571],[1.94454,1.94454,0.571],[2.18172,1.67409,0.571],[2.38157,1.375,0.571],[2.54067,1.05238,0.571],[2.6563,0.71175,0.571],[2.72647,0.35895,0.571],[2.75,0,0.571]],"radius":"$trim","subdivisions":3,"closed":false}
+    },
+    {
+      "id": "bead_4", "name": "Brass molding 4", "parent": "arch", "material": "brass",
+      "shape": {"kind":"sweep","path":[[-2.93,0,0.558],[-2.90493,0.38244,0.558],[-2.83016,0.75834,0.558],[-2.70697,1.12126,0.558],[-2.53745,1.465,0.558],[-2.32453,1.78367,0.558],[-2.07182,2.07182,0.558],[-1.78367,2.32453,0.558],[-1.465,2.53745,0.558],[-1.12126,2.70697,0.558],[-0.75834,2.83016,0.558],[-0.38244,2.90493,0.558],[0,2.93,0.558],[0.38244,2.90493,0.558],[0.75834,2.83016,0.558],[1.12126,2.70697,0.558],[1.465,2.53745,0.558],[1.78367,2.32453,0.558],[2.07182,2.07182,0.558],[2.32453,1.78367,0.558],[2.53745,1.465,0.558],[2.70697,1.12126,0.558],[2.83016,0.75834,0.558],[2.90493,0.38244,0.558],[2.93,0,0.558]],"radius":"$trim","subdivisions":3,"closed":false}
+    },
+    {"id":"inlay_1","name":"Star cut inlay 1","parent":"arch","material":"copper","position":[0,0,0.52],"rotation":[0,0,-84],"shape":{"recipe":"azure"}},
+    {
+      "id": "lens_1", "name": "Gilt stud 1", "parent": "arch", "material": "brass", "position": [2.43658,0.25609,0.57],
+      "shape": {"kind":"gem","radius":0.073,"depth":0.1,"sides":4}
+    },
+    {"id":"inlay_2","name":"Star cut inlay 2","parent":"arch","material":"copper","position":[0,0,0.49],"rotation":[0,0,-72],"shape":{"recipe":"azure"}},
+    {
+      "id": "lens_2", "name": "Gilt stud 2", "parent": "arch", "material": "brass", "position": [2.33009,0.75709,0.54],
+      "shape": {"kind":"gem","radius":0.073,"depth":0.1,"sides":4}
+    },
+    {"id":"inlay_3","name":"Star cut inlay 3","parent":"arch","material":"copper","position":[0,0,0.52],"rotation":[0,0,-60],"shape":{"recipe":"azure"}},
+    {
+      "id": "lens_3", "name": "Gilt stud 3", "parent": "arch", "material": "brass", "position": [2.12176,1.225,0.57],
+      "shape": {"kind":"gem","radius":0.073,"depth":0.1,"sides":4}
+    },
+    {"id":"inlay_4","name":"Star cut inlay 4","parent":"arch","material":"copper","position":[0,0,0.49],"rotation":[0,0,-48],"shape":{"recipe":"azure"}},
+    {
+      "id": "lens_4", "name": "Gilt stud 4", "parent": "arch", "material": "brass", "position": [1.8207,1.63937,0.54],
+      "shape": {"kind":"gem","radius":0.073,"depth":0.1,"sides":4}
+    },
+    {"id":"inlay_5","name":"Star cut inlay 5","parent":"arch","material":"copper","position":[0,0,0.52],"rotation":[0,0,-36],"shape":{"recipe":"azure"}},
+    {
+      "id": "lens_5", "name": "Gilt stud 5", "parent": "arch", "material": "brass", "position": [1.44007,1.98209,0.57],
+      "shape": {"kind":"gem","radius":0.073,"depth":0.1,"sides":4}
+    },
+    {"id":"inlay_6","name":"Star cut inlay 6","parent":"arch","material":"copper","position":[0,0,0.49],"rotation":[0,0,-24],"shape":{"recipe":"azure"}},
+    {
+      "id": "lens_6", "name": "Gilt stud 6", "parent": "arch", "material": "brass", "position": [0.9965,2.23819,0.54],
+      "shape": {"kind":"gem","radius":0.073,"depth":0.1,"sides":4}
+    },
+    {"id":"inlay_10","name":"Star cut inlay 10","parent":"arch","material":"copper","position":[0,0,0.49],"rotation":[0,0,24],"shape":{"recipe":"azure"}},
+    {
+      "id": "lens_10", "name": "Gilt stud 10", "parent": "arch", "material": "brass", "position": [-0.9965,2.23819,0.54],
+      "shape": {"kind":"gem","radius":0.073,"depth":0.1,"sides":4}
+    },
+    {"id":"inlay_11","name":"Star cut inlay 11","parent":"arch","material":"copper","position":[0,0,0.52],"rotation":[0,0,36],"shape":{"recipe":"azure"}},
+    {
+      "id": "lens_11", "name": "Gilt stud 11", "parent": "arch", "material": "brass", "position": [-1.44007,1.98209,0.57],
+      "shape": {"kind":"gem","radius":0.073,"depth":0.1,"sides":4}
+    },
+    {"id":"inlay_12","name":"Star cut inlay 12","parent":"arch","material":"copper","position":[0,0,0.49],"rotation":[0,0,48],"shape":{"recipe":"azure"}},
+    {
+      "id": "lens_12", "name": "Gilt stud 12", "parent": "arch", "material": "brass", "position": [-1.8207,1.63937,0.54],
+      "shape": {"kind":"gem","radius":0.073,"depth":0.1,"sides":4}
+    },
+    {"id":"inlay_13","name":"Star cut inlay 13","parent":"arch","material":"copper","position":[0,0,0.52],"rotation":[0,0,60],"shape":{"recipe":"azure"}},
+    {
+      "id": "lens_13", "name": "Gilt stud 13", "parent": "arch", "material": "brass", "position": [-2.12176,1.225,0.57],
+      "shape": {"kind":"gem","radius":0.073,"depth":0.1,"sides":4}
+    },
+    {"id":"inlay_14","name":"Star cut inlay 14","parent":"arch","material":"copper","position":[0,0,0.49],"rotation":[0,0,72],"shape":{"recipe":"azure"}},
+    {
+      "id": "lens_14", "name": "Gilt stud 14", "parent": "arch", "material": "brass", "position": [-2.33009,0.75709,0.54],
+      "shape": {"kind":"gem","radius":0.073,"depth":0.1,"sides":4}
+    },
+    {"id":"inlay_15","name":"Star cut inlay 15","parent":"arch","material":"copper","position":[0,0,0.52],"rotation":[0,0,84],"shape":{"recipe":"azure"}},
+    {
+      "id": "lens_15", "name": "Gilt stud 15", "parent": "arch", "material": "brass", "position": [-2.43658,0.25609,0.57],
+      "shape": {"kind":"gem","radius":0.073,"depth":0.1,"sides":4}
+    },
+    {"id":"dial","name":"Solstice dial","parent":"arch","position":[0,1.65,0.704]},
+    {
+      "id": "bezel", "name": "Orbital frame", "parent": "dial", "material": "brass",
+      "shape": {"kind":"lathe","segments":64,"profile":[[1.05,-0.17],[1.18,-0.17],[1.18,-0.0595],[1.1605,-0.04],[1.0695,-0.04],[1.05,-0.0595]]}
+    },
+    {
+      "id": "enamel", "name": "Blue face", "parent": "dial", "material": "basalt",
+      "shape": {"kind":"lathe","segments":64,"profile":[[1.072,-0.049],[1.155,-0.049],[1.155,0.02155],[1.14255,0.034],[1.08445,0.034],[1.072,0.02155]]}
+    },
+    {
+      "id": "marks", "name": "Sidereal marks", "parent": "dial", "material": "gold", "position": [0,0,0.033],
+      "shape": {"kind":"radial","count":60,"motif":{"kind":"extrude","depth":0.026,"profile":[[0,1.058],[0.02,1.126],[-0.02,1.126]]}}
+    },
+    {
+      "id": "seasons", "name": "Scalloped arcs", "parent": "dial", "material": "gold",
+      "shape": {"kind":"rosette","petals":12,"radius":0.825,"amplitude":0.25,"lift":0.04,"wire_radius":0.018}
+    },
+    {
+      "id": "spokes", "name": "Solstice rays", "parent": "dial", "material": "brass", "position": [0,0,-0.055],
+      "shape": {"kind":"radial","count":12,"motif":{"kind":"extrude","depth":0.075,"profile":[[-0.055,0.45],[0,0.97],[0.055,0.45],[0,0.33]]}}
+    },
+    {
+      "id": "eye", "name": "Sun collar", "parent": "dial", "material": "copper",
+      "shape": {"kind":"lathe","segments":48,"profile":[[0.296,-0.18],[0.496,-0.18],[0.496,-0.01],[0.466,0.02],[0.326,0.02],[0.296,-0.01]]}
+    },
+    {"id":"sun","name":"Sunstone","parent":"dial","material":"glass","shape":{"kind":"gem","radius":0.297,"depth":0.57,"sides":28}},
+    {
+      "id": "ecliptic", "name": "Rotating ecliptic", "parent": "dial", "material": "gold", "position": [0,0,0], "rotation": [0,0,"$azimuth"],
+      "shape": {"kind":"sweep","path":[[0,1.09,0.067],[0.28,0.94397,0.088],[0.48497,0.545,0.13],[0.56,0,0.151],[0.48497,-0.545,0.13],[0.28,-0.94397,0.088],[0,-1.09,0.067],[-0.28,-0.94397,0.088],[-0.48497,-0.545,0.13],[-0.56,0,0.151],[-0.48497,0.545,0.13],[-0.28,0.94397,0.088]],"radius":0.031,"subdivisions":6,"closed":true}
+    },
+    {
+      "id": "crown", "name": "Crown of day", "parent": "dial", "material": "brass", "position": [0,0,-0.1],
+      "shape": {"kind":"extrude","depth":0.1,"profile":[[0,1.08],[0.17,1.26],[0.085,1.32],[0,1.98],[-0.085,1.32],[-0.17,1.26]]}
+    },
+    {
+      "id": "pivots", "name": "Twin ecliptic pivots", "parent": "dial", "material": "brass", "position": [0,0,0], "rotation": [0,0,"$azimuth"],
+      "shape": {"kind":"radial","count":2,"motif":{"kind":"lathe","segments":12,"profile":[[0,0],[0.052,0],[0.052,0.172],[0,0.184]]},"offset":[0,1.091,-0.04]}
+    },
+    {
+      "id": "line", "name": "Plumb line", "parent": "dial", "material": "gold",
+      "shape": {"kind":"sweep","path":[[0,-1.15,0],[0,{"param":"pendulum","scale":-1,"offset":-1.15},0]],"radius":0.018,"subdivisions":1,"closed":false}
+    },
+    {
+      "id": "eyelet", "name": "Plumb support", "parent": "dial", "material": "brass", "position": [0,-1.15,0.011],
+      "shape": {"kind":"gem","radius":0.056,"depth":0.2,"sides":10}
+    },
+    {
+      "id": "weight", "name": "Plumb bob", "parent": "dial", "material": "glass", "position": [0,{"param":"pendulum","scale":-1,"offset":-1.15},0], "scale": [1,1.84,1],
+      "shape": {"kind":"gem","radius":0.105,"depth":0.18,"sides":6}
+    }
+  ]
+}

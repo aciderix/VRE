@@ -1,0 +1,243 @@
+//! Thin filesystem adapter over the same project and operation APIs used by Studio and MCP.
+mod mcp;
+use serde_json::{Value, json};
+use std::io::{Read, Write};
+use std::path::Path;
+use vre::{delivery, reconstruction, render, summary};
+use vre_core::{Document, Project, read_json, write_atomic};
+
+const HELP: &str = r#"VRE — agent-native 3D workshop
+  vre new OUTPUT.vre ID NAME
+  vre demo OUTPUT.vre
+  vre open SOURCE.json OUTPUT.vre
+  vre reconstruct CAPTURE.json OUTPUT.vre
+  vre import INPUT.glb OUTPUT.vre
+  vre inspect PROJECT | vre history PROJECT
+  vre source PROJECT OUTPUT.json
+  vre preview PROJECT EDIT.json [OUTPUT.png]
+  vre apply PROJECT EDIT.json
+  vre set PROJECT KEY NUMBER
+  vre undo PROJECT | vre redo PROJECT
+  vre render PROJECT OUTPUT.png [CAMERA.json]
+  vre pick PROJECT X Y [CAMERA.json]
+  vre fit PROJECT GOAL.json
+  vre stroke PROJECT X Y RADIUS_M DISPLACEMENT_M [CAMERA.json]
+  vre critique PROJECT | vre explore PROJECT SEARCH.json
+  vre remember PROJECT LIBRARY.json CARD.json
+  vre recall LIBRARY.json QUERY
+  vre age PROJECT SETTINGS.json
+  vre lod PROJECT OUTPUT.vre RATIO
+  vre views PROJECT OUTPUT.png
+  vre turntable PROJECT OUTPUT.png
+  vre bake PROJECT OUTPUT.png SIZE DISTANCE_M
+  vre export PROJECT OUTPUT.glb
+  vre schema
+  vre mcp PROJECT [OUTPUT.glb]
+PROJECT accepts either a VCL source or a .vre project. Editing commands replace
+the project at that path. Use open to work on a copy. See docs/quickstart.md."#;
+
+fn parse<T: std::str::FromStr>(input: &str) -> Result<T, String> {
+    input
+        .parse()
+        .map_err(|_| format!("invalid number: {input}"))
+}
+fn initial(project: Project, path: &str) -> Result<Value, String> {
+    if Path::new(path).try_exists().map_err(|e| e.to_string())? {
+        return Err(format!("refusing to replace {path}"));
+    }
+    save(&project, Path::new(path))
+}
+fn save(project: &Project, path: &Path) -> Result<Value, String> {
+    project.save(path)?;
+    Ok(summary(project))
+}
+fn artifact(input: &Path, output: &str, bytes: Vec<u8>) -> Result<Value, String> {
+    let out = Path::new(output);
+    if out.exists() && std::fs::canonicalize(out).ok() == std::fs::canonicalize(input).ok() {
+        return Err("output would overwrite project".into());
+    }
+    write_atomic(out, &bytes)?;
+    Ok(json!({"path":output,"bytes":bytes.len()}))
+}
+fn camera(args: &[String]) -> Result<render::Camera, String> {
+    match args {
+        [] => Ok(render::Camera::default()),
+        [path] => read_json(Path::new(path)),
+        _ => Err("expected at most one camera JSON file".into()),
+    }
+}
+
+fn run(args: &[String]) -> Result<Value, String> {
+    match args {
+        [cmd] if cmd == "schema" => return Ok(vre::schemas()),
+        [cmd, path, query] if cmd == "recall" => {
+            return vre::library::recall(&read_json(Path::new(path))?, query);
+        }
+        [cmd, out, id, name] if cmd == "new" => {
+            let document: Document = serde_json::from_value(
+                json!({"version":1,"id":id,"name":name,"brief":"","parts":[]}),
+            )
+            .map_err(|e| e.to_string())?;
+            return initial(Project::new(document)?, out);
+        }
+        [cmd, out] if cmd == "demo" => return initial(vre::relic()?, out),
+        [cmd, input, out] if cmd == "open" => {
+            return initial(Project::load(Path::new(input))?, out);
+        }
+        [cmd, input, out] if cmd == "reconstruct" => {
+            let doc = reconstruction::reconstruct(&read_json(Path::new(input))?)?;
+            return initial(Project::new(doc)?, out);
+        }
+        [cmd, input, out] if cmd == "import" => {
+            let mut data = Vec::new();
+            const MAX: u64 = 64 * 1024 * 1024;
+            std::fs::File::open(input)
+                .and_then(|f| f.take(MAX + 1).read_to_end(&mut data))
+                .map_err(|e| e.to_string())?;
+            if data.len() > MAX as usize {
+                return Err("input exceeds 64 MiB".into());
+            }
+            return initial(Project::new(delivery::import_glb(&data)?)?, out);
+        }
+        _ => {}
+    }
+    let [cmd, input, rest @ ..] = args else {
+        return Err(HELP.into());
+    };
+    let path = Path::new(input);
+    let mut project = Project::load(path)?;
+    match (cmd.as_str(), rest) {
+        ("inspect", []) => vre::inspect(&project),
+        ("history", []) => Ok(
+            json!({"revision":project.revision(),"states":project.history().map(|(number,label,active)|json!({"number":number,"label":label,"active":active})).collect::<Vec<_>>()}),
+        ),
+        ("set", [key, value]) => {
+            project.set(key, parse(value)?)?;
+            save(&project, path)
+        }
+        ("undo", []) => {
+            project.undo()?;
+            save(&project, path)
+        }
+        ("redo", []) => {
+            project.redo()?;
+            save(&project, path)
+        }
+        ("apply", [edit]) => {
+            let edit: vre::Edit = read_json(Path::new(edit))?;
+            edit.commit(&mut project)?;
+            save(&project, path)
+        }
+        ("preview", [edit, output @ ..]) if output.len() <= 1 => {
+            let edit: vre::Edit = read_json(Path::new(edit))?;
+            let preview = edit.preview(&project)?;
+            let mut result = vre::diff(&project.scene()?, &preview);
+            if let Some(output) = output.first() {
+                result["image"] = artifact(
+                    path,
+                    output,
+                    render::render(&preview, &Default::default())?.png()?,
+                )?;
+            }
+            Ok(result)
+        }
+        ("render", [out, settings @ ..]) => {
+            let frame = render::render(&project.scene()?, &camera(settings)?)?;
+            let mut result = artifact(path, out, frame.png()?)?;
+            result["report"] = frame.report();
+            Ok(result)
+        }
+        ("pick", [x, y, settings @ ..]) => {
+            render::render(&project.scene()?, &camera(settings)?)?.inspect(parse(x)?, parse(y)?)
+        }
+        ("fit", [goal]) => vre::fit::solve(project.document(), &read_json(Path::new(goal))?),
+        ("stroke", [x, y, r, d, settings @ ..]) => {
+            let change = vre::annotation::stroke(
+                project.document(),
+                &camera(settings)?,
+                [parse(x)?, parse(y)?],
+                parse(r)?,
+                parse(d)?,
+            )?;
+            Ok(json!(vre::Edit {
+                revision: project.revision(),
+                label: "Projected stroke".into(),
+                changes: vec![change]
+            }))
+        }
+        ("critique", []) => vre::review::critique(project.document()),
+        ("explore", [search]) => {
+            vre::review::explore(project.document(), &read_json(Path::new(search))?)
+        }
+        ("remember", [library, card]) => {
+            let library_path = Path::new(library);
+            let mut store = if library_path.try_exists().map_err(|e| e.to_string())? {
+                read_json(library_path)?
+            } else {
+                vre::library::Library::default()
+            };
+            vre::library::remember(project.document(), &mut store, read_json(Path::new(card))?)?;
+            artifact(
+                path,
+                library,
+                serde_json::to_vec_pretty(&store).map_err(|e| e.to_string())?,
+            )
+        }
+        ("age", [settings]) => {
+            let changes =
+                vre::aging::propose(project.document(), &read_json(Path::new(settings))?)?;
+            Ok(json!(vre::Edit {
+                label: "Rain and high-water patina".into(),
+                revision: project.revision(),
+                changes
+            }))
+        }
+        ("lod", [output, ratio]) => initial(
+            Project::new(vre::lod::lod(project.document(), parse(ratio)?)?)?,
+            output,
+        ),
+        ("views" | "turntable", [output]) => {
+            let (png, cameras) = render::contact_sheet(&project.scene()?, cmd == "turntable")?;
+            let mut result = artifact(path, output, png)?;
+            result["cameras"] = json!(cameras);
+            Ok(result)
+        }
+        ("bake", [out, size, distance]) => artifact(
+            path,
+            out,
+            delivery::bake_ao(&project.scene()?, parse(size)?, parse(distance)?)?,
+        ),
+        ("export", [out]) => artifact(path, out, delivery::glb(&project.scene()?)?),
+        ("source", [out]) => artifact(
+            path,
+            out,
+            serde_json::to_vec_pretty(project.document()).map_err(|e| e.to_string())?,
+        ),
+        _ => Err(HELP.into()),
+    }
+}
+
+fn execute() -> Result<(), String> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.is_empty() || matches!(args[0].as_str(), "help" | "-h" | "--help") {
+        println!("{HELP}");
+        return Ok(());
+    }
+    if args[0] == "mcp" && (2..=3).contains(&args.len()) {
+        return mcp::serve(Path::new(&args[1]), args.get(2).map(String::as_str));
+    }
+    let result = run(&args)?;
+    match writeln!(std::io::stdout().lock(), "{result}") {
+        Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+fn main() -> std::process::ExitCode {
+    match execute() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{}", json!({"error":error}));
+            std::process::ExitCode::FAILURE
+        }
+    }
+}

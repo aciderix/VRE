@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "project": "relic",
+      "card": {
+        "id": "orbit",
+        "kind": "recipe",
+        "part": "ascending",
+        "note": "Build an eight-petal orbital wire with raised crossings. Check open spaces in silhouette before widening the wire.",
+        "source": "VRE examples/relic.json v1, ascending",
+        "license": "Local example, check project rights before redistribution"
+      },
+      "recipe": {
+        "parameters": {"wire": 0.00145, "orbit": 0.002},
+        "shape": {
+          "kind": "rosette", "petals": 8, "radius": 0.046, "amplitude": 0.0145,
+          "wire_radius": "$wire", "lift": "$orbit"
+        }
+      }
+    },
+    {
+      "project": "relic",
+      "card": {
+        "id": "visual_rest",
+        "kind": "knowledge",
+        "note": "Preserve areas of visual rest between ornaments. Check the silhouette at delivery scale before adding small detail.",
+        "source": "VRE docs/artistic-pipeline.md, shape hierarchy, v1",
+        "license": "Local example, check project rights before redistribution"
+      }
+    }
+  ]
+}

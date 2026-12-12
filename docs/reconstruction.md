@@ -227,6 +227,16 @@ Do not force all information into a final mesh too early. Keep the evidence and 
 
 The output of this engine should be a normal VRE project/scene with geometry, semantic structure, references, provenance, and diagnostics. That is what allows the Authoring Engine to improve it.
 
+### Inverse design
+
+A user may supply a desired silhouette, a shadow or a composition alongside the observed geometry. Keep this design goal separate from evidence. Record the target cameras, known scale, permitted parameters, tolerances and protected properties. Search within those limits, render each candidate and compare its residual error across views. Keep several solutions when the target is ambiguous. Report incompatible constraints instead of altering protected parts.
+
+Start with a bounded search over editable parameters. Test differentiable rendering against that baseline on identical targets and budgets. Check a held-out view to catch solutions that work from only one angle. The [sanctuary experiment](quality-and-evaluation.md#benchmark-projects) illustrates a lighting-dependent goal.
+
+### World logic and historical interpretation
+
+For each environmental intervention, record the physical cause, spatial extent and evidence status. A stain below a broken gutter may support a runoff hypothesis. A story about when the gutter broke is a design choice unless supported by evidence. Compare predicted exposure, gravity, contact, movement and repair patterns against the scene. Bind wear and vegetation to affected surfaces so that moving a wall allows the agent to revisit dependent decisions. Preserve the original reconstruction.
+
 ## 12. Quality checks
 
 Reconstruction diagnostics should include:

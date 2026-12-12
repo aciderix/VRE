@@ -1,0 +1,384 @@
+{
+  "version": 1,
+  "id": "automaton",
+  "name": "Ancient Automaton — The Night Clerk",
+  "brief": "An owl that counts the hours for the observatory. Follow the copper pinions from the shoulder clocks to the open flight feathers. The hour and minute gears should turn in opposite directions beneath a protective brass ring.",
+  "parameters": {"spread":13,"minute":18,"gaze":-0.007,"tilt":-6,"iris":0.075},
+  "materials": {
+    "gold": {"color":[1,0.83,0.47],"metallic":0.69,"roughness":0.2},
+    "brass": {"color":[0.96,0.625,0.245],"metallic":0.72,"roughness":0.23},
+    "ivory": {"color":[0.94,0.83,0.65],"metallic":0,"roughness":0.8},
+    "copper": {"color":[0.66,0.25,0.135],"metallic":0.64,"roughness":0.32},
+    "verdigris": {"color":[0.035,0.293,0.331],"metallic":0.4,"roughness":0.36},
+    "steel": {"color":[0.085,0.15,0.23],"metallic":0.22,"roughness":0.71},
+    "onyx": {"color":[0.018,0.034,0.057],"metallic":0.22,"roughness":0.19},
+    "crystal": {"color":[0.14,0.86,0.89],"metallic":0.24,"roughness":0.15}
+  },
+  "recipes": {
+    "ankle": {"parameters":{},"shape":{"kind":"lathe","segments":12,"profile":[[0,0],[0.078,0],[0.078,0.044],[0.055,0.052],[0.055,0.151],[0.086,0.164],[0.086,0.2],[0,0.2]]}},
+    "toe": {"parameters":{},"shape":{"kind":"sweep","path":[[0,0.034,0.02],[0,0.048,0.077],[0,0.05,0.101],[0,0.023,0.152],[0,0.008,0.163]],"radius":0.015,"subdivisions":4,"closed":false}},
+    "gear": {"parameters":{},"shape":{"kind":"radial","count":24,"motif":{"kind":"extrude","depth":0.018,"profile":[[-0.011,0.127],[-0.008,0.154],[0.008,0.154],[0.011,0.127]]}}},
+    "drive": {"parameters":{},"shape":{"kind":"lathe","segments":48,"profile":[[0.099,0],[0.135,0],[0.135,0.016],[0.132,0.021],[0.104,0.021],[0.099,0.015]]}},
+    "spokes": {"parameters":{},"shape":{"kind":"radial","count":6,"motif":{"kind":"extrude","depth":0.014,"profile":[[-0.019,0.011],[-0.009,0.095],[-0.018,0.105],[0.018,0.105],[0.009,0.095],[0.019,0.011]]}}},
+    "pin": {"parameters":{},"shape":{"kind":"lathe","segments":16,"profile":[[0,-0.01],[0.034,-0.01],[0.034,0.029],[0.03,0.034],[0,0.034]]}},
+    "flight": {"parameters":{},"shape":{"kind":"extrude","depth":0.054,"profile":[[0,0.02],[-0.083,-0.094],[-0.053,-0.387],[0,-0.565],[0.053,-0.387],[0.083,-0.094]]}},
+    "inlay": {"parameters":{},"shape":{"kind":"extrude","depth":0.012,"profile":[[0,-0.12],[-0.054,-0.157],[-0.038,-0.329],[0,-0.52],[0.038,-0.329],[0.054,-0.157]]}},
+    "shaft": {"parameters":{},"shape":{"kind":"extrude","depth":0.01,"profile":[[0,-0.158],[-0.015,-0.22],[0,-0.462],[0.015,-0.22]]}},
+    "pivot": {"parameters":{},"shape":{"kind":"lathe","segments":28,"profile":[[0,-0.19],[0.13,-0.17],[0.145,-0.12],[0.145,0.094],[0.129,0.124],[0,0.124]]}},
+    "hinge": {"parameters":{},"shape":{"kind":"lathe","segments":48,"profile":[[0.103,0],[0.126,0],[0.126,0.01955],[0.12255,0.023],[0.10645,0.023],[0.103,0.01955]]}},
+    "seal": {"parameters":{},"shape":{"kind":"radial","count":8,"motif":{"kind":"extrude","depth":0.015,"profile":[[0,0.024],[0.021,0.061],[0,0.107],[-0.021,0.061]]}}},
+    "clasp": {"parameters":{},"shape":{"kind":"gem","radius":0.046,"depth":0.06,"sides":12}},
+    "visor": {"parameters":{},"shape":{"kind":"lathe","segments":32,"profile":[[0,-0.179],[0.165,-0.128],[0.184,-0.078],[0.179,0.004],[0.135,0.018],[0,0.018]]}},
+    "goggle": {"parameters":{},"shape":{"kind":"lathe","segments":48,"profile":[[0.132,0],[0.165,0],[0.165,0.02805],[0.16005,0.033],[0.13695,0.033],[0.132,0.02805]]}},
+    "cornea": {"parameters":{},"shape":{"kind":"lathe","segments":40,"profile":[[0,0],[0.135,0],[0.137,0.024],[0.126,0.04],[0.099,0.046],[0,0.046]]}},
+    "ticks": {"parameters":{},"shape":{"kind":"radial","count":28,"motif":{"kind":"extrude","depth":0.008,"profile":[[0,0.131],[-0.006,0.159],[0.006,0.159]]}}},
+    "iris": {"parameters":{"radius":0.061},"shape":{"kind":"gem","radius":"$radius","depth":0.042,"sides":20}},
+    "pupil": {"parameters":{},"shape":{"kind":"lathe","segments":32,"profile":[[0,0],[0.051,0],[0.051,0.021],[0.041,0.03],[0,0.03]]}}
+  },
+  "parts": [
+    {"id":"pedestal","name":"Observatory perch"},
+    {
+      "id": "stand", "name": "Stepped foot", "parent": "pedestal", "material": "steel", "position": [0,0,0], "rotation": [-90,0,0], "scale": [1,0.81,1],
+      "shape": {"kind":"lathe","segments":64,"profile":[[0,0],[0.416,0],[0.416,0.032],[0.394,0.048],[0.368,0.055],[0.345,0.113],[0.317,0.136],[0,0.136]]}
+    },
+    {
+      "id": "trim", "name": "Raised rim", "parent": "pedestal", "material": "brass", "position": [0,0,0], "rotation": [-90,0,0], "scale": [1,0.81,1],
+      "shape": {"kind":"lathe","segments":64,"profile":[[0.36,0.05],[0.382,0.052],[0.37,0.079],[0.346,0.081]]}
+    },
+    {
+      "id": "seat", "name": "Enamel deck", "parent": "pedestal", "material": "verdigris", "position": [0,0,0], "rotation": [-90,0,0], "scale": [1,0.81,1],
+      "shape": {"kind":"lathe","segments":48,"profile":[[0,0.12],[0.343,0.12],[0.343,0.147],[0.334,0.159],[0,0.159]]}
+    },
+    {
+      "id": "left_ankle", "name": "Left pivot shaft", "parent": "pedestal", "material": "copper", "position": [-0.14,0.153,0], "rotation": [-90,0,0],
+      "shape": {"recipe":"ankle"}
+    },
+    {"id":"left_foot","name":"Left claw assembly","parent":"pedestal","position":[-0.14,0.15,0],"rotation":[0,-12,0]},
+    {"id":"left_foot_1","name":"Left finger 1","parent":"left_foot","material":"gold","position":[-0.026,0,0],"rotation":[0,-16,0],"shape":{"recipe":"toe"}},
+    {"id":"left_foot_2","name":"Left finger 2","parent":"left_foot","material":"gold","position":[0,0,0],"rotation":[0,0,0],"shape":{"recipe":"toe"}},
+    {"id":"left_foot_3","name":"Left finger 3","parent":"left_foot","material":"gold","position":[0.026,0,0],"rotation":[0,16,0],"shape":{"recipe":"toe"}},
+    {
+      "id": "right_ankle", "name": "Right pivot shaft", "parent": "pedestal", "material": "copper", "position": [0.14,0.153,0], "rotation": [-90,0,0],
+      "shape": {"recipe":"ankle"}
+    },
+    {"id":"right_foot","name":"Right claw assembly","parent":"pedestal","position":[0.14,0.15,0],"rotation":[0,12,0]},
+    {
+      "id": "right_foot_1", "name": "Right finger 1", "parent": "right_foot", "material": "gold", "position": [-0.026,0,0], "rotation": [0,-16,0],
+      "shape": {"recipe":"toe"}
+    },
+    {"id":"right_foot_2","name":"Right finger 2","parent":"right_foot","material":"gold","position":[0,0,0],"rotation":[0,0,0],"shape":{"recipe":"toe"}},
+    {"id":"right_foot_3","name":"Right finger 3","parent":"right_foot","material":"gold","position":[0.026,0,0],"rotation":[0,16,0],"shape":{"recipe":"toe"}},
+    {"id":"body","name":"Hour wheel housing","position":[0,0.61,0]},
+    {
+      "id": "hull", "name": "Hammered copper barrel", "parent": "body", "material": "copper", "position": [0,0,0], "rotation": [-90,0,0], "scale": [1,0.596,1],
+      "shape": {"kind":"lathe","segments":24,"profile":[[0,-0.334],[0.14,-0.329],[0.229,-0.29],[0.294,-0.18],[0.32,0.014],[0.31,0.1],[0.266,0.19],[0.181,0.239],[0,0.239]]}
+    },
+    {
+      "id": "chest", "name": "Sunken chest", "parent": "body", "material": "steel", "position": [0,-0.025,0.183],
+      "shape": {"kind":"lathe","segments":48,"profile":[[0,-0.108],[0.23,-0.096],[0.259,-0.021],[0.255,0.047],[0.221,0.056],[0.204,0.023],[0,0.023]]}
+    },
+    {
+      "id": "well", "name": "Graphite inset", "parent": "body", "material": "onyx", "position": [0,-0.025,0.201],
+      "shape": {"kind":"lathe","segments":48,"profile":[[0,0],[0.22,0],[0.22,0.009],[0,0.009]]}
+    },
+    {
+      "id": "rib", "name": "Outer ring", "parent": "body", "material": "brass", "position": [0,-0.025,0.212],
+      "shape": {"kind":"lathe","segments":64,"profile":[[0.249,0],[0.269,0],[0.269,0.017],[0.266,0.02],[0.252,0.02],[0.249,0.017]]}
+    },
+    {
+      "id": "fence", "name": "Crystal guard", "parent": "body", "material": "verdigris", "position": [0,-0.025,0.225],
+      "shape": {"kind":"lathe","segments":60,"profile":[[0.212,0],[0.232,0],[0.232,0.017],[0.229,0.02],[0.215,0.02],[0.212,0.017]]}
+    },
+    {
+      "id": "rivets", "name": "Casing studs", "parent": "body", "material": "gold", "position": [0,-0.025,0.031],
+      "shape": {"kind":"radial","count":24,"motif":{"kind":"gem","radius":0.008,"depth":0.015,"sides":8},"offset":[0,0.239,0.21]}
+    },
+    {"id":"gear_minute","name":"Minute wheel","parent":"body","position":[-0.062,0.025,0.211],"rotation":[0,0,"$minute"],"scale":[0.83,0.83,1]},
+    {"id":"gear_minute_gear","name":"Minute teeth","parent":"gear_minute","material":"brass","shape":{"recipe":"gear"}},
+    {"id":"gear_minute_drive","name":"Minute rim","parent":"gear_minute","material":"brass","shape":{"recipe":"drive"}},
+    {"id":"gear_minute_spokes","name":"Minute web","parent":"gear_minute","material":"copper","shape":{"recipe":"spokes"}},
+    {"id":"gear_minute_pin","name":"Minute hub","parent":"gear_minute","material":"brass","shape":{"recipe":"pin"}},
+    {
+      "id": "gear_minute_spindle", "name": "Minute spindle", "parent": "gear_minute", "material": "gold", "position": [0,0,0.035],
+      "shape": {"kind":"gem","radius":0.018,"depth":0.021,"sides":8}
+    },
+    {"id":"gear_second","name":"Escapement wheel","parent":"body","position":[0.094,-0.078,0.211],"rotation":[0,0,{"param":"minute","scale":-1,"offset":4}],"scale":[0.463,0.463,1]},
+    {"id":"gear_second_gear","name":"Escapement teeth","parent":"gear_second","material":"copper","shape":{"recipe":"gear"}},
+    {"id":"gear_second_drive","name":"Escapement rim","parent":"gear_second","material":"copper","shape":{"recipe":"drive"}},
+    {"id":"gear_second_spokes","name":"Escapement web","parent":"gear_second","material":"brass","shape":{"recipe":"spokes"}},
+    {"id":"gear_second_pin","name":"Escapement hub","parent":"gear_second","material":"copper","shape":{"recipe":"pin"}},
+    {
+      "id": "gear_second_spindle", "name": "Escapement spindle", "parent": "gear_second", "material": "gold", "position": [0,0,0.035],
+      "shape": {"kind":"gem","radius":0.018,"depth":0.021,"sides":8}
+    },
+    {"id":"gear_hour","name":"Hour wheel","parent":"body","position":[0.103,0.09,0.211],"rotation":[0,0,{"param":"minute","scale":-1,"offset":6}],"scale":[0.401,0.401,1]},
+    {"id":"gear_hour_gear","name":"Hour teeth","parent":"gear_hour","material":"gold","shape":{"recipe":"gear"}},
+    {"id":"gear_hour_drive","name":"Hour rim","parent":"gear_hour","material":"gold","shape":{"recipe":"drive"}},
+    {"id":"gear_hour_spokes","name":"Hour web","parent":"gear_hour","material":"copper","shape":{"recipe":"spokes"}},
+    {"id":"gear_hour_pin","name":"Hour hub","parent":"gear_hour","material":"gold","shape":{"recipe":"pin"}},
+    {
+      "id": "gear_hour_spindle", "name": "Hour spindle", "parent": "gear_hour", "material": "gold", "position": [0,0,0.035],
+      "shape": {"kind":"gem","radius":0.018,"depth":0.021,"sides":8}
+    },
+    {
+      "id": "balance", "name": "Pendulum pivot", "parent": "body", "material": "brass", "position": [-0.062,0.025,0.256], "rotation": [0,0,{"param":"minute","scale":0.28,"offset":-18}],
+      "shape": {"kind":"gem","radius":0.022,"depth":0.031,"sides":10}
+    },
+    {
+      "id": "rod", "name": "Pendulum linkage", "parent": "balance", "material": "gold",
+      "shape": {"kind":"sweep","path":[[0,0,0.002],[0,-0.178,0.002]],"radius":0.008,"subdivisions":1,"closed":false}
+    },
+    {
+      "id": "bob", "name": "Pendulum bezel", "parent": "balance", "material": "brass", "position": [0,-0.178,0.002],
+      "shape": {"kind":"lathe","segments":24,"profile":[[0.029,-0.01],[0.043,-0.01],[0.043,0.0019],[0.0409,0.004],[0.0311,0.004],[0.029,0.0019]]}
+    },
+    {
+      "id": "weight", "name": "Pendulum crystal", "parent": "balance", "material": "crystal", "position": [0,-0.178,0.002],
+      "shape": {"kind":"gem","radius":0.031,"depth":0.035,"sides":10}
+    },
+    {
+      "id": "tail", "name": "Tail crest", "parent": "body", "material": "verdigris", "position": [0,0,0.138],
+      "shape": {"kind":"extrude","depth":0.033,"profile":[[-0.092,-0.21],[0,-0.339],[0.092,-0.21]]}
+    },
+    {
+      "id": "tailcatch", "name": "Latch", "parent": "body", "material": "brass", "position": [0,-0.275,0.185], "scale": [1,1.58,1],
+      "shape": {"kind":"gem","radius":0.025,"depth":0.037,"sides":4}
+    },
+    {"id":"left_wing","name":"Left wing pivot","parent":"body","position":[-0.315,0.092,-0.01],"rotation":[0,0,{"param":"spread","scale":-1,"offset":0}]},
+    {
+      "id": "left_feather_1", "name": "Left primary 1", "parent": "left_wing", "material": "brass", "position": [0,0,0], "rotation": [0,0,-8], "scale": [1,1,1],
+      "shape": {"recipe":"flight"}
+    },
+    {
+      "id": "left_feather_1_inlay", "name": "Left feather plate 1", "parent": "left_feather_1", "material": "verdigris", "position": [0,0,0.053],
+      "shape": {"recipe":"inlay"}
+    },
+    {"id":"left_feather_1_quill","name":"Left feather vein 1","parent":"left_feather_1","material":"gold","position":[0,0,0.064],"shape":{"recipe":"shaft"}},
+    {
+      "id": "left_feather_1_dot", "name": "Left feather pin 1", "parent": "left_feather_1", "material": "copper", "position": [0,-0.218,0.078],
+      "shape": {"kind":"gem","radius":0.023,"depth":0.026,"sides":10}
+    },
+    {
+      "id": "left_feather_2", "name": "Left primary 2", "parent": "left_wing", "material": "brass", "position": [0,0,0.012], "rotation": [0,0,-24], "scale": [1,0.977,1],
+      "shape": {"recipe":"flight"}
+    },
+    {"id":"left_feather_2_inlay","name":"Left feather plate 2","parent":"left_feather_2","material":"steel","position":[0,0,0.053],"shape":{"recipe":"inlay"}},
+    {"id":"left_feather_2_quill","name":"Left feather vein 2","parent":"left_feather_2","material":"gold","position":[0,0,0.064],"shape":{"recipe":"shaft"}},
+    {
+      "id": "left_feather_2_dot", "name": "Left feather pin 2", "parent": "left_feather_2", "material": "copper", "position": [0,-0.218,0.078],
+      "shape": {"kind":"gem","radius":0.023,"depth":0.026,"sides":10}
+    },
+    {
+      "id": "left_feather_3", "name": "Left primary 3", "parent": "left_wing", "material": "brass", "position": [0,0,0.024], "rotation": [0,0,-40], "scale": [1,0.899,1],
+      "shape": {"recipe":"flight"}
+    },
+    {
+      "id": "left_feather_3_inlay", "name": "Left feather plate 3", "parent": "left_feather_3", "material": "verdigris", "position": [0,0,0.053],
+      "shape": {"recipe":"inlay"}
+    },
+    {"id":"left_feather_3_quill","name":"Left feather vein 3","parent":"left_feather_3","material":"gold","position":[0,0,0.064],"shape":{"recipe":"shaft"}},
+    {
+      "id": "left_feather_3_dot", "name": "Left feather pin 3", "parent": "left_feather_3", "material": "copper", "position": [0,-0.218,0.078],
+      "shape": {"kind":"gem","radius":0.023,"depth":0.026,"sides":10}
+    },
+    {
+      "id": "left_feather_4", "name": "Left primary 4", "parent": "left_wing", "material": "brass", "position": [0,0,0.036], "rotation": [0,0,-56], "scale": [1,0.766,1],
+      "shape": {"recipe":"flight"}
+    },
+    {"id":"left_feather_4_inlay","name":"Left feather plate 4","parent":"left_feather_4","material":"steel","position":[0,0,0.053],"shape":{"recipe":"inlay"}},
+    {"id":"left_feather_4_quill","name":"Left feather vein 4","parent":"left_feather_4","material":"gold","position":[0,0,0.064],"shape":{"recipe":"shaft"}},
+    {
+      "id": "left_feather_4_dot", "name": "Left feather pin 4", "parent": "left_feather_4", "material": "copper", "position": [0,-0.218,0.078],
+      "shape": {"kind":"gem","radius":0.023,"depth":0.026,"sides":10}
+    },
+    {
+      "id": "left_feather_5", "name": "Left primary 5", "parent": "left_wing", "material": "brass", "position": [0,0,0.048], "rotation": [0,0,-72], "scale": [1,0.608,1],
+      "shape": {"recipe":"flight"}
+    },
+    {
+      "id": "left_feather_5_inlay", "name": "Left feather plate 5", "parent": "left_feather_5", "material": "verdigris", "position": [0,0,0.053],
+      "shape": {"recipe":"inlay"}
+    },
+    {"id":"left_feather_5_quill","name":"Left feather vein 5","parent":"left_feather_5","material":"gold","position":[0,0,0.064],"shape":{"recipe":"shaft"}},
+    {
+      "id": "left_feather_5_dot", "name": "Left feather pin 5", "parent": "left_feather_5", "material": "copper", "position": [0,-0.218,0.078],
+      "shape": {"kind":"gem","radius":0.023,"depth":0.026,"sides":10}
+    },
+    {"id":"left_wing_pivot","name":"Left shoulder","parent":"left_wing","material":"copper","shape":{"recipe":"pivot"}},
+    {"id":"left_wing_hinge","name":"Left shoulder band","parent":"left_wing","material":"brass","position":[0,0,0.12],"shape":{"recipe":"hinge"}},
+    {"id":"left_wing_seal","name":"Left shoulder seal","parent":"left_wing","material":"gold","position":[0,0,0.125],"shape":{"recipe":"seal"}},
+    {"id":"left_wing_clasp","name":"Left shoulder pin","parent":"left_wing","material":"verdigris","position":[0,0,0.14],"shape":{"recipe":"clasp"}},
+    {"id":"right_wing","name":"Right wing pivot","parent":"body","position":[0.315,0.092,-0.01],"rotation":[0,0,{"param":"spread","scale":1,"offset":0}]},
+    {
+      "id": "right_feather_1", "name": "Right primary 1", "parent": "right_wing", "material": "brass", "position": [0,0,0], "rotation": [0,0,8], "scale": [1,1,1],
+      "shape": {"recipe":"flight"}
+    },
+    {
+      "id": "right_feather_1_inlay", "name": "Right feather plate 1", "parent": "right_feather_1", "material": "verdigris", "position": [0,0,0.053],
+      "shape": {"recipe":"inlay"}
+    },
+    {
+      "id": "right_feather_1_quill", "name": "Right feather vein 1", "parent": "right_feather_1", "material": "gold", "position": [0,0,0.064],
+      "shape": {"recipe":"shaft"}
+    },
+    {
+      "id": "right_feather_1_dot", "name": "Right feather pin 1", "parent": "right_feather_1", "material": "copper", "position": [0,-0.218,0.078],
+      "shape": {"kind":"gem","radius":0.023,"depth":0.026,"sides":10}
+    },
+    {
+      "id": "right_feather_2", "name": "Right primary 2", "parent": "right_wing", "material": "brass", "position": [0,0,0.012], "rotation": [0,0,24], "scale": [1,0.977,1],
+      "shape": {"recipe":"flight"}
+    },
+    {
+      "id": "right_feather_2_inlay", "name": "Right feather plate 2", "parent": "right_feather_2", "material": "steel", "position": [0,0,0.053],
+      "shape": {"recipe":"inlay"}
+    },
+    {
+      "id": "right_feather_2_quill", "name": "Right feather vein 2", "parent": "right_feather_2", "material": "gold", "position": [0,0,0.064],
+      "shape": {"recipe":"shaft"}
+    },
+    {
+      "id": "right_feather_2_dot", "name": "Right feather pin 2", "parent": "right_feather_2", "material": "copper", "position": [0,-0.218,0.078],
+      "shape": {"kind":"gem","radius":0.023,"depth":0.026,"sides":10}
+    },
+    {
+      "id": "right_feather_3", "name": "Right primary 3", "parent": "right_wing", "material": "brass", "position": [0,0,0.024], "rotation": [0,0,40], "scale": [1,0.899,1],
+      "shape": {"recipe":"flight"}
+    },
+    {
+      "id": "right_feather_3_inlay", "name": "Right feather plate 3", "parent": "right_feather_3", "material": "verdigris", "position": [0,0,0.053],
+      "shape": {"recipe":"inlay"}
+    },
+    {
+      "id": "right_feather_3_quill", "name": "Right feather vein 3", "parent": "right_feather_3", "material": "gold", "position": [0,0,0.064],
+      "shape": {"recipe":"shaft"}
+    },
+    {
+      "id": "right_feather_3_dot", "name": "Right feather pin 3", "parent": "right_feather_3", "material": "copper", "position": [0,-0.218,0.078],
+      "shape": {"kind":"gem","radius":0.023,"depth":0.026,"sides":10}
+    },
+    {
+      "id": "right_feather_4", "name": "Right primary 4", "parent": "right_wing", "material": "brass", "position": [0,0,0.036], "rotation": [0,0,56], "scale": [1,0.766,1],
+      "shape": {"recipe":"flight"}
+    },
+    {
+      "id": "right_feather_4_inlay", "name": "Right feather plate 4", "parent": "right_feather_4", "material": "steel", "position": [0,0,0.053],
+      "shape": {"recipe":"inlay"}
+    },
+    {
+      "id": "right_feather_4_quill", "name": "Right feather vein 4", "parent": "right_feather_4", "material": "gold", "position": [0,0,0.064],
+      "shape": {"recipe":"shaft"}
+    },
+    {
+      "id": "right_feather_4_dot", "name": "Right feather pin 4", "parent": "right_feather_4", "material": "copper", "position": [0,-0.218,0.078],
+      "shape": {"kind":"gem","radius":0.023,"depth":0.026,"sides":10}
+    },
+    {
+      "id": "right_feather_5", "name": "Right primary 5", "parent": "right_wing", "material": "brass", "position": [0,0,0.048], "rotation": [0,0,72], "scale": [1,0.608,1],
+      "shape": {"recipe":"flight"}
+    },
+    {
+      "id": "right_feather_5_inlay", "name": "Right feather plate 5", "parent": "right_feather_5", "material": "verdigris", "position": [0,0,0.053],
+      "shape": {"recipe":"inlay"}
+    },
+    {
+      "id": "right_feather_5_quill", "name": "Right feather vein 5", "parent": "right_feather_5", "material": "gold", "position": [0,0,0.064],
+      "shape": {"recipe":"shaft"}
+    },
+    {
+      "id": "right_feather_5_dot", "name": "Right feather pin 5", "parent": "right_feather_5", "material": "copper", "position": [0,-0.218,0.078],
+      "shape": {"kind":"gem","radius":0.023,"depth":0.026,"sides":10}
+    },
+    {"id":"right_wing_pivot","name":"Right shoulder","parent":"right_wing","material":"copper","shape":{"recipe":"pivot"}},
+    {"id":"right_wing_hinge","name":"Right shoulder band","parent":"right_wing","material":"brass","position":[0,0,0.12],"shape":{"recipe":"hinge"}},
+    {"id":"right_wing_seal","name":"Right shoulder seal","parent":"right_wing","material":"gold","position":[0,0,0.125],"shape":{"recipe":"seal"}},
+    {"id":"right_wing_clasp","name":"Right shoulder pin","parent":"right_wing","material":"verdigris","position":[0,0,0.14],"shape":{"recipe":"clasp"}},
+    {
+      "id": "neck", "name": "Neck bellows", "parent": "body", "material": "brass", "position": [0,0,0], "rotation": [-90,0,0],
+      "shape": {"kind":"lathe","segments":24,"profile":[[0,0.16],[0.197,0.169],[0.203,0.208],[0.154,0.248],[0.19,0.28],[0.188,0.31],[0,0.31]]}
+    },
+    {"id":"head","name":"Tilt assembly","parent":"body","position":[0,0.398,0.029],"rotation":[0,0,"$tilt"]},
+    {
+      "id": "mask", "name": "Owl mask", "parent": "head", "material": "verdigris", "position": [0,0,0], "rotation": [-90,0,0], "scale": [1,0.685,1],
+      "shape": {"kind":"lathe","segments":28,"profile":[[0,-0.21],[0.168,-0.201],[0.304,-0.11],[0.359,0.005],[0.327,0.109],[0.236,0.176],[0.11,0.202],[0,0.209]]}
+    },
+    {"id":"left_eye","name":"Left ocular","parent":"head","material":"steel","position":[-0.177,0,0.202],"shape":{"recipe":"visor"}},
+    {"id":"left_socket","name":"Left ocular ring","parent":"left_eye","material":"brass","position":[0,0,0.011],"shape":{"recipe":"goggle"}},
+    {"id":"left_ticks","name":"Left focusing marks","parent":"left_eye","material":"steel","position":[0,0,0.043],"shape":{"recipe":"ticks"}},
+    {"id":"left_porcelain","name":"Left porcelain dial","parent":"left_eye","material":"ivory","position":[0,0,0.018],"shape":{"recipe":"cornea"}},
+    {
+      "id": "left_orbit", "name": "Left iris", "parent": "left_eye", "material": "crystal", "position": ["$gaze",0,0.067],
+      "shape": {"recipe":"iris","args":{"radius":"$iris"}}
+    },
+    {"id":"left_pupil","name":"Left aperture","parent":"left_orbit","material":"onyx","position":[0,0,0.013],"shape":{"recipe":"pupil"}},
+    {
+      "id": "left_glint", "name": "Left lens screw", "parent": "left_pupil", "material": "ivory", "position": [-0.013,0.018,0.03],
+      "shape": {"kind":"gem","radius":0.01,"depth":0.012,"sides":10}
+    },
+    {
+      "id": "left_ear", "name": "Left horn", "parent": "head", "material": "steel", "position": [0,0,-0.03],
+      "shape": {"kind":"extrude","depth":0.174,"profile":[[-0.023,0.133],[-0.262,0.207],[-0.441,0.318],[-0.385,0.145],[-0.333,0.073],[-0.212,0.049]]}
+    },
+    {
+      "id": "left_ear_inner", "name": "Left horn inlay", "parent": "left_ear", "material": "copper", "position": [0,0,0.173],
+      "shape": {"kind":"extrude","depth":0.016,"profile":[[-0.107,0.145],[-0.286,0.19],[-0.403,0.271],[-0.312,0.111],[-0.182,0.078]]}
+    },
+    {
+      "id": "left_ear_barb", "name": "Left horn flange", "parent": "left_ear", "material": "brass", "position": [0,0,0.166],
+      "shape": {"kind":"extrude","depth":0.038,"profile":[[-0.043,0.121],[-0.219,0.166],[-0.493,0.19],[-0.324,0.08],[-0.077,0.052]]}
+    },
+    {
+      "id": "left_brow", "name": "Left sweeping brow", "parent": "head", "material": "copper",
+      "shape": {"kind":"sweep","path":[[-0.012,0.059,0.257],[-0.094,0.147,0.258],[-0.244,0.173,0.25],[-0.322,0.153,0.24],[-0.411,0.198,0.099]],"radius":0.023,"subdivisions":4,"closed":false}
+    },
+    {
+      "id": "left_brow_trim", "name": "Left brow wire", "parent": "head", "material": "gold",
+      "shape": {"kind":"sweep","path":[[-0.012,0.063,0.278],[-0.094,0.153,0.28],[-0.244,0.178,0.27],[-0.322,0.161,0.26],[-0.412,0.2,0.11]],"radius":0.008,"subdivisions":4,"closed":false}
+    },
+    {"id":"right_eye","name":"Right ocular","parent":"head","material":"steel","position":[0.177,0,0.202],"shape":{"recipe":"visor"}},
+    {"id":"right_socket","name":"Right ocular ring","parent":"right_eye","material":"brass","position":[0,0,0.011],"shape":{"recipe":"goggle"}},
+    {"id":"right_ticks","name":"Right focusing marks","parent":"right_eye","material":"steel","position":[0,0,0.043],"shape":{"recipe":"ticks"}},
+    {"id":"right_porcelain","name":"Right porcelain dial","parent":"right_eye","material":"ivory","position":[0,0,0.018],"shape":{"recipe":"cornea"}},
+    {
+      "id": "right_orbit", "name": "Right iris", "parent": "right_eye", "material": "crystal", "position": ["$gaze",0,0.067],
+      "shape": {"recipe":"iris","args":{"radius":"$iris"}}
+    },
+    {"id":"right_pupil","name":"Right aperture","parent":"right_orbit","material":"onyx","position":[0,0,0.013],"shape":{"recipe":"pupil"}},
+    {
+      "id": "right_glint", "name": "Right lens screw", "parent": "right_pupil", "material": "ivory", "position": [-0.013,0.018,0.03],
+      "shape": {"kind":"gem","radius":0.01,"depth":0.012,"sides":10}
+    },
+    {
+      "id": "right_ear", "name": "Right horn", "parent": "head", "material": "steel", "position": [0,0,-0.03],
+      "shape": {"kind":"extrude","depth":0.174,"profile":[[0.023,0.133],[0.262,0.207],[0.441,0.318],[0.385,0.145],[0.333,0.073],[0.212,0.049]]}
+    },
+    {
+      "id": "right_ear_inner", "name": "Right horn inlay", "parent": "right_ear", "material": "copper", "position": [0,0,0.173],
+      "shape": {"kind":"extrude","depth":0.016,"profile":[[0.107,0.145],[0.286,0.19],[0.403,0.271],[0.312,0.111],[0.182,0.078]]}
+    },
+    {
+      "id": "right_ear_barb", "name": "Right horn flange", "parent": "right_ear", "material": "brass", "position": [0,0,0.166],
+      "shape": {"kind":"extrude","depth":0.038,"profile":[[0.043,0.121],[0.219,0.166],[0.493,0.19],[0.324,0.08],[0.077,0.052]]}
+    },
+    {
+      "id": "right_brow", "name": "Right sweeping brow", "parent": "head", "material": "copper",
+      "shape": {"kind":"sweep","path":[[0.012,0.059,0.257],[0.094,0.147,0.258],[0.244,0.173,0.25],[0.322,0.153,0.24],[0.411,0.198,0.099]],"radius":0.023,"subdivisions":4,"closed":false}
+    },
+    {
+      "id": "right_brow_trim", "name": "Right brow wire", "parent": "head", "material": "gold",
+      "shape": {"kind":"sweep","path":[[0.012,0.063,0.278],[0.094,0.153,0.28],[0.244,0.178,0.27],[0.322,0.161,0.26],[0.412,0.2,0.11]],"radius":0.008,"subdivisions":4,"closed":false}
+    },
+    {
+      "id": "crest", "name": "Crown plate", "parent": "head", "material": "brass", "position": [0,0,0.148],
+      "shape": {"kind":"extrude","depth":0.093,"profile":[[0,0.22],[0.074,0.146],[0,0.022],[-0.074,0.146]]}
+    },
+    {
+      "id": "garnet", "name": "Crown jewel", "parent": "head", "material": "crystal", "position": [0,0.144,0.247], "scale": [1,1.4,1],
+      "shape": {"kind":"gem","radius":0.041,"depth":0.045,"sides":4}
+    },
+    {
+      "id": "beak", "name": "Golden beak", "parent": "head", "material": "brass", "position": [0,-0.065,0.228], "rotation": [14,0,18], "scale": [1,1.69,1],
+      "shape": {"kind":"gem","radius":0.068,"depth":0.184,"sides":5}
+    }
+  ]
+}

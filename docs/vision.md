@@ -48,7 +48,28 @@ The agent should be able to:
 
 The result should not depend on the agent manually manipulating hundreds of vertices or writing thousands of lines of mesh-generation code. VRE should make the right operations discoverable and compose them into a coherent process.
 
-## Two complementary creative modes
+## Twelve capabilities to develop
+
+These are product goals. The [roadmap](roadmap.md) sets the test for each stage and the [quickstart](quickstart.md) lists the available prototype commands.
+
+| Capability | What an agent should be able to do |
+|---|---|
+| Declarative VRE Creative Language (VCL) | Express how an assembly depends on named parameters, then revise one of them. |
+| Agent-created tools | Turn a successful sequence into a tested, bounded tool another agent can inspect. |
+| Spatial perception | Identify the part behind a pixel, check clearance and explain what hides a detail. |
+| Sketch-to-Geometry | Turn a drawn contour into an editable feature on the intended surface. |
+| Multiresolution sculpting | Change the mass of a statue while preserving a protected engraving. |
+| Art direction | Keep a visual hierarchy, a motif vocabulary and deliberate exclusions across an asset or a whole world. |
+| Autonomous critique | Find a specific weakness, propose a correction and show whether the result improved. |
+| Parallel exploration | Compare several genuinely different constructions under the same brief. |
+| Creative memory | Recall why this project rejected a design and let its owner correct that memory. |
+| Visual causality | Test whether a lost relief comes from its depth, material response or lighting. |
+| Inverse design | Work backward from a desired silhouette or shadow to editable geometry. |
+| Knowledge base | Retrieve attributed guidance on construction, anatomy or materials and judge its relevance to the brief. |
+
+The [five benchmark projects](quality-and-evaluation.md#benchmark-projects) progress from a single relic to a whole sanctuary. They test whether these capabilities lead to more distinctive work that can still be edited and delivered.
+
+## Two complementary creative modes and their combination
 
 ### Reconstruction-led creation
 

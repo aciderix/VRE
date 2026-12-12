@@ -1,0 +1,107 @@
+"""Exercise VRE through the optional Python MCP client on disposable paths."""
+
+import asyncio
+import base64
+import json
+from pathlib import Path
+import struct
+import tempfile
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+from mcp.types import ImageContent, TextContent
+from pydantic import AnyUrl
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def check(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+async def exercise(session, export):
+    handshake = await session.initialize()
+    check(handshake.serverInfo.name == "vre", "unexpected server")
+    tools = {t.name for t in (await session.list_tools()).tools}
+    required = {"create", "inspect", "summary", "preview", "render", "pick",
+                "apply", "undo", "redo", "export_glb"}
+    check(required <= tools, f"missing tools: {required - tools}")
+    resources = {str(r.uri) for r in (await session.list_resources()).resources}
+    check({"vre://schema", "vre://source"} <= resources, "missing resources")
+
+    async def read(uri):
+        result = await session.read_resource(AnyUrl(uri))
+        return json.loads(result.contents[0].text)
+
+    async def call(name, args=None, *, expect_error=None):
+        result = await session.call_tool(name, args or {})
+        block = result.content[0]
+        check(isinstance(block, TextContent), f"{name}: expected text")
+        if expect_error:
+            check(result.isError and expect_error in block.text, f"{name}: {block.text}")
+            return
+        check(not result.isError, f"{name}: {block.text}")
+        if name == "render":
+            image = result.content[1]
+            check(isinstance(image, ImageContent) and image.mimeType == "image/png", "missing PNG")
+            data = base64.b64decode(image.data, validate=True)
+            check(data.startswith(b"\x89PNG\r\n\x1a\n"), "invalid PNG signature")
+        return json.loads(block.text)
+
+    schemas = await read("vre://schema")
+    check({"vcl", "shape", "edit"} <= schemas.keys(), "missing VCL schemas")
+    source = json.loads((ROOT / "examples/relic.json").read_text(encoding="utf-8"))
+    created = await call("create", source)
+    await call("create", source, expect_error="already exists")
+    baseline = await read("vre://source")
+    stats = await call("inspect")
+    check(stats["valid"] and stats["triangles"] > 0, "missing geometry")
+    check(baseline["id"] == stats["id"] == source["id"], "asset identity changed")
+
+    edit = {
+        "revision": created["revision"],
+        "label": "Expose the bezel",
+        "changes": [{"op": "set", "key": "jewel", "value": 0.0195}],
+    }
+    preview = await call("preview", edit)
+    check(preview["changed"] == ["star"], "unexpected preview targets")
+    camera = {"width": 128, "height": 128}
+    frame = await call("render", {"camera": camera, "preview": edit})
+    check(frame["covered_pixels"] > 0, "empty preview")
+    check((await call("pick", {"camera": camera, "pixel": [64, 64]}))["hit"], "pick missed")
+    check(await read("vre://source") == baseline, "preview modified the source")
+
+    saved = await call("apply", edit)
+    await call("apply", edit, expect_error="stale revision")
+    changed = await read("vre://source")
+    check(changed != baseline, "edit had no effect")
+    check(await call("summary") == saved, "stale edit changed the revision")
+    restored = await call("undo", {"revision": saved["revision"]})
+    check(await read("vre://source") == baseline, "undo failed")
+    final = await call("redo", {"revision": restored["revision"]})
+    check(await read("vre://source") == changed, "redo failed")
+
+    artifact = await call("export_glb", {"revision": final["revision"]})
+    data = export.read_bytes()
+    check(struct.unpack_from("<4sII", data) == (b"glTF", 2, len(data)), "invalid GLB header")
+    check(artifact["bytes"] == len(data), "wrong export length")
+    print(f"MCP {handshake.protocolVersion}: {len(tools)} tools, "
+          f"{stats['triangles']} triangles, {len(data)} GLB bytes")
+
+
+async def main():
+    with tempfile.TemporaryDirectory(prefix="vre-mcp-") as work:
+        project = Path(work) / "smoke.vre"
+        export = Path(work) / "smoke.glb"
+        server = StdioServerParameters(
+            command=str(ROOT / "target/debug/vre"),
+            args=["mcp", str(project), str(export)],
+        )
+        async with stdio_client(server) as streams:
+            async with ClientSession(*streams) as session:
+                await exercise(session, export)
+
+
+if __name__ == "__main__":
+    asyncio.run(asyncio.wait_for(main(), timeout=60))

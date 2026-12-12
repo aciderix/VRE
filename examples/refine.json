@@ -1,0 +1,8 @@
+{
+  "revision": 0,
+  "label": "Deepen the relief and narrow the central stone to reveal the gold tips",
+  "changes": [
+    {"op":"set", "key":"relief", "value":0.003},
+    {"op":"set", "key":"jewel", "value":0.018}
+  ]
+}

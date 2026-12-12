@@ -184,27 +184,33 @@ Use several test categories:
 
 ## 9. Benchmark protocol
 
-Every benchmark task should define:
-- task brief;
-- input references and licenses/provenance;
-- expected deliverable type;
-- hard constraints;
-- optional artistic direction;
-- evaluation camera set;
-- known ambiguity or uncertainty;
-- technical validation rules;
-- human review rubric.
+### Benchmark projects
 
-Store output projects, previews, logs, operation history, and diagnostics. Do not retain only a final beauty render.
+Use these five briefs throughout development. Each project adds a different artistic challenge. The table describes target exercises. Consult the [quickstart](quickstart.md) for available examples and the [roadmap](roadmap.md) for dependencies.
 
-For agent comparisons, record:
-- model and version;
-- tool/API version;
-- prompt and brief version;
-- tool calls and retries;
-- total context sent/returned;
-- elapsed time and compute usage;
-- final technical and artistic review.
+| Project | First milestone | Creative challenge | Evidence to collect |
+|---|---|---|---|
+| Celestial Relic | M1 | Assemble distinct, layered parts around a readable central silhouette. Make an ornament cast a real shadow. | Show a parameter change, a targeted correction, undo and an independently reopened GLB. |
+| Observatory Gate | M2 | Give monumental stonework a coherent rhythm. Project relief along an arch while protecting its openings. | Compare the opening and relief in silhouette and grazing light. Show that a stroke leaves hidden faces untouched. |
+| Stone Guardian | M2 | Combine organic volumes with carved stone. Keep expression legible when proportions change. | Compare coarse and fine sculpts, check protected regions and inspect the converted mesh. |
+| Ancient Automaton | M3 | Develop distinct mechanical assemblies under a common brief. Make joints, weight and attachment legible. | Compare branches at equal scale. Check contacts and clearances, then edit a selected component independently. |
+| Abandoned Sanctuary | M6 | Unify architecture, objects and natural growth through scale, construction, exposure, wear and lighting. | Compare several camera distances, explain a local weathering decision and verify delivery budgets. |
+
+For the optional sanctuary solstice experiment, design apertures that project a constellation at a specified sun angle. Record the target, receiver, sun direction and tolerance before tuning. Compare the projected marks at the target angle and at neighboring angles. Report any ambiguity and the edits required to achieve the effect.
+
+### Review procedure
+
+Start this procedure at M1. Run only the checks supported by each milestone and mark the rest as unevaluated.
+
+1. **Freeze the task.** Record the brief version, hard constraints, permitted variation, ambiguities, reference rights, viewing distances, camera and light settings, seeds, export target and resource limits. Agree on the review rubric before running the task. Save a baseline revision.
+2. **Build a fair comparison.** Give the same model the same brief, references, time and compute budget with VRE and a conventional 3D workflow. Record versions, tool access, attempts and failures for both. Identify missing baselines explicitly.
+3. **Inspect equivalent views.** Start with silhouettes, then multi-view clay renders, shaded views and close-ups under matched conditions. Inspect the wireframe and diagnostics separately. Retain the images and camera settings.
+4. **Test improvement.** Write down a visible defect, its location, the proposed cause and a protected feature. Make one targeted edit. Compare before and after at fixed settings, check other angles for regressions and keep or undo the revision. Record unsuccessful attempts.
+5. **Review blind.** Randomize and anonymize matched image sets, including revision order, before human review. Ask which design better serves the brief and why. Allow ties and record disagreement. For multiple alternatives, assess differences in silhouette, construction and focal hierarchy independently of color or seed changes.
+6. **Check the asset.** Inspect hierarchy, editability, topology, materials, dimensions, provenance and export. Reopen the GLB with an independent reader. Reload the native project and run a targeted edit. Keep artistic judgments separate from technical pass or failure.
+7. **Report cost and reproducibility.** Record agent family and version, tool and API versions, prompt, context size, calls, retries, elapsed time, memory, compute, completion and failures. Archive the native project, branches, logs, images, annotations, operation history and exported asset. Repeat under the recorded conditions before attributing a gain to a tool.
+
+Report results by task and dimension. A pilot with one model or one brief supports a local finding only. Extend agent coverage at M3 and add the [reconstruction fixtures](reconstruction.md#13-evaluation-datasets-and-fixtures) at M4.
 
 ## 10. Release quality gates
 

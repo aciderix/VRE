@@ -1,0 +1,162 @@
+use serde_json::{Value, json};
+use std::io::Write;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+
+fn temp(label: &str) -> PathBuf {
+    let path = std::env::temp_dir().join(format!("vre-{}-{}", label, std::process::id()));
+    std::fs::create_dir(&path).unwrap();
+    path
+}
+
+fn cli(args: &[&str], success: bool) -> Value {
+    let output = Command::new(env!("CARGO_BIN_EXE_vre"))
+        .args(args)
+        .output()
+        .unwrap();
+    assert_eq!(
+        output.status.success(),
+        success,
+        "{args:?} {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(if success {
+        &output.stdout
+    } else {
+        &output.stderr
+    })
+    .unwrap()
+}
+
+#[test]
+fn cli_preserves_artifacts_on_error_and_undo() {
+    let dir = temp("cli");
+    let file = dir.join("project.vre");
+    let path = file.to_str().unwrap();
+    let png = dir.join("preview.png");
+    assert_eq!(cli(&["demo", path], true)["revision"], 0);
+    let initial = std::fs::read(path).unwrap();
+    cli(&["demo", path], false);
+    cli(&["set", path, "jewel", "-9"], false);
+    cli(
+        &[
+            "preview",
+            path,
+            "examples/refine.json",
+            png.to_str().unwrap(),
+        ],
+        true,
+    );
+    assert!(std::fs::read(png).unwrap().starts_with(b"\x89PNG"));
+    cli(&["export", path, path], false);
+    assert_eq!(initial, std::fs::read(path).unwrap());
+    assert_eq!(
+        cli(&["apply", path, "examples/refine.json"], true)["revision"],
+        1
+    );
+    assert!(
+        cli(&["apply", path, "examples/refine.json"], false)["error"]
+            .as_str()
+            .unwrap()
+            .contains("stale")
+    );
+    assert_eq!(cli(&["undo", path], true)["can_redo"], true);
+    assert_eq!(cli(&["redo", path], true)["revision"], 3);
+    let result = cli(&["pick", path, "384", "344"], true);
+    assert_eq!(result["part_id"], "star");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+fn call(id: u32, name: &str, args: Value) -> Value {
+    json!({"jsonrpc":"2.0","id":id,"method":"tools/call","params":{"name":name,"arguments":args}})
+}
+
+#[test]
+fn mcp_agent_creates_previews_edits_and_delivers() {
+    let dir = temp("mcp");
+    let project = dir.join("project.vre");
+    let glb = dir.join("test.glb");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_vre"))
+        .arg("mcp")
+        .arg(&project)
+        .arg(&glb)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let edit = json!({"revision":0,"label":"Add stone","changes":[
+        {"op":"put","part":{"id":"moon","name":"Moon","shape":{"kind":"gem","radius":0.04,"depth":0.05}}}
+    ]});
+    let messages = [
+        json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{}}}),
+        json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+        json!({"jsonrpc":"2.0","method":"tools/list","id":2}),
+        call(
+            3,
+            "create",
+            json!({"version":1,"id":"night","name":"Night","brief":"Lunar study","parts":[]}),
+        ),
+        call(4, "preview", edit.clone()),
+        call(
+            5,
+            "render",
+            json!({"camera":{"width":64,"height":64},"preview":edit}),
+        ),
+        call(6, "summary", json!({})),
+        call(7, "apply", edit.clone()),
+        call(8, "apply", edit),
+        call(9, "undo", json!({"revision":1})),
+        call(10, "redo", json!({"revision":2})),
+        call(11, "export_glb", json!({"revision":3})),
+        json!({"jsonrpc":"2.0","method":"resources/read","id":12,"params":{"uri":"vre://source"}}),
+        json!({"jsonrpc":"2.0","method":"unknown","id":13}),
+        call(14, "undo", json!({"revision":0})),
+    ];
+    let mut stdin = child.stdin.take().unwrap();
+    for message in messages {
+        writeln!(stdin, "{message}").unwrap()
+    }
+    drop(stdin);
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let replies: Vec<Value> = std::str::from_utf8(&output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(replies.len(), 14);
+    for (i, reply) in replies.iter().enumerate() {
+        assert_eq!(reply["id"], i + 1);
+        if matches!(i + 1, 3..=11 | 14) {
+            assert_eq!(
+                reply["result"]["isError"],
+                matches!(i + 1, 8 | 14),
+                "{reply}"
+            );
+        }
+    }
+    assert_eq!(replies[0]["result"]["protocolVersion"], "2025-06-18");
+    assert!(
+        replies[1]["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|t| t["inputSchema"]["type"] == "object")
+    );
+    // MCP clients including the TypeScript SDK require object schemas even
+    // when an individual property accepts arbitrary JSON.
+    for tool in replies[1]["result"]["tools"].as_array().unwrap() {
+        if let Some(fields) = tool["inputSchema"]["properties"].as_object() {
+            assert!(fields.values().all(Value::is_object), "{}", tool["name"]);
+        }
+    }
+    assert_eq!(replies[4]["result"]["content"][1]["mimeType"], "image/png");
+    let summary: Value =
+        serde_json::from_str(replies[5]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(summary["parts"], 0);
+    assert_eq!(replies[12]["error"]["code"], -32601);
+    let doc = vre::delivery::import_glb(&std::fs::read(glb).unwrap()).unwrap();
+    assert_eq!(doc.parts[0].id, "moon");
+    assert_eq!(vre_core::Project::load(&project).unwrap().revision(), 3);
+    std::fs::remove_dir_all(dir).unwrap();
+}

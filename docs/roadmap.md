@@ -1,282 +1,96 @@
 # VRE implementation roadmap
 
-## 1. Strategy
+The first demonstration asks an agent to build the **Celestial Relic**, inspect its work, fix a visible weakness and export an editable assembly. Each milestone below describes a target and a test for leaving it. See the [quickstart](quickstart.md) for what runs today.
 
-Build VRE as a sequence of complete, testable capabilities. Do not attempt to implement the entire 3D industry at once.
+[Foundations](#m0-foundations) · [First asset](#m1-first-asset) · [Creative tools](#m2-creative-tools) · [Agent workflows](#m3-agent-workflows) · [Visual evidence](#m4-visual-evidence) · [Reconstruction and design](#m5-reconstruction-and-design) · [Production](#m6-production) · [Studio](#m7-studio) · [Interoperability](#m8-interoperability)
 
-The product's defining promise is agent-native artistic creation. The first release must prove that an agent can create and refine a meaningful asset through a reliable API, inspect what it has done, and export a useful result.
+## First implementation sequence
 
-Image reconstruction is a major pillar, but it should connect to a functioning editable scene and authoring model. A depth map or point cloud demo alone is not a VRE milestone.
+1. Record the architectural decisions, first brief and [evaluation procedure](quality-and-evaluation.md#benchmark-projects).
+2. Establish the Cargo workspace, toolchain and continuous integration.
+3. Save and reopen a versioned project with a semantic scene and stable identities.
+4. Compile VCL declarations to typed operations. Record their dependencies and history.
+5. Produce real geometry for an assembly with distinct parts, relief and material regions.
+6. Render diagnostic views and connect spatial queries to the visible parts. Evaluate a viewport separately.
+7. Expose the same creation, inspection and edit operations through CLI and MCP.
+8. Build the Celestial Relic from its brief without desktop automation.
+9. Evaluate the result, correct one weakness, compare revisions, test undo and reopen the GLB independently.
+10. Expand the creative tools against the next benchmark projects.
 
-The roadmap is organized around outcomes and exit criteria, not calendar estimates. The scope of each milestone may be adjusted after technical spikes.
+The [Rust and inference decision](decisions/0001-rust-first-core-and-replaceable-inference.md) and [initial VCL decision](decisions/0002-vcl-and-inspection.md) define the starting architecture. Later milestones describe capabilities to validate. Specific libraries, model providers, a complete language grammar and experimental optimization techniques require evidence from prototypes.
 
-## 2. M0 — Architecture and engineering foundation
+## M0 Foundations
 
-### Outcomes
-- repository conventions and Rust workspace;
-- architecture decision process;
-- CI for formatting, linting, tests, and basic security checks;
-- core IDs, units, error model, serialization strategy;
-- initial project and scene schema;
-- fixture strategy.
+- **M0.1 Engineering and provenance.** Define the minimum Rust version, formatting, lint, test and security checks. Document units, axes, scale, structured errors and tracing. Set up fixtures and reference outputs. Record source identity, revision and provenance from the first project.
+- **M0.2 Editable project.** Assign stable IDs to projects, scenes, assets, parts, operations and tasks. Separate spatial hierarchy from parameter dependencies. Add a versioned manifest, scene serialization, atomic writes, explicit schema migrations, a journal and undo. Specify how to recover from failed writes.
+- **M0.3 Declarative VCL.** Validate typed JSON, resolve references, reject cycles and compile a dependency graph into shared operations. Keep the source editable and associate generated parts with their inputs. Evaluate a text syntax later.
 
-### Work
-1. Establish Cargo workspace and minimum supported Rust toolchain.
-2. Create initial project manifest and schema versioning.
-3. Define stable IDs for project, scene, asset, part, operation, and task.
-4. Establish coordinate, scale, and unit conventions.
-5. Add tracing/logging and structured error types.
-6. Define test fixtures and golden artifact storage.
-7. Create ADRs for renderer, geometry data structures, operation history, and model-worker protocol.
+**Exit test.** Build on supported CI platforms. Round-trip a scene and its dependencies with stable IDs. Migrate a known fixture, reject an unsupported version safely and undo an edit. Invalid input or an interrupted write leaves the previous project readable. The core works independently of the UI, transports and inference.
 
-### Exit criteria
-- workspace builds on supported CI platforms;
-- a project can be created, saved, reopened, and schema-validated;
-- stable IDs survive save/load;
-- a scene hierarchy round-trips correctly;
-- core crates have no dependency on UI, MCP, or model-specific code.
+## M1 First asset
 
-## 3. M1 — Semantic scene and first agent-driven vertical slice
+- **M1.1 Parametric construction.** Build a layered assembly with named parts, adjustable proportions, actual raised or recessed detail and several material regions. Make the effect of at least one parameter visible across related parts.
+- **M1.2 Spatial perception.** Generate reproducible CPU views with fixed cameras. Test a minimal wgpu viewport, camera controls, picking, visibility, occlusion, distances and intersections. Map findings to part IDs. Distinguish intended contact from accidental overlap.
+- **M1.3 Agent loop.** Use CLI and MCP to read the brief, create the Celestial Relic, inspect its hierarchy, critique a specific region, preview a correction, apply it, compare, undo and export. Start the [controlled evaluation](quality-and-evaluation.md#review-procedure) here.
 
-### Outcomes
-An agent can create a small designed asset through a headless interface, inspect it, and export it.
+**Exit test.** An agent completes the loop without UI automation. Inspect shaded, wireframe, silhouette and clay views from the front, side and three-quarter cameras plus a detail crop. Show a meaningful change, verify undo and reopen the selected revision's GLB in an independent viewer with its hierarchy and materials intact.
 
-### Work
-1. Implement semantic scene graph with asset and part nodes.
-2. Implement core geometry storage and a small set of useful geometry operations.
-3. Add a minimal wgpu viewport and diagnostic camera controls.
-4. Add operation envelope, validation, apply, history, and undo for supported edits.
-5. Expose project/scene/asset inspection through CLI and MCP.
-6. Add GLB export.
-7. Build one reference asset workflow with multiple named components.
+## M2 Creative tools
 
-### Recommended demonstration asset
-A designed fantasy relic or architectural prop with:
-- a distinct silhouette;
-- several semantic components;
-- at least one layered or attached construction;
-- real geometric secondary detail;
-- at least one authored relief or ornamental feature;
-- multiple material regions;
-- clear front, side, and three-quarter inspection views.
+- **M2.1 Hybrid geometry.** Combine polygon and subdivision meshes, curves and profiles, parametric features and sculptable volumes or signed distance fields. Test bevels, creases, booleans, symmetry and deformation. Recompute affected dependencies, preserve originals and report conversion settings and approximation errors.
+- **M2.2 Agent-created tools.** Compose existing operations into named, versioned VCL recipes. Declare inputs, capabilities and budgets. Validate and test a recipe on a fixture before reuse. Enforce permissions and quotas during execution.
+- **M2.3 Sketch-to-Geometry.** Project strokes, masks and annotations from a recorded camera onto selected surfaces. Resolve depth and occlusion, cross-check other views and preview an editable curve, cut or relief.
+- **M2.4 Multiresolution sculpting.** Separate large deformations from local detail, protect selected regions and preserve part identity through subdivision, remeshing and conversion.
+- **M2.5 Art direction.** Attach design rules, silhouette goals, focal areas, motif families, detail budgets and explicit exclusions to the brief. Apply rules across parts and report conflicts.
 
-The demonstration must be more than a cube, sphere, or texture-covered primitive.
+**Exit test.** Edit and remove a projected border on the **Observatory Gate** without touching the occluded side. Change the **Stone Guardian** at coarse scale while retaining a protected carving. Check two coexisting representations, a volume-to-mesh conversion, dependency updates and a recipe that fails safely when over budget.
 
-### Exit criteria
-- an agent can create a project and named asset;
-- the asset has a meaningful component hierarchy;
-- geometry can be modified through typed operations;
-- the viewport can display shaded, wireframe, and silhouette views;
-- changes can be inspected and undone;
-- a valid GLB can be exported and reopened by an independent viewer;
-- a test agent can complete the workflow without desktop UI automation.
+## M3 Agent workflows
 
-## 4. M2 — Creative geometry and authored detail
+- **M3.1 Shared API.** Stabilize capability discovery, version negotiation, compact summaries, resource handles, plans, previews, transactions, diffs, checkpoints and task progress. Exercise cancellation, retry and recovery through two distinct agent clients or model families.
+- **M3.2 Autonomous critique.** Separate reviews of composition, construction, materials and technical quality. Require localized evidence, a proposed correction, a comparison and a stopping condition. Keep disagreements available for human judgment.
+- **M3.3 Parallel exploration.** Fork isolated alternatives from a common revision. Vary design hypotheses, hold comparison conditions fixed and track cost, diversity and rejected directions. Keep a selected branch editable.
+- **M3.4 Creative memory.** Keep project decisions, artist preferences, failed attempts and their rationale private to their scope. Allow inspection, correction and removal.
+- **M3.5 Knowledge base.** Index licensed references on architecture, anatomy, natural forms, materials and fabrication. Surface source and license information with retrieved guidance. Keep private project history separate.
 
-### Outcomes
-VRE can create and refine complex forms without reducing everything to primitive meshes.
+**Exit test.** Compare distinct **Ancient Automaton** designs and improve a selected assembly. Verify repeatable critique, bounded context, safe cancellation, branch isolation, source attribution and absence of private recall in a second project. Record calls, failures, retries and cost.
 
-### Work
-1. Evaluate and implement core mesh data structures and operations.
-2. Add curve/profile workflows for trim, borders, and repeated geometry.
-3. Add SDF/volume sculpt prototype and explicit remeshing.
-4. Add bevel, crease, boolean, symmetry, and controlled deformation workflows.
-5. Add surface-constrained pattern and motif operations.
-6. Add semantic masks and region targeting.
-7. Add design briefs, shape language, and component constraints.
-8. Add non-destructive or reversible feature history where practical.
+## M4 Visual evidence
 
-### Exit criteria
-- at least two geometry representations can coexist in one asset;
-- an agent can add, edit, and remove a curve-based detail;
-- an agent can sculpt or blend a volume and convert it to a mesh with stated settings;
-- detail operations can target a component or surface region;
-- previews show the effect before commit for selected operations;
-- tests cover geometry validity, scale, and representation conversion.
+Register immutable images, video frames, masks, calibration, capture conditions and rights. Validate replaceable segmentation, monocular depth and multi-view camera or geometry adapters. Evaluate VGGT and a COLMAP-style alternative on supported fixtures. Align, visualize and fuse point clouds while retaining source links and uncertainty by region.
 
-## 5. M3 — Agent-native interaction and context quality
+**Exit test.** A single view leaves hidden areas explicit and relative depth unscaled. Overlapping views recover camera relationships and a fused hypothesis. Inspect observed, inferred and completed regions independently. Report missing scale, poor overlap, reflections, repeated structures or low texture when they compromise the result.
 
-Some agent access exists in M1; this milestone makes it reliable and expressive enough for complex workflows.
+## M5 Reconstruction and design
 
-### Work
-1. Stabilize MCP tools and resources around semantic operations.
-2. Add compact project, scene, and asset summaries.
-3. Add plan/preview/apply flow for costly and destructive work.
-4. Add task IDs, progress, cancellation, and error recovery.
-5. Add structured diffs and revision checkpoints.
-6. Add tool capability discovery and version negotiation.
-7. Evaluate with at least two distinct agent clients or model families.
-8. Measure tool-call efficiency and context size.
+- **M5.1 Semantic reconstruction.** Identify parts, support, containment, adjacency and transforms. Compare views, flag contradictions, rank useful additional views and turn hidden-region completion into an explicit authoring operation.
+- **M5.2 Inverse design.** Search editable parameters for a target silhouette, proportion, layout or visual effect under hard constraints. Compare candidates across views. Investigate differentiable rendering only if it improves on the measured search baseline.
+- **M5.3 World logic.** Use support, exposure, use, age and repair history to explain construction, damage and wear. Mark invented history as designed and keep competing interpretations available.
 
-### Exit criteria
-- agents can discover operations and schemas without repository-specific hidden knowledge;
-- common operations return stable IDs and bounded responses;
-- long jobs expose progress and safe cancellation;
-- destructive edits respect project policy;
-- agent evaluations are repeatable and report task success, failures, retries, and context use.
+**Exit test.** Edit one part of a reconstructed scene and export it through the same authoring pipeline. Demonstrate a useful next view, measure improvement against a target in a held-out view and report unresolved ambiguity or an infeasible constraint.
 
-## 6. M4 — Visual reference and reconstruction foundation
+## M6 Production
 
-### Outcomes
-Images become useful geometric and semantic evidence inside a VRE project.
+- **M6.1 Materials and visual causality.** Develop layered PBR materials, lighting and diagnostic passes. Isolate geometry, material and lighting changes with controlled renders to test explanations for a visual defect.
+- **M6.2 Delivery and revisions.** Preserve high-detail sources. Add UV unwrapping and packing, retopology, decimation, normal, ambient occlusion and curvature baking, LODs, collision proxies and export checks. Merge selected parts across branches with dependency and conflict checks.
+- **M6.3 Art direction across a world.** Carry shape, material, scale, narrative and motif rules across the **Abandoned Sanctuary**. Test a solstice projection as an optional inverse-design experiment.
 
-### Work
-1. Implement reference asset management and metadata.
-2. Add segmentation adapter and mask editing/inspection.
-3. Add monocular depth adapter with explicit relative/metric semantics.
-4. Add multi-view camera and geometry adapter (VGGT or another evaluated backend).
-5. Add COLMAP-style SfM/MVS integration as an alternative/fallback where appropriate.
-6. Implement point-cloud storage and visualization.
-7. Implement camera and point-cloud alignment/fusion.
-8. Preserve source-view evidence and provenance.
-9. Add uncertainty records for components and regions.
+**Exit test.** Produce a lower-cost GLB with validated UVs, normals and supported materials. Catch known bad fixtures. Generate headless turntables and before/after views. Report artistic, geometric and delivery judgments separately. Verify that a merged part preserves unrelated edits and the source sculpt remains editable.
 
-### Exit criteria
-- single-view input produces visible-region geometry hypotheses and explicit unknown regions;
-- multi-view input can recover camera relationships and produce a fused geometry hypothesis on supported fixtures;
-- relative depth is never mislabeled as metric depth;
-- source views remain linked to generated geometry;
-- observed, inferred, and completed regions can be inspected separately;
-- failures and unsupported capture conditions generate useful diagnostics.
+## M7 Studio
 
-## 7. M5 — Semantic scene reconstruction and active feedback
+Build **VRE Studio** on the shared operations. Add a scene and asset browser, synchronized reference views, component and region selection, direct manipulation, preview and history, material and lighting review, a task monitor and diagnostics. Include keyboard access, adaptable layouts, autosave and crash recovery.
 
-### Outcomes
-Reconstruction becomes a scene/asset workflow rather than a collection of maps.
+**Exit test.** Open a project offline, review and adjust an agent edit, approve or undo it, cancel a job and recover the last consistent revision. Verify the same scene from the CLI.
 
-### Work
-1. Build semantic object and part decomposition.
-2. Estimate object relationships and transforms.
-3. Connect reconstruction results to Authoring Engine components.
-4. Support explicit hidden-region completion as a design operation.
-5. Add cross-view consistency checks.
-6. Add camera coverage and missing-view diagnostics.
-7. Prototype active view suggestions based on uncertainty.
-8. Build scene reconstruction evaluation fixtures.
+## M8 Interoperability
 
-### Exit criteria
-- a multi-object scene can be represented as named objects with transforms and relationships;
-- a reconstructed object can be edited by part without rebuilding the entire scene;
-- uncertainty is localized to claims or regions;
-- the system can recommend a useful additional view for selected ambiguity cases;
-- reconstruction outputs pass through the same authoring and export pipeline as created assets.
+Harden glTF/GLB round trips and metadata handling. Prioritize other formats through adapters with conformance fixtures. Document SDK and plugin contracts, capability discovery and example integrations. Package portable projects with source, rights, model and runtime dependency reports. Improve worker installation and version checks.
 
-## 8. M6 — Artistic refinement and production pipeline
+**Exit test.** Transfer a project to a clean machine. Detect missing dependencies, verify supported formats in CI, isolate a failing extension and let a third-party agent use documented operations without private knowledge.
 
-### Outcomes
-Assets can move from high-detail authoring to a production-oriented deliverable.
+## Release gates
 
-### Work
-1. Expand PBR material model and layered material authoring.
-2. Add UV unwrapping and packing operations.
-3. Add retopology/decimation pipeline with preserved source geometry.
-4. Add normal, AO, curvature, and supported texture baking.
-5. Add LOD generation and collision proxy workflows.
-6. Add material and topology diagnostics.
-7. Add camera-based artistic review and quality reports.
-8. Add asset variants and branch/merge workflows.
+Run the [benchmark suite](quality-and-evaluation.md#benchmark-projects) as each capability becomes relevant. Retain reports, assets, annotated renders and history. Every release needs documented contracts and examples, unit and integration tests, inspectable results, actionable errors, safe cancellation and reproducible headless workflows where applicable.
 
-### Exit criteria
-- assets can retain a high-detail source and produce a lower-cost delivery mesh;
-- UV and normal validation identifies known failure fixtures;
-- materials export correctly to supported GLB material features;
-- turntables and diagnostic views are generated headlessly;
-- the quality report separates artistic, geometric, and production readiness.
-
-## 9. M7 — Desktop authoring experience
-
-### Outcomes
-Artists can visually review, guide, and refine the same project that agents operate.
-
-### Work
-1. Improve scene hierarchy and asset browser.
-2. Add reference boards and synchronized views.
-3. Add component/region selection and direct manipulation.
-4. Add operation preview and history UI.
-5. Add material/lighting review tools.
-6. Add task/job monitor and diagnostics panel.
-7. Add keyboard accessibility, responsive layouts where appropriate, and useful defaults.
-8. Add crash recovery and project autosave.
-
-### Exit criteria
-- the desktop uses the same scene and operation model as the agent API;
-- a human can review, adjust, and approve agent changes;
-- opening a project does not require network access for core functionality;
-- long operations provide visible progress and recovery behavior.
-
-## 10. M8 — Interoperability and ecosystem
-
-### Outcomes
-VRE becomes a reliable component in wider 3D production workflows.
-
-### Work
-1. Harden GLB import/export and metadata preservation.
-2. Add prioritized external formats through adapters.
-3. Add plugin/capability discovery with versioned contracts.
-4. Improve worker installation and model management.
-5. Add reproducible project packaging and dependency reports.
-6. Document extension APIs and publish example integrations.
-7. Add CI fixtures for supported importers/exporters.
-
-### Exit criteria
-- supported formats have conformance fixtures;
-- plugins cannot silently corrupt project data;
-- project packages identify external model/runtime requirements;
-- third-party agents can use documented APIs without private implementation details.
-
-## 11. Evaluation program
-
-Every milestone should be measured with a stable task suite.
-
-### Artistic benchmark set
-- a layered fantasy weapon or relic;
-- a carved stone architectural prop;
-- an organic sculpted bust or creature part;
-- a mechanically assembled object;
-- a small multi-object scene.
-
-### Reconstruction benchmark set
-- single image with hidden-side ambiguity;
-- multi-view object with overlapping views;
-- textureless object;
-- reflective object;
-- architectural scene with repeated structures;
-- scene with known scale and camera calibration.
-
-### Metrics
-- visual quality reviewed at macro, meso, and micro scales;
-- semantic component completeness;
-- editability and hierarchy quality;
-- topology and export validity;
-- cross-view geometry consistency;
-- uncertainty/provenance correctness;
-- task success rate for agents;
-- tool calls, retries, and context size;
-- compute, memory, and elapsed time.
-
-Do not collapse artistic and technical quality into a single score. Keep benchmark renders and human review notes alongside numerical metrics.
-
-## 12. Deferred until justified
-
-The following are valuable but should not block the first usable product:
-- training a proprietary general-purpose 3D foundation model;
-- complete support for every DCC file format;
-- full character rigging and animation suite;
-- photorealistic material capture at scale;
-- distributed multi-agent orchestration inside VRE;
-- real-time collaboration across multiple machines;
-- fully automatic perfect reconstruction from one image.
-
-## 13. Release gates
-
-A feature is not complete because an API exists. It is complete when:
-- its contract is documented;
-- it has unit and integration tests;
-- its outputs can be inspected;
-- failure modes are reported;
-- it participates in project history;
-- it has an agent-facing description and example;
-- it works through headless automation where appropriate;
-- it preserves project integrity on cancellation and error.
-
-The roadmap should be revised based on measured prototypes, not on the number of features added.
+Keep proprietary foundation-model training, universal format coverage, full character rigging and animation, large-scale photorealistic material capture, distributed agent orchestration and real-time collaboration outside the initial milestones. A single photograph always leaves some geometry uncertain.

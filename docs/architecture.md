@@ -1,5 +1,7 @@
 # Technical architecture
 
+The [quickstart](quickstart.md) covers the runnable prototype. This document describes the target architecture. The [roadmap](roadmap.md) gives the order of implementation and acceptance tests.
+
 ## 1. Architectural intent
 
 VRE is a Rust-first application with a modular core and replaceable intelligence backends.
@@ -12,7 +14,7 @@ The architecture must support three execution modes over the same core:
 2. **Headless automation:** CLI and batch pipelines without a visible window.
 3. **Agent service:** MCP and SDK access to the same operations, with task progress and structured results.
 
-Do not build three independent implementations of geometry or scene behavior.
+Each interface uses the same Rust operations. An edit made through MCP must have the same meaning, history and diagnostics when inspected from the CLI or desktop.
 
 ## 2. System layers
 
@@ -64,11 +66,20 @@ Do not build three independent implementations of geometry or scene behavior.
 
 The diagram represents logical boundaries, not a requirement to split every box into a separate process or crate immediately.
 
-## 3. Proposed Rust workspace
+## 3. Rust workspace
 
-The first implementation should be a small, testable workspace. Create crates when they define a stable domain boundary; avoid premature fragmentation.
+### Initial implementation
 
-Suggested target layout:
+The Cargo workspace declares Rust 2024 with a minimum Rust version of 1.88. The initial dependency direction is from the application to `vre-core`.
+
+- **`vre-core`** owns the editable project, VCL declarations, geometry and semantic scene. It can compile a document without a graphics window, a transport or a model runtime.
+- **`vre`** consumes the compiled scene for deterministic CPU inspection, diagnostic images and static GLB delivery. CLI and MCP adapters should expose the same operations. The optional Studio build is a separate presentation surface.
+
+VCL version 1 describes one asset. Each part has a stable ID and a name. A parent relationship composes local transforms. A group can omit its shape. A shape may reference a recipe and named parameters. The compiler resolves these references, validates concrete shape inputs and emits world-space geometry. The GLB preserves the hierarchy with identity node transforms so placement is applied exactly once.
+
+### Longer-term boundaries
+
+The following layout is a map of possible future responsibilities. Extract crates as stable boundaries emerge.
 
 ```text
 /
@@ -107,8 +118,6 @@ Suggested target layout:
     ├── integration/
     └── golden/
 ```
-
-This is a target map. Early milestones may combine related crates (for example, scene and project) until a real dependency boundary emerges.
 
 ### Dependency direction
 
@@ -170,7 +179,7 @@ Confidence is contextual. A camera estimate, an object classification, and a hid
 
 ### Coordinate conventions
 
-Choose one canonical convention and document it in the project schema. Recommended baseline: right-handed coordinates, meters for linear units, and a documented up axis. Export adapters must perform explicit conversions and test them. Never rely on silent convention assumptions.
+The prototype uses right-handed coordinates in meters, +Y up, with the front camera on +Z. VCL node rotations use XYZ Euler angles in degrees. Export adapters must test any conversion explicitly.
 
 ## 5. Hybrid geometry architecture
 
@@ -195,9 +204,10 @@ The system must distinguish:
 
 ## 6. Rendering and inspection
 
-The viewport is a shared service, not just a user interface feature.
+Use deterministic CPU views to inspect the first projects and build reproducible test artifacts. Save the camera, projection, resolution, render mode and revision with each comparison. Test a future interactive viewport against the same scene and camera conventions. Choose a GPU backend after measuring it on representative scenes.
 
-It should support:
+### Target inspection modes
+
 - shaded and unlit modes;
 - wireframe and topology overlays;
 - silhouette and orthographic checks;
@@ -207,9 +217,17 @@ It should support:
 - camera layouts and contact sheets;
 - bounding boxes, scale references, and measurement annotations.
 
-The renderer should be usable headlessly for deterministic preview generation and regression tests. A wgpu-based renderer is a reasonable Rust-first direction, subject to a small technical spike before committing to a large renderer abstraction.
+Keep the headless path available for automation and regression tests. A wgpu prototype can test interactive mesh upload, camera response and diagnostic passes.
 
 ## 7. Operation system and history
+
+### From a declaration to an edit
+
+The [VRE Creative Language (VCL) decision](decisions/0002-vcl-and-inspection.md) sets the initial compiler boundary. A versioned JSON document describes the intended construction. The compiler resolves parameter references, checks dependencies and produces concrete geometry operations against stable IDs. Retain the declaration so an agent can inspect which parameters drive each feature and submit a targeted revision.
+
+For example, widening an opening may move both piers and change the span of a lintel. Review those affected parts together, leaving an unrelated ornament fixed. A missing reference or a cycle should produce a diagnostic before any change reaches the saved project. A dependency records what may change. Comparing renders under fixed conditions tests what changed visibly.
+
+### Operation contract
 
 All important edits should be represented as typed operations. An operation should specify:
 
@@ -312,14 +330,14 @@ Record the results in Architecture Decision Records. Avoid locking the project t
 
 ## 12. First implementation boundary
 
-The first useful product slice should create a small but deliberately designed asset from an agent request, not just a cube:
+The [M1 demonstration](roadmap.md#m1-first-asset) centers on the Celestial Relic. An agent should complete these steps.
 
-- create a project and semantic scene;
-- define an asset brief and named components;
-- create and edit geometry through typed operations;
-- render the result in the viewport and from diagnostic cameras;
-- inspect the geometry and asset hierarchy through the agent API;
-- record revisions and undo a change;
-- export a valid GLB.
+1. Create a project and semantic scene.
+2. Define an asset brief and named components.
+3. Create and edit geometry through typed operations.
+4. Render the result from fixed diagnostic cameras and check it in the viewport prototype.
+5. Inspect the geometry and asset hierarchy through the agent API.
+6. Record revisions and undo a change.
+7. Export a valid GLB.
 
 Image reconstruction can then connect to the same project and authoring model. This order proves that VRE can create and refine assets before adding the complexity of visual inference.

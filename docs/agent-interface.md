@@ -1,5 +1,7 @@
 # Agent-native interface
 
+This document describes the target API. Consult the [quickstart](quickstart.md) for executable examples and the [roadmap](roadmap.md) for the order of delivery.
+
 ## 1. First-class agent access
 
 The agent interface is part of VRE's product architecture. It must not be a thin translation of desktop controls or an unstructured collection of helper scripts.
@@ -110,6 +112,12 @@ A recommended default loop:
 
 An agent should be able to request a plan without modifying the project. Preview and apply must be separate when an operation is destructive, costly, stochastic, or difficult to reverse.
 
+### VCL declarations and spatial queries
+
+An agent expresses editable construction in the [VRE Creative Language](decisions/0002-vcl-and-inspection.md). The first representation uses versioned JSON with typed parameters and references. A declaration says how to build a feature. An operation records a specific change to a project. An agent should be able to inspect the compiled operations, affected IDs and validation errors before applying a declaration.
+
+For example, when a ring hides an engraving, identify the camera, selected pixel or region and scene revision. Query the nearest visible part and occluded candidates, then inspect separation, contact or intersection in project units. Return stable part IDs and a view reference. After changing one parameter, render the same view to check visibility and inspect another to detect collisions. Reject ambiguous targets or request a better view.
+
 ## 6. Proposed operation envelope
 
 Every operation request should have a stable envelope. The exact serialization will be versioned, but the conceptual shape is:
@@ -210,6 +218,18 @@ Example: `create_stylized_fantasy_relic`
 10. return suggested improvements.
 
 The agent should be able to stop after any stage, change the design, swap a component, or replace a recipe step with direct operations.
+
+### From a recipe to an agent-created tool
+
+An agent could package the Observatory Gate's border as a tool taking an arch path, motif, width and clearance. The tool should expose its version, typed inputs and limits, required capabilities, VCL composition, expected outputs, tests and undo behavior. Inspect the expanded plan before applying it to another surface.
+
+Check the tool against a valid span, a span too short for the motif and an exhausted budget. Limit nesting, geometry growth and work per invocation. A composition inherits the caller's permissions and quotas. Reject cycles and unsupported operations. Roll back failed edits and explain the failing step. Reuse requires a passing fixture and a traceable version.
+
+### Private creative memory and shared knowledge
+
+Keep the reasons behind accepted and rejected revisions with the project. Attach each memory to its author, scope, revision and supporting comparison. An artist can inspect, amend or delete it. Verify that opening another project cannot retrieve the first project's private notes.
+
+A separate knowledge base can provide licensed examples and principles of architecture, anatomy, fabrication, natural growth and materials. Return source, version, license and relevant excerpt or reference with each suggestion. Treat suggestions as hypotheses subject to the current brief. A general rule about arch construction cannot override measurements from the current site. Check publication rights before packaging any source.
 
 ## 10. Asynchronous tasks
 
