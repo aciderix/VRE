@@ -39,7 +39,7 @@ fn cli_preserves_artifacts_on_error_and_undo() {
     cli(&["demo", path], false);
     let range = cli(&["set", path, "jewel", "-9"], false);
     assert_eq!(range["error"]["code"], "out_of_range");
-    assert_eq!(range["error"]["details"]["max"], 0.024f32);
+    assert_eq!(range["error"]["details"]["max"], 0.024);
     cli(
         &[
             "preview",
@@ -137,7 +137,7 @@ fn mcp_agent_creates_previews_edits_and_delivers() {
         {"op":"put","part":{"id":"moon","name":"Moon","shape":{"kind":"gem","radius":0.04,"depth":0.05}}}
     ]});
     let messages = [
-        json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{}}}),
+        json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test-agent","version":"0.1"}}}),
         json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
         json!({"jsonrpc":"2.0","method":"tools/list","id":2}),
         call(
@@ -160,6 +160,9 @@ fn mcp_agent_creates_previews_edits_and_delivers() {
         json!({"jsonrpc":"2.0","method":"resources/read","id":12,"params":{"uri":"vre://source"}}),
         json!({"jsonrpc":"2.0","method":"unknown","id":13}),
         call(14, "undo", json!({"revision":0})),
+        json!({"jsonrpc":"2.0","method":"resources/templates/list","id":15}),
+        json!({"jsonrpc":"2.0","method":"resources/read","id":16,"params":{"uri":"vre://part/moon"}}),
+        call(17, "history", json!({"limit":3})),
     ];
     let mut stdin = child.stdin.take().unwrap();
     for message in messages {
@@ -173,7 +176,7 @@ fn mcp_agent_creates_previews_edits_and_delivers() {
         .lines()
         .map(|line| serde_json::from_str(line).unwrap())
         .collect();
-    assert_eq!(replies.len(), 14);
+    assert_eq!(replies.len(), 17);
     for (i, reply) in replies.iter().enumerate() {
         assert_eq!(reply["id"], i + 1);
         if matches!(i + 1, 3..=11 | 14) {
@@ -185,6 +188,47 @@ fn mcp_agent_creates_previews_edits_and_delivers() {
         }
     }
     assert_eq!(replies[0]["result"]["protocolVersion"], "2025-06-18");
+    assert!(
+        replies[0]["result"]["instructions"]
+            .as_str()
+            .unwrap()
+            .contains("preview")
+    );
+    let tools = replies[1]["result"]["tools"].as_array().unwrap();
+    let hints =
+        |name: &str| tools.iter().find(|t| t["name"] == name).unwrap()["annotations"].clone();
+    assert_eq!(hints("summary")["readOnlyHint"], true);
+    assert_eq!(hints("apply")["readOnlyHint"], false);
+    assert_eq!(hints("apply")["destructiveHint"], true);
+    assert_eq!(hints("export_glb")["idempotentHint"], true);
+    // A failed tool returns the structured error as its text.
+    let stale: Value =
+        serde_json::from_str(replies[7]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(stale["error"]["code"], "stale_revision");
+    let templates = &replies[14]["result"]["resourceTemplates"];
+    assert!(
+        templates
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["uriTemplate"] == "vre://part/{id}")
+    );
+    let moon: Value = serde_json::from_str(
+        replies[15]["result"]["contents"][0]["text"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(moon["id"], "moon");
+    let history: Value = serde_json::from_str(
+        replies[16]["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    let journal = history["journal"].as_array().unwrap();
+    assert_eq!(journal.len(), 3);
+    assert!(journal.iter().all(|e| e["actor"] == "mcp:test-agent/0.1"));
     assert!(
         replies[1]["result"]["tools"]
             .as_array()
@@ -207,6 +251,60 @@ fn mcp_agent_creates_previews_edits_and_delivers() {
     let doc = vre::delivery::import_glb(&std::fs::read(glb).unwrap()).unwrap();
     assert_eq!(doc.parts[0].id, "moon");
     assert_eq!(vre_core::Project::load(&project).unwrap().revision(), 3);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn cli_call_and_mcp_tools_call_return_the_same_data() {
+    let dir = temp("parity");
+    let file = dir.join("relic.vre");
+    let path = file.to_str().unwrap();
+    cli(&["demo", path], true);
+    let requests = [
+        ("summary", json!({})),
+        ("inspect", json!({})),
+        (
+            "inspect",
+            json!({"detail":"parts","parts":["star"],"limit":5}),
+        ),
+        ("source", json!({"parts":["star"],"limit":3})),
+        ("history", json!({"limit":2})),
+    ];
+    let messages: Vec<Value> = requests
+        .iter()
+        .enumerate()
+        .map(|(i, (name, args))| call(i as u32 + 1, name, args.clone()))
+        .collect();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_vre"))
+        .args(["mcp", path])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    for message in &messages {
+        writeln!(stdin, "{message}").unwrap();
+    }
+    drop(stdin);
+    let output = child.wait_with_output().unwrap();
+    let replies: Vec<Value> = std::str::from_utf8(&output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    for ((name, args), reply) in requests.iter().zip(&replies) {
+        let via_mcp: Value =
+            serde_json::from_str(reply["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+        let via_cli = cli(&["call", path, name, &args.to_string()], true);
+        assert_eq!(via_cli["data"], via_mcp, "{name} {args}");
+    }
+    // The dedicated commands answer with the same bounded summaries.
+    assert_eq!(
+        cli(&["inspect", path], true),
+        cli(&["call", path, "inspect"], true)["data"]
+    );
+    let unknown = cli(&["call", path, "teleport"], false);
+    assert_eq!(unknown["error"]["code"], "not_found");
     std::fs::remove_dir_all(dir).unwrap();
 }
 

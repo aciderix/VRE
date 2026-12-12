@@ -14,6 +14,7 @@ pub mod reconstruction;
 pub mod reference;
 pub mod render;
 pub mod review;
+pub mod tools;
 
 pub fn relic() -> Result<vre_core::Project> {
     vre_core::Project::new(
@@ -45,15 +46,16 @@ impl Edit {
     }
 }
 
+/// Compact project state: the first thing an agent should read.
 pub fn summary(project: &Project) -> Value {
     let doc = project.document();
-    json!({"revision":project.revision(),"can_undo":project.can_undo(),"can_redo":project.can_redo(),"id":doc.id,"name":doc.name,"brief":doc.brief,"parameters":doc.parameters,"parts":doc.parts.len()})
-}
-pub fn inspect(project: &Project) -> Result<Value> {
-    let mut report = delivery::inspect(&project.scene()?);
-    report["project"] = summary(project);
-    report["provenance"] = json!(project.document().provenance);
-    Ok(report)
+    json!({
+        "revision":project.revision(),"can_undo":project.can_undo(),"can_redo":project.can_redo(),
+        "id":doc.id,"name":doc.name,"brief":doc.brief,"parameters":doc.parameters,
+        "parts":doc.parts.len(),"materials":doc.materials.len(),"recipes":doc.recipes.len(),
+        "history":{"states":project.history().count(),"dropped_states":project.dropped_states(),
+            "journal":project.journal().len()}
+    })
 }
 pub fn diff(before: &Scene, after: &Scene) -> Value {
     let changed: Vec<_> = after

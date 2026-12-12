@@ -1,0 +1,668 @@
+//! The agent-facing operations shared by the MCP server, the CLI `call`
+//! command and Rust callers. Every tool has a typed input schema, a
+//! description, behaviour hints and a bounded default response, so the same
+//! request means the same thing through every interface.
+//!
+//! The host chooses the project path and the optional GLB destination;
+//! callers never pass filesystem paths. Edits are applied under the project
+//! lock and attributed to the host's actor in the journal.
+use crate::render::{self, Camera};
+use crate::{Edit, delivery, summary};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use schemars::JsonSchema;
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::path::Path;
+use vre_core::{Document, Error, ErrorCode, Project, ProjectFile, Result};
+
+pub mod query;
+use query::{CritiqueQuery, Detail, HistoryQuery, InspectQuery, SourceQuery};
+
+/// Where a tool reads and writes, chosen by the host rather than the caller.
+pub struct Host<'a> {
+    pub project: &'a Path,
+    pub export: Option<&'a Path>,
+    /// Journal attribution, for example `cli` or `mcp:CLIENT`.
+    pub actor: &'a str,
+}
+
+/// A tool result: JSON data and any PNG images it produced.
+#[derive(Debug, Default)]
+pub struct Output {
+    pub data: Value,
+    pub images: Vec<Vec<u8>>,
+}
+
+/// Behaviour hints, mirrored in MCP tool annotations.
+#[derive(Clone, Copy, Debug)]
+pub struct Hints {
+    /// The tool never changes the project or any file.
+    pub read_only: bool,
+    /// The tool can remove or replace existing content.
+    pub destructive: bool,
+    /// Repeating the call with the same arguments has no further effect.
+    pub idempotent: bool,
+}
+
+/// One entry of the tool catalog.
+pub struct Tool {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub schema: Value,
+    pub hints: Hints,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Empty {}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct AtRevision {
+    /// The revision the caller last read. A different current revision fails with stale_revision.
+    revision: u64,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Pick {
+    camera: Camera,
+    /// Pixel column and row from the upper left.
+    pixel: [u32; 2],
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Show {
+    #[serde(default)]
+    camera: Camera,
+    /// An uncommitted edit to render instead of the current revision.
+    #[serde(default)]
+    preview: Option<Edit>,
+    /// `summary` (default) reports the 24 parts covering most pixels; `full` reports every part.
+    #[serde(default)]
+    detail: Detail,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Stroke {
+    camera: Camera,
+    pixel: [u32; 2],
+    radius_m: f32,
+    displacement_m: f32,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Register {
+    settings: crate::reference::Registration,
+    /// Base64-encoded PNG, without data URI prefix. No file paths.
+    png_base64: String,
+    #[serde(default)]
+    include_sheet: bool,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Compare {
+    settings: crate::reference::Review,
+    /// Base64-encoded PNG, without data URI prefix. No file paths.
+    png_base64: String,
+    #[serde(default)]
+    include_sheet: bool,
+}
+
+const EDIT_REFERENCE: &str =
+    "An uncommitted edit, exactly as accepted by the preview tool: revision, label and changes.";
+
+/// Replace nested edit schemas by a pointer to the preview tool's schema.
+/// Four tools accept an optional preview edit; repeating its 8 KB schema in
+/// each would cost every session thousands of tokens.
+fn point_to_edit(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            if map.get("$ref").and_then(Value::as_str) == Some("#/$defs/Edit") {
+                *value = json!({"type": "object", "description": EDIT_REFERENCE});
+                return;
+            }
+            map.values_mut().for_each(point_to_edit);
+        }
+        Value::Array(items) => items.iter_mut().for_each(point_to_edit),
+        _ => {}
+    }
+}
+
+/// Drop `$defs` entries that nothing reachable from the root refers to.
+fn prune_definitions(schema: &mut Value) {
+    fn refs(value: &Value, out: &mut Vec<String>) {
+        match value {
+            Value::Object(map) => {
+                if let Some(name) = map
+                    .get("$ref")
+                    .and_then(Value::as_str)
+                    .and_then(|r| r.strip_prefix("#/$defs/"))
+                {
+                    out.push(name.to_owned());
+                }
+                for (key, v) in map {
+                    if key != "$defs" {
+                        refs(v, out);
+                    }
+                }
+            }
+            Value::Array(items) => items.iter().for_each(|v| refs(v, out)),
+            _ => {}
+        }
+    }
+    let Some(Value::Object(defs)) = schema.get("$defs").cloned() else {
+        return;
+    };
+    let mut pending = Vec::new();
+    refs(schema, &mut pending);
+    let mut reachable = std::collections::BTreeSet::new();
+    while let Some(name) = pending.pop() {
+        if reachable.insert(name.clone())
+            && let Some(def) = defs.get(&name)
+        {
+            refs(def, &mut pending);
+        }
+    }
+    let kept: serde_json::Map<String, Value> = defs
+        .into_iter()
+        .filter(|(name, _)| reachable.contains(name))
+        .collect();
+    if let Value::Object(map) = schema {
+        if kept.is_empty() {
+            map.remove("$defs");
+        } else {
+            map.insert("$defs".into(), Value::Object(kept));
+        }
+    }
+}
+
+/// Remove schema noise that costs agent context without adding meaning:
+/// the `$schema` URI, the root title and numeric `format` annotations that
+/// repeat what `type` and `minimum` already say.
+fn compact(mut schema: Value, inline_edit: bool) -> Value {
+    fn strip(value: &mut Value) {
+        match value {
+            Value::Object(map) => {
+                if map.get("format").and_then(Value::as_str).is_some_and(|f| {
+                    matches!(
+                        f,
+                        "float"
+                            | "double"
+                            | "uint"
+                            | "uint8"
+                            | "uint16"
+                            | "uint32"
+                            | "uint64"
+                            | "int32"
+                            | "int64"
+                    )
+                }) {
+                    map.remove("format");
+                }
+                for v in map.values_mut() {
+                    strip(v);
+                }
+            }
+            Value::Array(items) => items.iter_mut().for_each(strip),
+            _ => {}
+        }
+    }
+    if let Value::Object(map) = &mut schema {
+        map.remove("$schema");
+        map.remove("title");
+    }
+    strip(&mut schema);
+    if !inline_edit {
+        point_to_edit(&mut schema);
+        prune_definitions(&mut schema);
+    }
+    schema
+}
+
+const READ: Hints = Hints {
+    read_only: true,
+    destructive: false,
+    idempotent: true,
+};
+
+/// All tools. `export_glb` is listed only when the host chose a destination.
+pub fn catalog(export: bool) -> Vec<Tool> {
+    macro_rules! tool {
+        ($name:literal, $ty:ty, $hints:expr, $help:literal) => {
+            Tool {
+                name: $name,
+                description: $help,
+                schema: compact(
+                    serde_json::to_value(schemars::schema_for!($ty)).unwrap_or_default(),
+                    matches!($name, "preview" | "apply"),
+                ),
+                hints: $hints,
+            }
+        };
+    }
+    let write = |destructive, idempotent| Hints {
+        read_only: false,
+        destructive,
+        idempotent,
+    };
+    let mut list = vec![
+        tool!(
+            "create",
+            Document,
+            write(false, false),
+            "Create the host project from a VCL v1 document. Fails with already_exists if it exists. Read vre://schema/shape for shape types."
+        ),
+        tool!(
+            "summary",
+            Empty,
+            READ,
+            "Read the current revision, brief, declared parameters (unit, range, purpose), part count, undo state and history counts. Start here."
+        ),
+        tool!(
+            "inspect",
+            InspectQuery,
+            READ,
+            "Geometry report in metres. Default summary: totals, bounds, roots with triangle counts, open or conflicting topology and sample contacts. detail \"parts\" pages per-part bounds and topology (filter with parts); \"full\" returns everything and can be very large."
+        ),
+        tool!(
+            "source",
+            SourceQuery,
+            READ,
+            "Read VCL declarations: parameters, a page of the outline, and the complete nodes, materials or recipes you name. Fetch a node before replacing it with put."
+        ),
+        tool!(
+            "history",
+            HistoryQuery,
+            READ,
+            "Retained undo states and the latest journal entries: who changed what, when, and from which revision."
+        ),
+        tool!(
+            "preview",
+            Edit,
+            READ,
+            "Validate an edit against its revision and report changed and removed part IDs without writing."
+        ),
+        tool!(
+            "apply",
+            Edit,
+            write(true, false),
+            "Commit a validated edit at the current revision. It can replace or remove parts; undo reverses it. Preview first."
+        ),
+        tool!(
+            "render",
+            Show,
+            READ,
+            "Return a PNG and the visible parts at a camera. An optional preview edit is rendered without committing. The report lists the 24 largest parts unless detail is \"full\"."
+        ),
+        tool!(
+            "pick",
+            Pick,
+            READ,
+            "Identify the nearest visible part and world point at a pixel. Origin is upper left."
+        ),
+        tool!(
+            "assess",
+            crate::assessment::Assessment,
+            READ,
+            "Check an evidence-based five-criterion critique and regressions per feature in two distinct views. Missing grades remain pending."
+        ),
+        tool!(
+            "register",
+            Register,
+            READ,
+            "Verify an original PNG by SHA-256, fit an orthographic camera from named part landmarks and return settings for compare."
+        ),
+        tool!(
+            "compare",
+            Compare,
+            READ,
+            "Measure a registered reference PNG and rank local edits without modifying the project. Optional four-panel image."
+        ),
+        tool!(
+            "clearance",
+            crate::clearance::Clearance,
+            READ,
+            "Measure minimum unsigned surface separation and locate witnesses on two named mesh parts in metres."
+        ),
+        tool!(
+            "inlay",
+            crate::annotation::Inlay,
+            READ,
+            "Propose a raised trim as a new child of one visible target. Checks every pixel traversed by the centerline. Returns an edit to preview and apply."
+        ),
+        tool!(
+            "stroke",
+            Stroke,
+            READ,
+            "Propose a local sculpt edit along the picked surface normal. Radius and signed displacement in metres. Returns an edit."
+        ),
+        tool!(
+            "fit",
+            crate::fit::Goal,
+            READ,
+            "Propose a change to fit one parameter, within its declared range, to a normalized silhouette, with before and after IoU."
+        ),
+        tool!(
+            "critique",
+            CritiqueQuery,
+            READ,
+            "Localized technical and visibility findings for review. Default summary: counts by kind and the first findings of each; detail \"parts\" pages through all findings."
+        ),
+        tool!(
+            "explore",
+            crate::review::Search,
+            READ,
+            "Evaluate up to eight isolated parameter alternatives at fixed cameras. Values must respect the declared ranges."
+        ),
+        tool!(
+            "age",
+            crate::aging::Aging,
+            READ,
+            "Propose a reversible material edit based on exposure and a high-water mark."
+        ),
+        tool!(
+            "undo",
+            AtRevision,
+            write(false, false),
+            "Undo the last commit at the specified revision. Redo reverses it."
+        ),
+        tool!(
+            "redo",
+            AtRevision,
+            write(false, false),
+            "Redo one undone commit at the specified revision."
+        ),
+    ];
+    if export {
+        list.push(tool!(
+            "export_glb",
+            AtRevision,
+            write(true, true),
+            "Write the current scene to the GLB path chosen by the host, replacing that export."
+        ));
+    }
+    list
+}
+
+fn decode<T: serde::de::DeserializeOwned>(args: Value) -> Result<T> {
+    serde_json::from_value(args).map_err(|e| Error::invalid(format!("invalid arguments: {e}")))
+}
+
+fn decode_png(text: &str) -> Result<Vec<u8>> {
+    STANDARD
+        .decode(text)
+        .map_err(|_| Error::invalid("invalid base64 reference PNG"))
+}
+
+impl Host<'_> {
+    /// Apply one change under the project lock, attributed to the actor.
+    fn update(&self, change: impl FnOnce(&mut Project) -> Result<()>) -> Result<Value> {
+        ProjectFile::update(self.project, |project| {
+            project.set_actor(self.actor);
+            change(project)?;
+            Ok(summary(project))
+        })
+    }
+
+    fn at_revision(&self, args: Value, change: fn(&mut Project) -> Result<()>) -> Result<Value> {
+        let AtRevision { revision } = decode(args)?;
+        self.update(|project| {
+            if revision != project.revision() {
+                return Err(Error::stale(revision, project.revision()));
+            }
+            change(project)
+        })
+    }
+}
+
+/// Write fractional numbers with `f32` precision, about seven significant
+/// digits, in their shortest form.
+///
+/// Converting an `f32` to JSON goes through `f64`, so 0.3 becomes
+/// 0.30000001192092896, and derived `f64` measurements carry seventeen
+/// digits that cost agent context without adding meaning at the scale of a
+/// model. Each fractional number becomes the `f64` nearest to the shortest
+/// decimal of its `f32` rounding, which reads back to the same `f32`.
+/// Integers, and numbers outside the normal `f32` range, are untouched.
+pub fn tidy(value: &mut Value) {
+    match value {
+        Value::Number(n) => {
+            if let Some(x) = n.as_f64()
+                && !n.is_i64()
+                && !n.is_u64()
+                && x.is_finite()
+                && (x == 0.0
+                    || (f64::from(f32::MIN_POSITIVE)..=f64::from(f32::MAX)).contains(&x.abs()))
+                && let Ok(short) = (x as f32).to_string().parse::<f64>()
+                && let Some(number) = serde_json::Number::from_f64(short)
+            {
+                *n = number;
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(tidy),
+        Value::Object(map) => map.values_mut().for_each(tidy),
+        _ => {}
+    }
+}
+
+/// Run one tool. Unknown tools fail with `not_found`.
+pub fn call(host: &Host, name: &str, args: Value) -> Result<Output> {
+    let mut output = dispatch(host, name, args)?;
+    tidy(&mut output.data);
+    Ok(output)
+}
+
+fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
+    let mut images = Vec::new();
+    let data = match name {
+        "create" => {
+            let project = Project::new(decode(args)?)?;
+            ProjectFile::create(host.project, &project).map_err(|e| match e.code {
+                ErrorCode::AlreadyExists => e.context("project already exists"),
+                _ => e,
+            })?;
+            summary(&project)
+        }
+        "apply" => {
+            let edit: Edit = decode(args)?;
+            host.update(|project| edit.commit(project))?
+        }
+        "undo" => host.at_revision(args, Project::undo)?,
+        "redo" => host.at_revision(args, Project::redo)?,
+        _ => {
+            let project = Project::load(host.project)?;
+            let doc = project.document();
+            match name {
+                "summary" => {
+                    let _: Empty = decode(args)?;
+                    summary(&project)
+                }
+                "inspect" => {
+                    let q: InspectQuery = decode(args)?;
+                    query::inspect(&project, delivery::inspect(&project.scene()?), &q)?
+                }
+                "source" => query::source(&project, &decode(args)?)?,
+                "history" => query::history(&project, &decode(args)?)?,
+                "preview" => {
+                    let edit: Edit = decode(args)?;
+                    crate::diff(&project.scene()?, &edit.preview(&project)?)
+                }
+                "render" => {
+                    let Show {
+                        camera,
+                        preview,
+                        detail,
+                    } = decode(args)?;
+                    let scene = match preview {
+                        Some(edit) => edit.preview(&project)?,
+                        None => project.scene()?,
+                    };
+                    let frame = render::render(&scene, &camera)?;
+                    images.push(frame.png()?);
+                    query::render(frame.report(), detail)
+                }
+                "pick" => {
+                    let Pick {
+                        camera,
+                        pixel: [x, y],
+                    } = decode(args)?;
+                    render::render(&project.scene()?, &camera)?.inspect(x, y)?
+                }
+                "assess" => crate::assessment::assess(&project, &decode(args)?)?,
+                "clearance" => crate::clearance::measure(&project.scene()?, &decode(args)?)?,
+                "register" => {
+                    let Register {
+                        settings,
+                        png_base64,
+                        include_sheet,
+                    } = decode(args)?;
+                    let png = decode_png(&png_base64)?;
+                    if include_sheet {
+                        let result = crate::reference::diagnose(&project, &png, &settings)?;
+                        images.push(result.sheet);
+                        json!(result.alignment)
+                    } else {
+                        json!(crate::reference::register(&project, &png, &settings)?)
+                    }
+                }
+                "compare" => {
+                    let Compare {
+                        settings,
+                        png_base64,
+                        include_sheet,
+                    } = decode(args)?;
+                    let png = decode_png(&png_base64)?;
+                    let comparison =
+                        crate::reference::compare(&project, &png, &settings, include_sheet)?;
+                    images.extend(comparison.sheet_png);
+                    comparison.report
+                }
+                "inlay" => json!(crate::annotation::inlay(&project, &decode(args)?)?),
+                "stroke" => {
+                    let Stroke {
+                        camera,
+                        pixel,
+                        radius_m,
+                        displacement_m,
+                    } = decode(args)?;
+                    let change =
+                        crate::annotation::stroke(doc, &camera, pixel, radius_m, displacement_m)?;
+                    json!(Edit {
+                        revision: project.revision(),
+                        label: "Projected stroke".into(),
+                        changes: vec![change]
+                    })
+                }
+                "critique" => {
+                    let q: CritiqueQuery = decode(args)?;
+                    query::critique(crate::review::critique(doc)?, &q)?
+                }
+                "explore" => crate::review::explore(doc, &decode(args)?)?,
+                "age" => json!(Edit {
+                    revision: project.revision(),
+                    label: "Rain and high-water patina".into(),
+                    changes: crate::aging::propose(doc, &decode(args)?)?
+                }),
+                "fit" => crate::fit::solve(doc, &decode(args)?)?,
+                "export_glb" => {
+                    let AtRevision { revision } = decode(args)?;
+                    if revision != project.revision() {
+                        return Err(Error::stale(revision, project.revision()));
+                    }
+                    let path = host.export.ok_or_else(|| {
+                        Error::precondition("no GLB destination was configured")
+                            .with_hint("start the server as `vre mcp PROJECT OUTPUT.glb`")
+                    })?;
+                    let bytes = delivery::glb(&project.scene()?)?;
+                    if path.exists()
+                        && std::fs::canonicalize(path).ok()
+                            == std::fs::canonicalize(host.project).ok()
+                    {
+                        return Err(Error::invalid("output would overwrite project"));
+                    }
+                    vre_core::write_atomic(path, &bytes)?;
+                    json!({"path": path.display().to_string(), "bytes": bytes.len()})
+                }
+                _ => return Err(Error::not_found("tool", name)),
+            }
+        }
+    };
+    Ok(Output { data, images })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn catalog_is_compact_unique_and_typed() {
+        let tools = catalog(true);
+        let names: std::collections::BTreeSet<_> = tools.iter().map(|t| t.name).collect();
+        assert_eq!(names.len(), tools.len());
+        let bytes: usize = tools
+            .iter()
+            .map(|t| t.schema.to_string().len() + t.description.len())
+            .sum();
+        // About 17,000 tokens: keep the per-session cost of discovery bounded.
+        assert!(bytes < 72 * 1024, "{bytes}");
+        for tool in &tools {
+            assert_eq!(tool.schema["type"], "object", "{}", tool.name);
+            assert!(tool.schema.get("$schema").is_none());
+            assert!(!tool.description.is_empty());
+            // Read-only tools never claim to destroy anything.
+            assert!(
+                !(tool.hints.read_only && tool.hints.destructive),
+                "{}",
+                tool.name
+            );
+        }
+        let render = tools.iter().find(|t| t.name == "render").unwrap();
+        assert!(render.schema["$defs"].get("Edit").is_none());
+        let apply = tools.iter().find(|t| t.name == "apply").unwrap();
+        assert!(apply.schema["$defs"].get("Change").is_some());
+    }
+
+    #[test]
+    fn tidy_writes_fractions_with_f32_precision() {
+        let mut value = json!({"a": 0.3f32, "b": [0.1f64, 2, -0.007f32], "c": 1.0 / 3.0});
+        tidy(&mut value);
+        assert_eq!(value["a"].to_string(), "0.3");
+        assert_eq!(value["b"][0].to_string(), "0.1");
+        assert_eq!(value["b"][1], 2);
+        assert_eq!(value["b"][2].to_string(), "-0.007");
+        assert_eq!(value["c"].to_string(), "0.33333334");
+        assert_eq!(value["a"].as_f64().unwrap() as f32, 0.3f32);
+    }
+
+    #[test]
+    fn pages_report_their_continuation() {
+        let page = query::Page {
+            offset: 2,
+            limit: 2,
+        };
+        let items = (0..5).map(|i| json!(i)).collect();
+        let out = page.apply(items).unwrap();
+        assert_eq!(out["items"], json!([2, 3]));
+        assert_eq!(out["next_offset"], 4);
+        let last = query::Page {
+            offset: 4,
+            limit: 2,
+        }
+        .apply((0..5).map(|i| json!(i)).collect())
+        .unwrap();
+        assert!(last["next_offset"].is_null());
+        assert!(
+            query::Page {
+                offset: 0,
+                limit: 0
+            }
+            .apply(Vec::new())
+            .is_err()
+        );
+    }
+}

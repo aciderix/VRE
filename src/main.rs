@@ -12,7 +12,8 @@ const HELP: &str = r#"VRE — agent-native 3D workshop
   vre open SOURCE.json OUTPUT.vre
   vre reconstruct CAPTURE.json OUTPUT.vre
   vre import INPUT.glb OUTPUT.vre
-  vre inspect PROJECT | vre history PROJECT [LIMIT]
+  vre inspect PROJECT [QUERY] | vre history PROJECT [LIMIT]
+  vre call PROJECT TOOL [ARGUMENTS]
   vre source PROJECT OUTPUT.json
   vre preview PROJECT EDIT.json [OUTPUT.png]
   vre apply PROJECT EDIT.json
@@ -29,7 +30,7 @@ const HELP: &str = r#"VRE — agent-native 3D workshop
   vre assess PROJECT ASSESSMENT.json
   vre inlay PROJECT SETTINGS.json
   vre stroke PROJECT X Y RADIUS_M DISPLACEMENT_M [CAMERA.json]
-  vre critique PROJECT | vre explore PROJECT SEARCH.json
+  vre critique PROJECT [QUERY] | vre explore PROJECT SEARCH.json
   vre remember PROJECT LIBRARY.json CARD.json
   vre recall LIBRARY.json QUERY
   vre age PROJECT SETTINGS.json
@@ -41,7 +42,9 @@ const HELP: &str = r#"VRE — agent-native 3D workshop
   vre schema
   vre mcp PROJECT [OUTPUT.glb]
 PROJECT accepts either a VCL source or a .vre project. Editing commands replace
-the project at that path. Use open to work on a copy. See docs/quickstart.md."#;
+the project at that path. Use open to work on a copy. QUERY and ARGUMENTS are
+inline JSON or a JSON file path; `call` accepts the same tool names and
+arguments as the MCP server. See docs/quickstart.md."#;
 
 fn parse<T: std::str::FromStr>(input: &str) -> Result<T> {
     input
@@ -65,19 +68,25 @@ fn update(path: &Path, change: impl FnOnce(&mut Project) -> Result<()>) -> Resul
         Ok(summary(project))
     })
 }
-fn history(project: &Project, limit: usize) -> Value {
-    let journal = project.journal();
-    let shown = &journal[journal.len().saturating_sub(limit)..];
-    json!({
-        "revision": project.revision(),
-        "states": project.history().map(|(number, label, active)| {
-            json!({"number":number,"label":label,"active":active})
-        }).collect::<Vec<_>>(),
-        "dropped_states": project.dropped_states(),
-        "journal": shown,
-        "journal_total": journal.len(),
-        "dropped_events": project.dropped_events(),
-    })
+/// Inline JSON when the argument starts with `{`, otherwise a JSON file.
+fn json_argument(text: &str) -> Result<Value> {
+    if text.trim_start().starts_with('{') {
+        serde_json::from_str(text)
+            .map_err(|e| Error::invalid(format!("invalid JSON argument: {e}")))
+    } else {
+        read_json(Path::new(text))
+    }
+}
+
+/// Run a shared tool on the project at `path`, as the MCP server would.
+fn tool(path: &Path, name: &str, args: Value) -> Result<vre::tools::Output> {
+    let actor = actor();
+    let host = vre::tools::Host {
+        project: path,
+        export: None,
+        actor: &actor,
+    };
+    vre::tools::call(&host, name, args)
 }
 fn artifact(input: &Path, output: &str, bytes: Vec<u8>) -> Result<Value> {
     let out = Path::new(output);
@@ -159,11 +168,37 @@ fn run(args: &[String]) -> Result<Value> {
             let edit: vre::Edit = read_json(Path::new(edit))?;
             return update(path, |project| edit.commit(project));
         }
+        ("inspect" | "critique", query) if query.len() <= 1 => {
+            let args = query.first().map_or(Ok(json!({})), |q| json_argument(q))?;
+            return Ok(tool(path, cmd, args)?.data);
+        }
+        ("history", limit) if limit.len() <= 1 => {
+            let args = match limit.first() {
+                Some(n) => json!({"limit": parse::<usize>(n)?}),
+                None => json!({}),
+            };
+            return Ok(tool(path, "history", args)?.data);
+        }
+        ("call", [name, args @ ..]) if args.len() <= 1 => {
+            let args = args.first().map_or(Ok(json!({})), |a| json_argument(a))?;
+            let output = tool(path, name, args)?;
+            let mut result = json!({"data": output.data});
+            if !output.images.is_empty() {
+                use base64::{Engine, engine::general_purpose::STANDARD};
+                result["images_png_base64"] = json!(
+                    output
+                        .images
+                        .iter()
+                        .map(|png| STANDARD.encode(png))
+                        .collect::<Vec<_>>()
+                );
+            }
+            return Ok(result);
+        }
         _ => {}
     }
     let project = Project::load(path)?;
     match (cmd.as_str(), rest) {
-        ("inspect", []) => vre::inspect(&project),
         ("assess", [settings]) => {
             vre::assessment::assess(&project, &read_json(Path::new(settings))?)
         }
@@ -218,8 +253,6 @@ fn run(args: &[String]) -> Result<Value> {
             }
             Ok(report)
         }
-        ("history", []) => Ok(history(&project, 32)),
-        ("history", [limit]) => Ok(history(&project, parse::<usize>(limit)?.min(256))),
         ("preview", [edit, output @ ..]) if output.len() <= 1 => {
             let edit: vre::Edit = read_json(Path::new(edit))?;
             let preview = edit.preview(&project)?;
@@ -236,7 +269,7 @@ fn run(args: &[String]) -> Result<Value> {
         ("render", [out, settings @ ..]) => {
             let frame = render::render(&project.scene()?, &camera(settings)?)?;
             let mut result = artifact(path, out, frame.png()?)?;
-            result["report"] = frame.report();
+            result["report"] = vre::tools::query::render(frame.report(), Default::default());
             Ok(result)
         }
         ("pick", [x, y, settings @ ..]) => {
@@ -261,7 +294,6 @@ fn run(args: &[String]) -> Result<Value> {
                 changes: vec![change]
             }))
         }
-        ("critique", []) => vre::review::critique(project.document()),
         ("explore", [search]) => {
             vre::review::explore(project.document(), &read_json(Path::new(search))?)
         }
@@ -328,7 +360,8 @@ fn execute() -> Result<()> {
     if args[0] == "mcp" && (2..=3).contains(&args.len()) {
         return mcp::serve(Path::new(&args[1]), args.get(2).map(String::as_str));
     }
-    let result = run(&args)?;
+    let mut result = run(&args)?;
+    vre::tools::tidy(&mut result);
     match writeln!(std::io::stdout().lock(), "{result}") {
         Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => {
             Err(Error::new(ErrorCode::Io, format!("stdout: {e}")))
@@ -340,7 +373,9 @@ fn main() -> std::process::ExitCode {
     match execute() {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("{}", json!({"error":error}));
+            let mut report = json!({"error":error});
+            vre::tools::tidy(&mut report);
+            eprintln!("{report}");
             std::process::ExitCode::FAILURE
         }
     }

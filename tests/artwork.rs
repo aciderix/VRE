@@ -65,6 +65,42 @@ fn every_example_control_builds_and_acts_at_both_ends_of_its_range() {
     }
 }
 
+/// Default agent responses stay small on the largest example, where the
+/// complete reports exceed 600 KiB.
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn default_agent_responses_stay_small_on_the_largest_scene() {
+    let dir = std::env::temp_dir().join(format!("vre-bounded-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("shrine.vre");
+    let project = Project::load(Path::new("examples/sanctuary.json")).unwrap();
+    vre_core::ProjectFile::create(&path, &project).unwrap();
+    let host = vre::tools::Host {
+        project: &path,
+        export: None,
+        actor: "test",
+    };
+    for (name, args) in [
+        ("summary", serde_json::json!({})),
+        ("inspect", serde_json::json!({})),
+        ("inspect", serde_json::json!({"detail":"parts"})),
+        ("critique", serde_json::json!({})),
+        ("source", serde_json::json!({})),
+        ("history", serde_json::json!({})),
+        (
+            "render",
+            serde_json::json!({"camera":{"width":256,"height":256}}),
+        ),
+    ] {
+        let output = vre::tools::call(&host, name, args.clone()).unwrap();
+        let size = output.data.to_string().len();
+        assert!(size < 16 * 1024, "{name} {args}: {size} bytes");
+    }
+    let full = vre::tools::call(&host, "inspect", serde_json::json!({"detail":"full"})).unwrap();
+    assert!(full.data.to_string().len() > 100 * 1024);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 #[ignore = "run with cargo test --release --test artwork -- --ignored"]
 fn full_resolution_artwork_preserves_topology_identity_and_framing() {

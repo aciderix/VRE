@@ -24,12 +24,19 @@ def check(condition, message):
 async def exercise(session, export):
     handshake = await session.initialize()
     check(handshake.serverInfo.name == "vre", "unexpected server")
-    tools = {t.name for t in (await session.list_tools()).tools}
+    check("preview" in (handshake.instructions or ""), "missing workflow instructions")
+    listed = (await session.list_tools()).tools
+    tools = {t.name for t in listed}
+    hints = {t.name: t.annotations for t in listed}
+    check(hints["summary"].readOnlyHint and not hints["apply"].readOnlyHint, "wrong tool hints")
+    check(hints["apply"].destructiveHint, "apply must be marked destructive")
     required = {"create", "inspect", "summary", "preview", "render", "pick",
                 "apply", "undo", "redo", "export_glb", "inlay", "register", "compare", "clearance", "assess"}
     check(required <= tools, f"missing tools: {required - tools}")
     resources = {str(r.uri) for r in (await session.list_resources()).resources}
-    check({"vre://schema", "vre://source"} <= resources, "missing resources")
+    check({"vre://schema", "vre://source", "vre://history"} <= resources, "missing resources")
+    templates = {t.uriTemplate for t in (await session.list_resource_templates()).resourceTemplates}
+    check({"vre://part/{id}", "vre://schema/{name}"} <= templates, "missing resource templates")
 
     async def read(uri):
         result = await session.read_resource(AnyUrl(uri))
@@ -59,6 +66,10 @@ async def exercise(session, export):
     stats = await call("inspect")
     check(stats["valid"] and stats["triangles"] > 0, "missing geometry")
     check(baseline["id"] == stats["id"] == source["id"], "asset identity changed")
+    page = await call("inspect", {"detail": "parts", "parts": ["star"], "limit": 2})
+    check(page["parts"]["items"][0]["id"] == "star", "part page missed the selection")
+    star = await read("vre://part/star")
+    check(star["id"] == "star", "part resource missed")
 
     record = json.loads((ROOT / "references/relic.json").read_text(encoding="utf-8"))
     data = (ROOT / "references/relic.png").read_bytes()
@@ -116,7 +127,10 @@ async def exercise(session, export):
     check(await read("vre://source") == baseline, "review modified the document")
 
     saved = await call("apply", edit)
-    await call("apply", edit, expect_error="stale revision")
+    await call("apply", edit, expect_error="stale_revision")
+    await call("apply", {**edit, "revision": saved["revision"],
+                         "changes": [{"op": "set", "key": "jewel", "value": 0.5}]},
+               expect_error="out_of_range")
     changed = await read("vre://source")
     check(changed != baseline, "edit had no effect")
     check(await call("summary") == saved, "stale edit changed the revision")
@@ -125,6 +139,8 @@ async def exercise(session, export):
     final = await call("redo", {"revision": restored["revision"]})
     check(await read("vre://source") == changed, "redo failed")
 
+    journal = (await call("history", {"limit": 3}))["journal"]
+    check(all(e["actor"].startswith("mcp:") for e in journal), "edits were not attributed")
     artifact = await call("export_glb", {"revision": final["revision"]})
     data = export.read_bytes()
     check(struct.unpack_from("<4sII", data) == (b"glTF", 2, len(data)), "invalid GLB header")
