@@ -18,7 +18,12 @@ doc = {
         "authoring": "scripts/author/sanctuary.py",
         "note": "Imagined flood, overgrowth and damage. Turquoise glass represents standing water.",
     },
-    "parameters": {"tide": 0.12, "sun_turn": 16, "bell_swing": -6, "wire": 0.025},
+    "parameters": {
+        "tide": {"value": 0.12, "unit": "m", "min": 0.0, "max": 0.3, "description": "Water height, in metres. The floating lilies rise with it; the historical high-water mark of the patina is separate."},
+        "sun_turn": {"value": 16, "unit": "deg", "min": -180, "max": 180, "description": "Rotation of the broken solar ring, in degrees."},
+        "bell_swing": {"value": -6, "unit": "deg", "min": -25, "max": 25, "description": "Tilt of the bell around its hanging point, in degrees."},
+        "wire": {"value": 0.025, "unit": "m", "min": 0.01, "max": 0.04, "description": "Radius of the chime cords, in metres."},
+    },
     "materials": {},
     "recipes": {},
     "parts": [],

@@ -87,7 +87,11 @@ D = {
         "authoring": "scripts/author/guardian.py",
         "note": "Carved basalt study. The anatomy, rear calendar rail and ornaments are designed.",
     },
-    "parameters": {"eye_height": 0.026, "halo": 0.358, "tuft": 0.083},
+    "parameters": {
+        "eye_height": {"value": 0.026, "unit": "m", "min": 0.017, "max": 0.035, "description": "Height of the two eye stones, in metres, independently of their settings. Check where the stones meet the eyelids."},
+        "halo": {"value": 0.358, "unit": "m", "min": 0.3, "max": 0.42, "description": "Radius of the lunar crown, in metres. Its inset rings and pointed rays follow."},
+        "tuft": {"value": 0.083, "unit": "m", "min": 0.04, "max": 0.13, "description": "Height of both ear tips, in metres. Check the separation between the ears and the open crown."},
+    },
     "materials": {},
     "parts": P,
 }

@@ -278,7 +278,7 @@ mod tests {
         let conflict = file.save(&edited).unwrap_err();
         assert_eq!(conflict.code, ErrorCode::Conflict);
         let (_, stored) = ProjectFile::open(&path).unwrap();
-        assert_eq!(stored.document().parameters["height"], 0.4);
+        assert_eq!(stored.document().parameters["height"].value, 0.4);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

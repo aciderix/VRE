@@ -157,7 +157,7 @@ fn controls(value: &Value, doc: &Document, used: &mut BTreeMap<String, f32>) -> 
             .parameters
             .get(key)
             .ok_or_else(|| vre_core::Error::not_found("parameter", key))?;
-        used.insert(key.to_owned(), *v);
+        used.insert(key.to_owned(), v.value);
     } else {
         match value {
             Value::Object(map) => {

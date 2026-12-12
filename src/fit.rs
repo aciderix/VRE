@@ -8,7 +8,8 @@ use vre_core::{Change, Document, Result, err};
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Goal {
-    /// Existing document parameter to vary. Bounds use the control's own units.
+    /// Existing document parameter to vary. Bounds use the control's own units
+    /// and must lie inside its declared range.
     pub key: String,
     pub bounds: [f32; 2],
     /// Evaluate only this part. Omit to evaluate the full assembly.
@@ -76,14 +77,17 @@ fn intersection_over_union(frame: &Frame, target: &[bool]) -> f64 {
 /// Propose a reversible operation. No mutations, file writes or model calls.
 /// Coarse-to-fine sampling handles discontinuities and invalid candidate meshes.
 pub fn solve(doc: &Document, goal: &Goal) -> Result<Value> {
-    let &initial = doc
+    let initial = doc
         .parameters
         .get(&goal.key)
-        .ok_or_else(|| vre_core::Error::not_found("parameter", &goal.key))?;
+        .ok_or_else(|| vre_core::Error::not_found("parameter", &goal.key))?
+        .value;
     let [low, high] = goal.bounds;
     if !(high - low).is_finite() || low >= high || !(low..=high).contains(&initial) {
         return Err("fit requires finite increasing bounds containing the starting value".into());
     }
+    doc.check_value(&goal.key, low)?;
+    doc.check_value(&goal.key, high)?;
     let mask = goal.mask()?;
     let mut camera = goal.camera.clone();
     camera.mode = Mode::Silhouette;
@@ -112,7 +116,9 @@ pub fn solve(doc: &Document, goal: &Goal) -> Result<Value> {
                 continue;
             }
             tried.push(value);
-            candidate.parameters.insert(goal.key.clone(), value);
+            if let Some(parameter) = candidate.parameters.get_mut(&goal.key) {
+                parameter.value = value;
+            }
             match goal.frame(&candidate, &camera) {
                 Ok(frame) => {
                     let iou = intersection_over_union(&frame, &mask);
@@ -173,13 +179,13 @@ mod tests {
     fn solves_a_control_skipping_degenerate_geometry_and_preserving_original() {
         let (doc, goal) = fixture();
         let result = solve(&doc, &goal).unwrap();
-        assert_eq!(doc.parameters["right"], 0.);
+        assert_eq!(doc.parameters["right"].value, 0.);
         assert_eq!(result["iou_before"], 0.5);
         assert_eq!(result["iou_after"], 1.0);
         assert_eq!(result["rejected"], 1);
         let changes: Vec<Change> = serde_json::from_value(result["changes"].clone()).unwrap();
         let proposed = Project::new(doc).unwrap().preview(&changes).unwrap();
-        assert_eq!(proposed.parameters["right"], 0.5);
+        assert_eq!(proposed.parameters["right"].value, 0.5);
         assert_eq!(solve(&proposed, &goal).unwrap()["changes"], json!([]));
     }
 

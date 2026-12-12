@@ -339,7 +339,11 @@ doc = {
     "name": "Keeper's Quill",
     "brief": "A detachable peacock feather brooch for the Night Clerk. Trace the quill from the carved heel to the opal at its eye.",
     "provenance": {"kind": "designed", "authoring": "scripts/author/plume.py"},
-    "parameters": {"jewel": 0.0105, "vein": 0.00047, "ridge": 0.00105},
+    "parameters": {
+        "jewel": {"value": 0.0105, "unit": "m", "min": 0.004, "max": 0.012, "description": "Radius of the central opal, in metres. Above about 10.5 mm the opal crosses the bezel: measure the opal-bezel clearance."},
+        "vein": {"value": 0.00047, "unit": "m", "min": 0.0002, "max": 0.001, "description": "Radius of the tapered rib wires, in metres."},
+        "ridge": {"value": 0.00105, "unit": "m", "min": 0.0006, "max": 0.0016, "description": "Radius of the central shaft wire, in metres."},
+    },
     "materials": materials,
     "parts": parts,
 }

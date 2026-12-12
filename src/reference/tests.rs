@@ -273,7 +273,7 @@ fn checkpoint_validates_each_artifact_and_restores_history() {
     let (mut restored, _) = checkpoint::verify(&dir).unwrap();
     assert_eq!(restored.scene().unwrap(), project.scene().unwrap());
     restored.undo().unwrap();
-    assert_eq!(restored.document().parameters["x"], -0.4);
+    assert_eq!(restored.document().parameters["x"].value, -0.4);
     for name in manifest.sha256.keys() {
         let path = dir.join(name);
         let original = std::fs::read(&path).unwrap();

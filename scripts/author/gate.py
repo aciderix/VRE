@@ -1751,7 +1751,12 @@ doc = {
     "id": "gate",
     "name": "Observatory Gate — High Noon",
     "brief": "A noon dial spans the weathered observatory. Fifteen dressed stones form the opening between twin pairs of lanterns. A thin meridian crosses the sky between the rays of a gilded compass.",
-    "parameters": {"azimuth": 25, "pendulum": 0.49, "trim": 0.024, "spire": 1},
+    "parameters": {
+        "azimuth": {"value": 25, "unit": "deg", "min": -90, "max": 90, "description": "Rotation of the meridian and both pivots, in degrees. The dial, stones and plumb line stay fixed."},
+        "pendulum": {"value": 0.49, "unit": "m", "min": 0.3, "max": 0.8, "description": "Length of the plumb line, in metres. The bob follows its end."},
+        "trim": {"value": 0.024, "unit": "m", "min": 0.012, "max": 0.036, "description": "Radius of the arch moldings, in metres. The dependent trim sections scale with it."},
+        "spire": {"value": 1, "unit": "ratio", "min": 0.6, "max": 1.6, "description": "Height multiplier shared by the roofs, spires and finials."},
+    },
     "provenance": {
         "kind": "designed",
         "authoring": "scripts/author/gate.py",

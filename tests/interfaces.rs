@@ -37,7 +37,9 @@ fn cli_preserves_artifacts_on_error_and_undo() {
     assert_eq!(cli(&["demo", path], true)["revision"], 0);
     let initial = std::fs::read(path).unwrap();
     cli(&["demo", path], false);
-    cli(&["set", path, "jewel", "-9"], false);
+    let range = cli(&["set", path, "jewel", "-9"], false);
+    assert_eq!(range["error"]["code"], "out_of_range");
+    assert_eq!(range["error"]["details"]["max"], 0.024f32);
     cli(
         &[
             "preview",

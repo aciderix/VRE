@@ -91,7 +91,7 @@ fn compare_branches_preserves_input_order_and_replays_a_selection() {
     let mut project = Project::new(doc).unwrap();
     let changes: Vec<Change> = serde_json::from_value(variants[2]["changes"].clone()).unwrap();
     project.commit(0, "narrow panel", &changes).unwrap();
-    assert_eq!(project.document().parameters["width"], 0.65);
+    assert_eq!(project.document().parameters["width"].value, 0.65);
     project.undo().unwrap();
     assert_eq!(project.document(), &fixture());
 }
@@ -99,7 +99,7 @@ fn compare_branches_preserves_input_order_and_replays_a_selection() {
 #[test]
 fn rejects_empty_and_unbounded_requests() {
     let doc = fixture();
-    for variants in [vec![], vec![BTreeMap::new()], vec![doc.parameters; 9]] {
+    for variants in [vec![], vec![BTreeMap::new()], vec![doc.values(); 9]] {
         assert!(explore(&fixture(), &Search { variants }).is_err());
     }
 }

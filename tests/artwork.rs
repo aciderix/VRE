@@ -7,17 +7,68 @@ use vre::{
 };
 use vre_core::{Project, read_json};
 
+const MODELS: [&str; 6] = [
+    "relic",
+    "gate",
+    "guardian",
+    "automaton",
+    "sanctuary",
+    "plume",
+];
+
+/// Every control an agent can turn is declared: unit, inclusive range and
+/// purpose. Cheap enough for the default test run.
+#[test]
+fn every_example_control_declares_its_unit_range_and_purpose() {
+    for name in MODELS {
+        let project = Project::load(Path::new(&format!("examples/{name}.json"))).unwrap();
+        let doc = project.document();
+        assert!(!doc.parameters.is_empty(), "{name}");
+        for (key, p) in &doc.parameters {
+            let (Some(min), Some(max)) = (p.min, p.max) else {
+                panic!("{name}.{key} has no range")
+            };
+            assert!(min < max && (min..=max).contains(&p.value), "{name}.{key}");
+            assert!(p.unit.is_some(), "{name}.{key} has no unit");
+            let text = p.description.as_deref().unwrap_or_default();
+            assert!(text.len() > 20, "{name}.{key} needs a description");
+        }
+    }
+}
+
+/// Both ends of every declared range build the assembly and visibly change
+/// at least one part, so no control is dead or broken within its range.
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn every_example_control_builds_and_acts_at_both_ends_of_its_range() {
+    for name in MODELS {
+        let project = Project::load(Path::new(&format!("examples/{name}.json"))).unwrap();
+        let base = project.scene().unwrap();
+        for (key, p) in &project.document().parameters {
+            for bound in [p.min.unwrap(), p.max.unwrap()] {
+                if bound == p.value {
+                    continue;
+                }
+                let mut edited = project.clone();
+                edited
+                    .set(key, bound)
+                    .unwrap_or_else(|e| panic!("{name}.{key} = {bound}: {e}"));
+                let scene = edited.scene().unwrap();
+                let changed = scene
+                    .parts
+                    .iter()
+                    .filter(|part| !base.parts.contains(part))
+                    .count();
+                assert!(changed > 0, "{name}.{key} = {bound} changes nothing");
+            }
+        }
+    }
+}
+
 #[test]
 #[ignore = "run with cargo test --release --test artwork -- --ignored"]
 fn full_resolution_artwork_preserves_topology_identity_and_framing() {
-    for name in [
-        "relic",
-        "gate",
-        "guardian",
-        "automaton",
-        "sanctuary",
-        "plume",
-    ] {
+    for name in MODELS {
         let project = Project::load(Path::new(&format!("examples/{name}.json"))).unwrap();
         let scene = project.scene().unwrap();
         let report = delivery::inspect(&scene);
@@ -89,7 +140,7 @@ fn refinement_checks_contact_even_when_a_trial_reproduces_the_reference() {
     edit.commit(&mut project).unwrap();
     assert!(project.scene().unwrap() == before);
     project.undo().unwrap();
-    assert_eq!(project.document().parameters["jewel"], 0.006);
+    assert_eq!(project.document().parameters["jewel"].value, 0.006);
 }
 
 #[test]

@@ -100,7 +100,7 @@ impl Studio {
         let value = doc
             .parameters
             .get(&key)
-            .map(ToString::to_string)
+            .map(|p| p.value.to_string())
             .unwrap_or_default();
         Ok(Self {
             current: Revision::new(project)?,
@@ -162,7 +162,7 @@ impl Studio {
         }
         self.value = params
             .get(&self.key)
-            .map(ToString::to_string)
+            .map(|p| p.value.to_string())
             .unwrap_or_default();
         self.viewport.invalidate();
     }
@@ -267,7 +267,7 @@ impl Studio {
         }
         if self.preview.is_some() {
             ui.strong(&self.key);
-            ui.monospace(format!("{} → {}", params[&self.key], self.value));
+            ui.monospace(format!("{} → {}", params[&self.key].value, self.value));
             ui.horizontal(|ui| {
                 self.viewport_toggle(ui, true, "Before");
                 self.viewport_toggle(ui, false, "Preview");
@@ -285,13 +285,21 @@ impl Studio {
                 .width(ui.available_width())
                 .selected_text(&self.key)
                 .show_ui(ui, |ui| {
-                    for (key, value) in params {
+                    for (key, parameter) in params {
                         if ui.selectable_label(key == &self.key, key).clicked() {
                             self.key.clone_from(key);
-                            self.value = value.to_string();
+                            self.value = parameter.value.to_string();
                         }
                     }
                 });
+            if let Some(parameter) = params.get(&self.key) {
+                if parameter.min.is_some() || parameter.max.is_some() || parameter.unit.is_some() {
+                    ui.weak(format!("Range {}", parameter.range_text()));
+                }
+                if let Some(text) = &parameter.description {
+                    ui.weak(text);
+                }
+            }
             ui.text_edit_singleline(&mut self.value);
             ui.horizontal(|ui| {
                 if ui.button("Preview edit").clicked() {

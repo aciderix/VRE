@@ -1,5 +1,5 @@
 use crate::storage::{MAX_BYTES, read_bytes};
-use crate::{Document, Error, Material, Node, Recipe, Result, Scene};
+use crate::{Document, Error, Material, Node, Parameter, Recipe, Result, Scene, Unit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -18,14 +18,37 @@ const MAX_ACTOR: usize = 128;
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Change {
     /// Adjust an existing VCL parameter, propagating to all dependent parts.
+    /// The value must respect the parameter's declared range.
     Set {
         key: String,
         value: f32,
     },
-    /// Declare a numeric control for use by this edit or a subsequent one.
+    /// Declare a new numeric control for use by this edit or a subsequent one,
+    /// optionally with its unit, inclusive range and purpose.
     Define {
         key: String,
         value: f32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unit: Option<Unit>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        min: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        description: Option<String>,
+    },
+    /// Replace the unit, range and purpose of an existing control, keeping its
+    /// value, which must lie inside the new range. Omitted fields are cleared.
+    Describe {
+        key: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        unit: Option<Unit>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        min: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max: Option<f32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        description: Option<String>,
     },
     /// Insert or replace a named part or group. Children retain references by ID.
     Put {
@@ -54,7 +77,8 @@ impl Change {
     pub fn operation(&self) -> Operation {
         let (op, target, value) = match self {
             Change::Set { key, value } => ("set", Some(key.clone()), Some(*value)),
-            Change::Define { key, value } => ("define", Some(key.clone()), Some(*value)),
+            Change::Define { key, value, .. } => ("define", Some(key.clone()), Some(*value)),
+            Change::Describe { key, .. } => ("describe", Some(key.clone()), None),
             Change::Put { part } => ("put", Some(part.id.clone()), None),
             Change::Remove { id } => ("remove", Some(id.clone()), None),
             Change::Material { id, .. } => ("material", Some(id.clone()), None),
@@ -71,16 +95,58 @@ impl Change {
     fn apply(&self, doc: &mut Document) -> Result<()> {
         match self {
             Change::Set { key, value } => {
-                *doc.parameters
+                let parameter = doc
+                    .parameters
                     .get_mut(key)
-                    .ok_or_else(|| Error::not_found("parameter", key))? = *value
+                    .ok_or_else(|| Error::not_found("parameter", key))?;
+                parameter.check(key, *value)?;
+                parameter.value = *value;
             }
-            Change::Define { key, value } => {
-                if doc.parameters.insert(key.clone(), *value).is_some() {
+            Change::Define {
+                key,
+                value,
+                unit,
+                min,
+                max,
+                description,
+            } => {
+                if doc.parameters.contains_key(key) {
                     return Err(
                         Error::exists(format!("parameter {key} already exists")).with_target(key)
                     );
                 }
+                let parameter = Parameter {
+                    value: *value,
+                    unit: *unit,
+                    min: *min,
+                    max: *max,
+                    description: description.clone(),
+                };
+                parameter.validate_declaration(key)?;
+                parameter.check(key, *value)?;
+                doc.parameters.insert(key.clone(), parameter);
+            }
+            Change::Describe {
+                key,
+                unit,
+                min,
+                max,
+                description,
+            } => {
+                let current = doc
+                    .parameters
+                    .get(key)
+                    .ok_or_else(|| Error::not_found("parameter", key))?;
+                let parameter = Parameter {
+                    value: current.value,
+                    unit: *unit,
+                    min: *min,
+                    max: *max,
+                    description: description.clone(),
+                };
+                parameter.validate_declaration(key)?;
+                parameter.check(key, parameter.value)?;
+                doc.parameters.insert(key.clone(), parameter);
             }
             Change::Put { part } => {
                 if let Some(old) = doc.parts.iter_mut().find(|p| p.id == part.id) {
@@ -524,6 +590,49 @@ mod tests {
         // A migrated project reads back unchanged.
         let again = Project::from_bytes(&project.to_bytes().unwrap()).unwrap();
         assert_eq!(again.to_bytes().unwrap(), project.to_bytes().unwrap());
+    }
+
+    #[test]
+    fn declared_controls_reject_values_outside_their_range() {
+        let mut project = Project::from_bytes(V1.as_bytes()).unwrap();
+        let define: Change = serde_json::from_value(json!({
+            "op":"define","key":"lean","value":5,"unit":"deg","min":-10,"max":10,
+            "description":"Lean of the cap in degrees"
+        }))
+        .unwrap();
+        project.commit(3, "declare lean", &[define]).unwrap();
+        let p = &project.document().parameters["lean"];
+        assert_eq!((p.min, p.max), (Some(-10.), Some(10.)));
+        let error = project.set("lean", 12.).unwrap_err();
+        assert_eq!(error.code, crate::ErrorCode::OutOfRange);
+        assert_eq!(error.target.as_deref(), Some("lean"));
+        // Narrowing the range below the current value is refused.
+        let narrow: Change =
+            serde_json::from_value(json!({"op":"describe","key":"lean","min":0,"max":4})).unwrap();
+        let rev = project.revision();
+        assert!(project.commit(rev, "narrow", &[narrow]).is_err());
+        // Widening it allows the value, and the journal names the change.
+        let widen: Change = serde_json::from_value(
+            json!({"op":"describe","key":"lean","unit":"deg","min":-20,"max":20}),
+        )
+        .unwrap();
+        project.commit(rev, "widen", &[widen]).unwrap();
+        project.set("lean", 12.).unwrap();
+        assert!(project.document().parameters["lean"].description.is_none());
+        let ops: Vec<_> = project
+            .journal()
+            .iter()
+            .flat_map(|e| &e.operations)
+            .collect();
+        assert!(
+            ops.iter()
+                .any(|o| o.op == "describe" && o.target.as_deref() == Some("lean"))
+        );
+        // Undeclared controls stay bare numbers on disk.
+        let saved: Value = serde_json::from_slice(&project.to_bytes().unwrap()).unwrap();
+        let active = &saved["states"][saved["cursor"].as_u64().unwrap() as usize];
+        assert!(active["document"]["parameters"]["height"].is_number());
+        assert!(active["document"]["parameters"]["lean"].is_object());
     }
 
     #[test]

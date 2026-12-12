@@ -4,11 +4,11 @@
   "name": "Ancient Automaton — The Night Clerk",
   "brief": "An owl that counts the hours for the observatory. Follow the copper conduits from the shoulder clocks to the enamelled flight feathers. The hour and minute gears turn in opposite directions beneath a brass ring.",
   "parameters": {
-    "spread": 10,
-    "minute": 18,
-    "gaze": -0.007,
-    "tilt": -4,
-    "iris": 0.091
+    "spread": {"value":10,"unit":"deg","min":0,"max":32,"description":"Outward rotation of both wings, in degrees. Inlays and feather pins follow; check the gap between wing and torso."},
+    "minute": {"value":18,"unit":"deg","min":-360,"max":360,"description":"Rotation of the clockwork, in degrees: the gears turn and the pendulum swings. The teeth are decorative; gear contact is not simulated."},
+    "gaze": {"value":-0.007,"unit":"m","min":-0.02,"max":0.02,"description":"Sideways offset of both pupils, in metres."},
+    "tilt": {"value":-4,"unit":"deg","min":-12,"max":12,"description":"Tilt of the head, in degrees. Beyond the range the neck joint opens visibly."},
+    "iris": {"value":0.091,"unit":"m","min":0.07,"max":0.11,"description":"Radius of both irises, in metres. It feeds both eye recipes."}
   },
   "provenance": {
     "kind": "designed",

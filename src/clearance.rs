@@ -434,7 +434,7 @@ mod tests {
         assert!(d > 0. && d < spec.tolerance_m);
         assert!(answer["crossing"].is_null());
         let mut oversized = source;
-        oversized.parameters.insert("jewel".into(), 0.011);
+        oversized.parameters.get_mut("jewel").unwrap().value = 0.011;
         let hit = measure(&oversized.compile().unwrap(), &spec).unwrap();
         assert_eq!(hit["distance_m"], 0.);
         assert!(!hit["crossing"].is_null());

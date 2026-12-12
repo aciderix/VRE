@@ -307,7 +307,15 @@ pub fn reconstruct(input: &Capture) -> Result<Document> {
             .with_target(id.to_string()));
         }
         let offset = format!("offset_{id}");
-        parameters.insert(offset.clone(), 0.0);
+        // An authoring control over observed geometry: moving the surface
+        // makes it designed rather than observed at that offset.
+        parameters.insert(
+            offset.clone(),
+            json!({"value":0.0,"unit":"m","description":format!(
+                "World-Z adjustment of the reconstructed {} surface, in metres. Non-zero values move it away from the observed depth.",
+                region.name
+            )}),
+        );
         materials.insert(
             id,
             json!({"color":region.color, "metallic":0.0,"roughness":0.65}),

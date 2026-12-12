@@ -17,7 +17,12 @@ doc = {
         "authoring": "scripts/author/relic.py",
         "note": "Ornamental pendant. The reverse, suspension, settings and wheel train are designed.",
     },
-    "parameters": {"relief": 0.002, "wire": 0.00145, "orbit": 0.002, "jewel": 0.021},
+    "parameters": {
+        "relief": {"value": 0.002, "unit": "m", "min": 0.0005, "max": 0.004, "description": "Height of the raised graduations, hour markers, inlay, ridge, compass stones and sunburst, in metres. Check the fine scrolls after a change."},
+        "wire": {"value": 0.00145, "unit": "m", "min": 0.0007, "max": 0.0025, "description": "Tube radius of both rear orbit wires, in metres."},
+        "orbit": {"value": 0.002, "unit": "m", "min": 0.001, "max": 0.004, "description": "Opposite vertical lift of the two orbit wires, in metres; it separates them where they cross. Check the crossings in profile when it approaches the wire radius."},
+        "jewel": {"value": 0.021, "unit": "m", "min": 0.01, "max": 0.024, "description": "Radius of the central star stone, in metres. Smaller values reveal more of the gold setting; inspect the bezel and claws after a change."},
+    },
     "materials": {},
     "parts": [],
 }

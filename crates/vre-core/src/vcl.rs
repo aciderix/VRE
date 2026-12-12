@@ -1,10 +1,11 @@
-use crate::{Error, ErrorCode, Material, Modifier, Part, Result, Scene, err, geometry};
+use crate::{Error, ErrorCode, Material, Modifier, Parameter, Part, Result, Scene, err, geometry};
 use glam::{EulerRot, Mat4, Quat, Vec3};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Values of numeric controls during evaluation.
 type Parameters = BTreeMap<String, f32>;
 const MAX_ELEMENTS: usize = 500_000;
 const MAX_DEPTH: usize = 32;
@@ -17,8 +18,9 @@ pub struct Document {
     pub id: String,
     pub name: String,
     pub brief: String,
+    /// Named controls, each a bare number or a declaration with unit, range and purpose.
     #[serde(default)]
-    pub parameters: Parameters,
+    pub parameters: BTreeMap<String, Parameter>,
     #[serde(default)]
     pub materials: BTreeMap<String, Material>,
     #[serde(default)]
@@ -182,16 +184,32 @@ fn in_node(error: Error, id: &str) -> Error {
 }
 
 impl Document {
-    fn transform(&self, parent: Mat4, node: &Node) -> Result<Mat4> {
-        let scale = vector(&node.scale, &self.parameters)?;
+    /// Current values of all controls.
+    pub fn values(&self) -> Parameters {
+        self.parameters
+            .iter()
+            .map(|(key, p)| (key.clone(), p.value))
+            .collect()
+    }
+
+    /// Check a proposed value against the control's declaration.
+    pub fn check_value(&self, key: &str, value: f32) -> Result<()> {
+        self.parameters
+            .get(key)
+            .ok_or_else(|| Error::not_found("parameter", key))?
+            .check(key, value)
+    }
+
+    fn transform(&self, values: &Parameters, parent: Mat4, node: &Node) -> Result<Mat4> {
+        let scale = vector(&node.scale, values)?;
         if scale.min_element() <= 0. {
             return Err(Error::range("scale must be positive"));
         }
-        let r = vector(&node.rotation, &self.parameters)? * std::f32::consts::PI / 180.;
+        let r = vector(&node.rotation, values)? * std::f32::consts::PI / 180.;
         let local = Mat4::from_scale_rotation_translation(
             scale,
             Quat::from_euler(EulerRot::XYZ, r.x, r.y, r.z),
-            vector(&node.position, &self.parameters)?,
+            vector(&node.position, values)?,
         );
         let world = parent * local;
         let determinant = world.determinant();
@@ -217,13 +235,21 @@ impl Document {
             next = node.parent.as_deref();
             chain.push(node);
         }
+        let values = self.values();
         chain
             .into_iter()
             .rev()
-            .try_fold(Mat4::IDENTITY, |parent, n| self.transform(parent, n))
+            .try_fold(Mat4::IDENTITY, |parent, n| {
+                self.transform(&values, parent, n)
+            })
     }
 
-    fn shape(&self, template: &Value, budget: &mut usize) -> Result<geometry::Shape> {
+    fn shape(
+        &self,
+        values: &Parameters,
+        template: &Value,
+        budget: &mut usize,
+    ) -> Result<geometry::Shape> {
         let mut params = None;
         let mut template = template;
         let mut seen = BTreeSet::new();
@@ -245,7 +271,7 @@ impl Document {
                 *local
                     .get_mut(&name)
                     .ok_or_else(|| Error::not_found("recipe argument", &name))? =
-                    scalar(&value, params.as_ref().unwrap_or(&self.parameters))?;
+                    scalar(&value, params.as_ref().unwrap_or(values))?;
             }
             params = Some(local);
             template = &recipe.shape;
@@ -257,7 +283,7 @@ impl Document {
             .checked_sub(bytes)
             .ok_or_else(|| Error::limit("expanded shape budget exceeded (32 MiB)"))?;
         let mut shape = template.clone();
-        substitute(&mut shape, params.as_ref().unwrap_or(&self.parameters), 0)?;
+        substitute(&mut shape, params.as_ref().unwrap_or(values), 0)?;
         serde_json::from_value(shape).map_err(|e| err!("invalid shape: {e}"))
     }
 
@@ -282,7 +308,12 @@ impl Document {
                 "document exceeds collection limits (1024 parts, 256 parameters, 256 materials, 64 recipes)",
             ));
         }
-        check_parameters(&self.parameters)?;
+        for (key, parameter) in &self.parameters {
+            identifier(key)?;
+            parameter.validate_declaration(key)?;
+            parameter.check(key, parameter.value)?;
+        }
+        let values = self.values();
         for (id, m) in &self.materials {
             identifier(id)?;
             if !m
@@ -343,7 +374,7 @@ impl Document {
                     },
                 };
                 let result = (|| -> Result<()> {
-                    let world = self.transform(parent, node)?;
+                    let world = self.transform(&values, parent, node)?;
                     let material = match &node.material {
                         None => Material::default(),
                         Some(id) => self
@@ -353,12 +384,12 @@ impl Document {
                             .clone(),
                     };
                     let mesh = if let Some(spec) = &node.shape {
-                        let shape = self.shape(spec, &mut budget)?;
+                        let shape = self.shape(&values, spec, &mut budget)?;
                         let mut mesh = geometry::build(&shape)?;
                         crate::modifiers::apply(
                             &mut mesh,
                             &node.modifiers,
-                            &self.parameters,
+                            &values,
                             MAX_ELEMENTS - vertices,
                             MAX_ELEMENTS - triangles,
                         )?;

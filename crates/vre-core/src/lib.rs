@@ -3,12 +3,14 @@
 mod error;
 pub mod geometry;
 mod modifiers;
+mod parameter;
 mod project;
 mod storage;
 mod vcl;
 
 pub use error::{Error, ErrorCode, Result};
 pub use modifiers::{Axis, Modifier};
+pub use parameter::{Parameter, Unit};
 pub use project::{Change, Event, EventKind, FORMAT_VERSION, Operation, Project};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

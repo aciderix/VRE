@@ -78,7 +78,7 @@ mod tests {
         assert_eq!(reload().revision(), 0);
         studio.finish_preview(true);
         assert!(studio.unsaved);
-        assert_eq!(reload().document().parameters["jewel"], 0.015);
+        assert_eq!(reload().document().parameters["jewel"].value, 0.015);
         studio.history(Project::undo).unwrap();
         assert!(reload().can_redo());
         studio.history(Project::redo).unwrap();
