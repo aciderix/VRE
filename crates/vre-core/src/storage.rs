@@ -70,12 +70,20 @@ pub fn lock(path: &Path) -> Result<Lock> {
     let mut pause = Duration::from_millis(2);
     loop {
         match file.try_lock() {
-            Ok(()) => return Ok(Lock { _file: file }),
+            Ok(()) => {
+                let waited = start.elapsed();
+                if waited > Duration::from_millis(2) {
+                    tracing::debug!(target: "vre::storage", path = %path.display(),
+                        waited_ms = waited.as_secs_f64() * 1000.0, "waited for project lock");
+                }
+                return Ok(Lock { _file: file });
+            }
             Err(TryLockError::WouldBlock) if start.elapsed() < LOCK_TIMEOUT => {
                 std::thread::sleep(pause);
                 pause = (pause * 2).min(Duration::from_millis(50));
             }
             Err(TryLockError::WouldBlock) => {
+                tracing::warn!(target: "vre::storage", path = %path.display(), "project lock busy");
                 return Err(Error::new(
                     ErrorCode::Busy,
                     format!("{} is locked by another writer", path.display()),
@@ -203,6 +211,7 @@ impl ProjectFile {
             Err(error) => return Err(error),
         };
         if current != self.seen {
+            tracing::warn!(target: "vre::storage", path = %self.path.display(), "save conflict");
             return Err(Error::new(
                 ErrorCode::Conflict,
                 format!("{} changed after it was read", self.path.display()),
@@ -226,6 +235,8 @@ impl ProjectFile {
         let result = edit(&mut project)?;
         if project.revision() != before {
             write_atomic(path, &project.to_bytes()?)?;
+            tracing::info!(target: "vre::storage", path = %path.display(),
+                from = before, to = project.revision(), "project updated");
         }
         Ok(result)
     }

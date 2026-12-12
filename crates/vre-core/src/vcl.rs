@@ -289,6 +289,22 @@ impl Document {
 
     /// Compiles all dependencies, including forward references. No partial scene escapes.
     pub fn compile(&self) -> Result<Scene> {
+        let start = std::time::Instant::now();
+        let scene = self.compile_inner();
+        if let Ok(scene) = &scene {
+            tracing::debug!(
+                target: "vre::compile",
+                asset = %self.id,
+                parts = scene.parts.len(),
+                triangles = scene.parts.iter().filter_map(|p| p.mesh.as_ref()).map(|m| m.indices.len()).sum::<usize>(),
+                ms = start.elapsed().as_secs_f64() * 1000.0,
+                "compiled"
+            );
+        }
+        scene
+    }
+
+    fn compile_inner(&self) -> Result<Scene> {
         if self.version != 1 {
             return Err(Error::unsupported(format!(
                 "unsupported VCL version {}",

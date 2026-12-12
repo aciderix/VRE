@@ -36,10 +36,11 @@ pub struct Edit {
 }
 
 impl Edit {
+    /// The scene this edit would produce, with the same checks as `commit`
+    /// and nothing recorded.
     pub fn preview(&self, project: &Project) -> Result<Scene> {
-        let mut copy = project.clone();
-        self.commit(&mut copy)?;
-        copy.scene()
+        project.check(self.revision, &self.label)?;
+        Ok(project.evaluate(&self.changes)?.1)
     }
     pub fn commit(&self, project: &mut Project) -> Result<()> {
         project.commit(self.revision, &self.label, &self.changes)

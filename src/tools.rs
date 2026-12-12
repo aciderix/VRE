@@ -452,9 +452,21 @@ pub fn tidy(value: &mut Value) {
 
 /// Run one tool. Unknown tools fail with `not_found`.
 pub fn call(host: &Host, name: &str, args: Value) -> Result<Output> {
-    let mut output = dispatch(host, name, args)?;
-    tidy(&mut output.data);
-    Ok(output)
+    let start = std::time::Instant::now();
+    let result = dispatch(host, name, args).map(|mut output| {
+        tidy(&mut output.data);
+        output
+    });
+    if tracing::enabled!(target: "vre::tool", tracing::Level::INFO) {
+        let ms = start.elapsed().as_secs_f64() * 1000.0;
+        match &result {
+            Ok(output) => tracing::info!(target: "vre::tool", tool = name, actor = host.actor,
+                ms, bytes = output.data.to_string().len(), images = output.images.len(), "ok"),
+            Err(error) => tracing::info!(target: "vre::tool", tool = name, actor = host.actor,
+                ms, code = %error.code, "error"),
+        }
+    }
+    result
 }
 
 fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {

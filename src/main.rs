@@ -351,7 +351,28 @@ fn usage() -> Error {
     Error::invalid("unknown command or wrong number of arguments").with_hint(HELP)
 }
 
+/// Log to stderr when `VRE_LOG` names a level: error, warn, info, debug or trace.
+/// Stdout stays reserved for results and MCP messages.
+fn init_logging() {
+    let Ok(level) = std::env::var("VRE_LOG") else {
+        return;
+    };
+    let level = match level.to_ascii_lowercase().as_str() {
+        "error" => tracing::Level::ERROR,
+        "warn" => tracing::Level::WARN,
+        "info" => tracing::Level::INFO,
+        "debug" => tracing::Level::DEBUG,
+        "trace" => tracing::Level::TRACE,
+        _ => return,
+    };
+    let _ = tracing_subscriber::fmt()
+        .with_max_level(level)
+        .with_writer(std::io::stderr)
+        .try_init();
+}
+
 fn execute() -> Result<()> {
+    init_logging();
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.is_empty() || matches!(args[0].as_str(), "help" | "-h" | "--help") {
         println!("{HELP}");

@@ -4,6 +4,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::path::Path;
+use std::sync::OnceLock;
 
 /// Version written by this build. Older versions are migrated on load.
 pub const FORMAT_VERSION: u32 = 2;
@@ -252,6 +253,9 @@ pub struct Project {
     dropped_events: u64,
     #[serde(skip)]
     actor: Option<String>,
+    /// The compiled active state, filled when it is first built.
+    #[serde(skip)]
+    scene: OnceLock<Scene>,
 }
 
 #[derive(Deserialize)]
@@ -317,7 +321,7 @@ fn text_ok(text: &str, max: usize) -> bool {
 
 impl Project {
     pub fn new(document: Document) -> Result<Self> {
-        document.compile()?;
+        let scene = OnceLock::from(document.compile()?);
         Ok(Self {
             format_version: FORMAT_VERSION,
             revision: 0,
@@ -331,6 +335,7 @@ impl Project {
             dropped_states: 0,
             dropped_events: 0,
             actor: None,
+            scene,
         })
     }
 
@@ -348,8 +353,13 @@ impl Project {
     pub fn document(&self) -> &Document {
         &self.states[self.cursor].document
     }
+    /// The compiled active state. Compiled once per state and then cloned.
     pub fn scene(&self) -> Result<Scene> {
-        self.document().compile()
+        if let Some(scene) = self.scene.get() {
+            return Ok(scene.clone());
+        }
+        let scene = self.document().compile()?;
+        Ok(self.scene.get_or_init(|| scene).clone())
     }
     pub fn revision(&self) -> u64 {
         self.revision
@@ -380,7 +390,9 @@ impl Project {
         self.dropped_events
     }
 
-    pub fn preview(&self, changes: &[Change]) -> Result<Document> {
+    /// Apply `changes` to a copy of the active document and compile it,
+    /// without recording anything.
+    pub fn evaluate(&self, changes: &[Change]) -> Result<(Document, Scene)> {
         if changes.is_empty() || changes.len() > 512 {
             return Err("expected 1..512 operations".into());
         }
@@ -389,11 +401,16 @@ impl Project {
             c.apply(&mut next)
                 .map_err(|e| e.context(format_args!("change {i}")))?;
         }
-        next.compile()?;
-        Ok(next)
+        let scene = next.compile()?;
+        Ok((next, scene))
     }
 
-    pub fn commit(&mut self, expected: u64, label: &str, changes: &[Change]) -> Result<()> {
+    pub fn preview(&self, changes: &[Change]) -> Result<Document> {
+        Ok(self.evaluate(changes)?.0)
+    }
+
+    /// Check that an edit planned at `expected` with `label` could commit now.
+    pub fn check(&self, expected: u64, label: &str) -> Result<()> {
         if expected != self.revision {
             return Err(Error::stale(expected, self.revision));
         }
@@ -402,7 +419,12 @@ impl Project {
                 "revision label must be 1..256 bytes of nonblank text",
             ));
         }
-        let document = self.preview(changes)?;
+        Ok(())
+    }
+
+    pub fn commit(&mut self, expected: u64, label: &str, changes: &[Change]) -> Result<()> {
+        self.check(expected, label)?;
+        let (document, scene) = self.evaluate(changes)?;
         let number = self.next()?;
         self.states.truncate(self.cursor + 1);
         self.states.push(State {
@@ -415,6 +437,7 @@ impl Project {
             self.dropped_states += 1;
         }
         self.cursor = self.states.len() - 1;
+        self.scene = OnceLock::from(scene);
         let base = self.revision;
         self.revision = number;
         let operations = changes.iter().map(Change::operation).collect();
@@ -456,10 +479,11 @@ impl Project {
     }
 
     fn seek(&mut self, cursor: usize, kind: EventKind, label: String) -> Result<()> {
-        self.states[cursor].document.compile()?;
+        let scene = self.states[cursor].document.compile()?;
         let base = self.revision;
         self.revision = self.next()?;
         self.cursor = cursor;
+        self.scene = OnceLock::from(scene);
         self.record(kind, base, label, Vec::new());
         Ok(())
     }
@@ -543,7 +567,7 @@ impl Project {
             return Err(Error::document("invalid project journal"));
         }
         // Validate inactive states on activation to bound load cost.
-        states[cursor].document.compile()?;
+        let scene = OnceLock::from(states[cursor].document.compile()?);
         Ok(Self {
             format_version,
             revision,
@@ -553,6 +577,7 @@ impl Project {
             dropped_states,
             dropped_events,
             actor: None,
+            scene,
         })
     }
 
