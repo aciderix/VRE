@@ -4,13 +4,17 @@ mod error;
 pub mod geometry;
 mod modifiers;
 mod project;
+mod storage;
 mod vcl;
 
 pub use error::{Error, ErrorCode, Result};
 pub use modifiers::{Axis, Modifier};
-pub use project::{Change, Project, read_json, write_atomic};
+pub use project::{Change, Event, EventKind, FORMAT_VERSION, Operation, Project};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+pub use storage::{
+    Fingerprint, Lock, MAX_BYTES, ProjectFile, lock, read_bytes, read_json, write_atomic,
+};
 pub use vcl::{Document, Node, Recipe};
 
 #[derive(Debug, Clone, PartialEq)]

@@ -4,6 +4,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::cell::RefCell;
 use std::io::{BufRead, Read, Write};
 use std::path::Path;
 use vre::{
@@ -11,7 +12,7 @@ use vre::{
     render::{self, Camera},
     summary,
 };
-use vre_core::{Document, Error, Project, Result};
+use vre_core::{Document, Error, Project, ProjectFile, Result};
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -190,18 +191,30 @@ fn content(value: Value) -> Value {
 struct Host<'a> {
     project: &'a Path,
     export: Option<&'a str>,
+    /// Journal attribution, `mcp:CLIENT` once the client has introduced itself.
+    actor: RefCell<String>,
 }
 impl Host<'_> {
+    /// Apply one change under the project lock, attributed to the client.
+    fn update(&self, change: impl FnOnce(&mut Project) -> Result<()>) -> Result<Value> {
+        ProjectFile::update(self.project, |project| {
+            project.set_actor(&self.actor.borrow());
+            change(project)?;
+            Ok(summary(project))
+        })
+    }
+
     fn call(&self, name: &str, args: Value) -> Result<Value> {
         let mut blocks = Vec::new();
         let data = if name == "create" {
-            if self.project.try_exists().map_err(|e| e.to_string())? {
-                return Err(Error::exists("project already exists"));
-            }
             let project = Project::new(decode(args)?)?;
-            super::save(&project, self.project)?
+            ProjectFile::create(self.project, &project).map_err(|e| match e.code {
+                vre_core::ErrorCode::AlreadyExists => e.context("project already exists"),
+                _ => e,
+            })?;
+            summary(&project)
         } else {
-            let mut project = Project::load(self.project)?;
+            let project = Project::load(self.project)?;
             let doc = project.document();
             match name {
                 "summary" | "inspect" => {
@@ -218,8 +231,7 @@ impl Host<'_> {
                 }
                 "apply" => {
                     let edit: Edit = decode(args)?;
-                    edit.commit(&mut project)?;
-                    super::save(&project, self.project)?
+                    self.update(|project| edit.commit(project))?
                 }
                 "render" => {
                     let Show { camera, preview } = decode(args)?;
@@ -301,24 +313,30 @@ impl Host<'_> {
                     changes: vre::aging::propose(doc, &decode(args)?)?
                 }),
                 "fit" => vre::fit::solve(doc, &decode(args)?)?,
-                "undo" | "redo" | "export_glb" => {
+                "undo" | "redo" => {
+                    let AtRevision { revision } = decode(args)?;
+                    self.update(|project| {
+                        if revision != project.revision() {
+                            return Err(Error::stale(revision, project.revision()));
+                        }
+                        if name == "undo" {
+                            project.undo()
+                        } else {
+                            project.redo()
+                        }
+                    })?
+                }
+                "export_glb" => {
                     let AtRevision { revision } = decode(args)?;
                     if revision != project.revision() {
                         return Err(Error::stale(revision, project.revision()));
                     }
-                    if name == "export_glb" {
+                    {
                         let path = self.export.ok_or_else(|| {
                             Error::precondition("no GLB destination was configured")
                                 .with_hint("start the server as `vre mcp PROJECT OUTPUT.glb`")
                         })?;
                         super::artifact(self.project, path, delivery::glb(&project.scene()?)?)?
-                    } else {
-                        if name == "undo" {
-                            project.undo()?
-                        } else {
-                            project.redo()?
-                        }
-                        super::save(&project, self.project)?
                     }
                 }
                 _ => return Err(Error::not_found("tool", name)),
@@ -331,6 +349,14 @@ impl Host<'_> {
     fn request(&self, method: &str, mut params: Value) -> Result<Value, (i32, String)> {
         match method {
             "initialize" => {
+                if let Some(client) = params["clientInfo"]["name"].as_str() {
+                    let version = params["clientInfo"]["version"].as_str().unwrap_or("");
+                    *self.actor.borrow_mut() = if version.is_empty() {
+                        format!("mcp:{client}")
+                    } else {
+                        format!("mcp:{client}/{version}")
+                    };
+                }
                 let supported = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
                 let version = params["protocolVersion"]
                     .as_str()
@@ -409,7 +435,11 @@ fn failure(id: Value, code: i32, message: &str) -> Value {
 }
 
 pub fn serve(project: &Path, export: Option<&str>) -> Result<()> {
-    let host = Host { project, export };
+    let host = Host {
+        project,
+        export,
+        actor: RefCell::new("mcp".into()),
+    };
     let mut input = std::io::stdin().lock();
     let mut output = std::io::stdout().lock();
     let mut line = Vec::new();

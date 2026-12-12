@@ -1,2 +1,4 @@
 /target/
 /out/
+# Advisory lock files created beside projects by `vre` writers.
+.*.vre-lock

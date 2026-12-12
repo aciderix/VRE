@@ -75,6 +75,45 @@ fn cli_preserves_artifacts_on_error_and_undo() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+#[test]
+fn concurrent_cli_edits_queue_instead_of_overwriting_each_other() {
+    let dir = temp("race");
+    let file = dir.join("project.vre");
+    let path = file.to_str().unwrap();
+    cli(&["demo", path], true);
+    let writers: Vec<_> = (0..6)
+        .map(|i| {
+            Command::new(env!("CARGO_BIN_EXE_vre"))
+                .args(["set", path, "jewel", &format!("0.0{}", 15 + i)])
+                .env("VRE_ACTOR", format!("writer-{i}"))
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    for writer in writers {
+        let output = writer.wait_with_output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    // Every reported success is in the history: nothing was overwritten.
+    let history = cli(&["history", path], true);
+    assert_eq!(history["revision"], 6);
+    assert_eq!(history["states"].as_array().unwrap().len(), 7);
+    let actors: std::collections::BTreeSet<_> = history["journal"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|event| event["actor"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(actors.len(), 6, "{actors:?}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 fn call(id: u32, name: &str, args: Value) -> Value {
     json!({"jsonrpc":"2.0","id":id,"method":"tools/call","params":{"name":name,"arguments":args}})
 }

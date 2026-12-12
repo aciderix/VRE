@@ -1,9 +1,7 @@
 //! An opt-in snapshot independent of the source project and manual saves.
 use std::ffi::OsString;
-use std::fs;
-use std::io::Write;
 use std::path::PathBuf;
-use vre_core::{Project, Result};
+use vre_core::{Project, ProjectFile, Result};
 
 pub(super) fn paths(
     args: impl IntoIterator<Item = OsString>,
@@ -26,7 +24,7 @@ pub(super) fn paths(
 }
 
 pub(super) struct Recovery {
-    pub path: PathBuf,
+    file: ProjectFile,
     pub failure: Option<String>,
 }
 
@@ -34,39 +32,26 @@ impl Recovery {
     /// Claim the path with exclusive creation. A crash during initialization
     /// leaves the source untouched and precedes any user edits.
     pub fn start(path: PathBuf, project: &Project) -> Result<Self> {
-        let bytes = serde_json::to_vec(project).map_err(|e| e.to_string())?;
-        let mut file=fs::File::create_new(&path).map_err(|e|format!(
-            "Cannot create recovery file {}: {e}. Open an earlier snapshot as PROJECT and choose a new --recovery path.",path.display()))?;
-        file.write_all(&bytes)
-            .and_then(|_| file.sync_all())
-            .map_err(|e| e.to_string())?;
+        let file = ProjectFile::create(&path, project).map_err(|e| {
+            e.with_hint("open an earlier snapshot as PROJECT and choose a new --recovery path")
+                .context("cannot create recovery file")
+        })?;
         Ok(Self {
-            path,
+            file,
             failure: None,
         })
     }
 
-    /// Keep a session from replacing a file that someone else has changed.
-    /// On failure keep editing in memory and leave the last snapshot untouched.
-    pub fn checkpoint(&mut self, old: &Project, new: &Project) {
-        if self.failure.is_none() {
-            self.failure = self.replace(old, new).err().map(|e| e.to_string());
-        }
+    pub fn path(&self) -> &std::path::Path {
+        self.file.path()
     }
 
-    fn replace(&self, old: &Project, new: &Project) -> Result<()> {
-        let meta = fs::symlink_metadata(&self.path).map_err(|e| e.to_string())?;
-        let expected = serde_json::to_vec(old).map_err(|e| e.to_string())?;
-        if !meta.is_file()
-            || meta.len() != expected.len() as u64
-            || fs::read(&self.path).map_err(|e| e.to_string())? != expected
-        {
-            return Err(vre_core::Error::new(
-                vre_core::ErrorCode::Conflict,
-                "Recovery path changed outside Studio",
-            ));
+    /// Keep a session from replacing a file that someone else has changed.
+    /// On failure keep editing in memory and leave the last snapshot untouched.
+    pub fn checkpoint(&mut self, new: &Project) {
+        if self.failure.is_none() {
+            self.failure = self.file.save(new).err().map(|e| e.to_string());
         }
-        new.save(&self.path)
     }
 }
 
@@ -99,11 +84,11 @@ mod tests {
         studio.history(Project::redo).unwrap();
         assert_eq!(reload().revision(), 3);
         assert_eq!(reload().document(), studio.current.project.document());
-        fs::write(&path, "external changes").unwrap();
+        std::fs::write(&path, "external changes").unwrap();
         studio.history(Project::undo).unwrap();
         assert!(studio.recovery.unwrap().failure.is_some());
-        assert_eq!(fs::read_to_string(&path).unwrap(), "external changes");
-        fs::remove_file(path).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "external changes");
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

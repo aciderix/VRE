@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use std::io::{Read, Write};
 use std::path::Path;
 use vre::{delivery, reconstruction, render, summary};
-use vre_core::{Document, Error, ErrorCode, Project, Result, read_json, write_atomic};
+use vre_core::{Document, Error, ErrorCode, Project, ProjectFile, Result, read_json, write_atomic};
 
 const HELP: &str = r#"VRE — agent-native 3D workshop
   vre new OUTPUT.vre ID NAME
@@ -12,7 +12,7 @@ const HELP: &str = r#"VRE — agent-native 3D workshop
   vre open SOURCE.json OUTPUT.vre
   vre reconstruct CAPTURE.json OUTPUT.vre
   vre import INPUT.glb OUTPUT.vre
-  vre inspect PROJECT | vre history PROJECT
+  vre inspect PROJECT | vre history PROJECT [LIMIT]
   vre source PROJECT OUTPUT.json
   vre preview PROJECT EDIT.json [OUTPUT.png]
   vre apply PROJECT EDIT.json
@@ -48,18 +48,36 @@ fn parse<T: std::str::FromStr>(input: &str) -> Result<T> {
         .parse()
         .map_err(|_| Error::invalid(format!("invalid number: {input}")).with_target(input))
 }
-fn initial(project: Project, path: &str) -> Result<Value> {
-    if Path::new(path)
-        .try_exists()
-        .map_err(|e| Error::io(Path::new(path), &e))?
-    {
-        return Err(Error::exists(format!("refusing to replace {path}")).with_target(path));
-    }
-    save(&project, Path::new(path))
+/// Journal attribution for edits made through the CLI: `VRE_ACTOR` or `cli`.
+fn actor() -> String {
+    std::env::var("VRE_ACTOR").unwrap_or_else(|_| "cli".into())
 }
-fn save(project: &Project, path: &Path) -> Result<Value> {
-    project.save(path)?;
-    Ok(summary(project))
+/// Create a project at a new path. Never replaces an existing file.
+fn initial(project: Project, path: &str) -> Result<Value> {
+    ProjectFile::create(Path::new(path), &project)?;
+    Ok(summary(&project))
+}
+/// Apply one change under the project lock and return the new summary.
+fn update(path: &Path, change: impl FnOnce(&mut Project) -> Result<()>) -> Result<Value> {
+    ProjectFile::update(path, |project| {
+        project.set_actor(&actor());
+        change(project)?;
+        Ok(summary(project))
+    })
+}
+fn history(project: &Project, limit: usize) -> Value {
+    let journal = project.journal();
+    let shown = &journal[journal.len().saturating_sub(limit)..];
+    json!({
+        "revision": project.revision(),
+        "states": project.history().map(|(number, label, active)| {
+            json!({"number":number,"label":label,"active":active})
+        }).collect::<Vec<_>>(),
+        "dropped_states": project.dropped_states(),
+        "journal": shown,
+        "journal_total": journal.len(),
+        "dropped_events": project.dropped_events(),
+    })
 }
 fn artifact(input: &Path, output: &str, bytes: Vec<u8>) -> Result<Value> {
     let out = Path::new(output);
@@ -130,7 +148,20 @@ fn run(args: &[String]) -> Result<Value> {
         return Err(usage());
     };
     let path = Path::new(input);
-    let mut project = Project::load(path)?;
+    match (cmd.as_str(), rest) {
+        ("set", [key, value]) => {
+            let value = parse(value)?;
+            return update(path, |project| project.set(key, value));
+        }
+        ("undo", []) => return update(path, Project::undo),
+        ("redo", []) => return update(path, Project::redo),
+        ("apply", [edit]) => {
+            let edit: vre::Edit = read_json(Path::new(edit))?;
+            return update(path, |project| edit.commit(project));
+        }
+        _ => {}
+    }
+    let project = Project::load(path)?;
     match (cmd.as_str(), rest) {
         ("inspect", []) => vre::inspect(&project),
         ("assess", [settings]) => {
@@ -187,26 +218,8 @@ fn run(args: &[String]) -> Result<Value> {
             }
             Ok(report)
         }
-        ("history", []) => Ok(
-            json!({"revision":project.revision(),"states":project.history().map(|(number,label,active)|json!({"number":number,"label":label,"active":active})).collect::<Vec<_>>()}),
-        ),
-        ("set", [key, value]) => {
-            project.set(key, parse(value)?)?;
-            save(&project, path)
-        }
-        ("undo", []) => {
-            project.undo()?;
-            save(&project, path)
-        }
-        ("redo", []) => {
-            project.redo()?;
-            save(&project, path)
-        }
-        ("apply", [edit]) => {
-            let edit: vre::Edit = read_json(Path::new(edit))?;
-            edit.commit(&mut project)?;
-            save(&project, path)
-        }
+        ("history", []) => Ok(history(&project, 32)),
+        ("history", [limit]) => Ok(history(&project, parse::<usize>(limit)?.min(256))),
         ("preview", [edit, output @ ..]) if output.len() <= 1 => {
             let edit: vre::Edit = read_json(Path::new(edit))?;
             let preview = edit.preview(&project)?;
@@ -254,6 +267,8 @@ fn run(args: &[String]) -> Result<Value> {
         }
         ("remember", [library, card]) => {
             let library_path = Path::new(library);
+            // Appending is a read-modify-write: queue concurrent writers.
+            let _lock = vre_core::lock(library_path)?;
             let mut store = if library_path.try_exists().map_err(|e| e.to_string())? {
                 read_json(library_path)?
             } else {

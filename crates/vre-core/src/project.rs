@@ -1,12 +1,18 @@
+use crate::storage::{MAX_BYTES, read_bytes};
 use crate::{Document, Error, Material, Node, Recipe, Result, Scene};
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use std::io::{Read, Write};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
 
-const MAX_BYTES: usize = 32 * 1024 * 1024;
+/// Version written by this build. Older versions are migrated on load.
+pub const FORMAT_VERSION: u32 = 2;
+/// Undo window. Older states are dropped and counted in `dropped_states`.
 const MAX_STATES: usize = 32;
+/// Journal window. Older events are dropped and counted in `dropped_events`.
+const MAX_EVENTS: usize = 256;
+const MAX_LABEL: usize = 256;
+const MAX_ACTOR: usize = 128;
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
@@ -43,6 +49,25 @@ pub enum Change {
 }
 
 impl Change {
+    /// A compact description of this change for the journal, without
+    /// bulky payloads such as geometry or materials.
+    pub fn operation(&self) -> Operation {
+        let (op, target, value) = match self {
+            Change::Set { key, value } => ("set", Some(key.clone()), Some(*value)),
+            Change::Define { key, value } => ("define", Some(key.clone()), Some(*value)),
+            Change::Put { part } => ("put", Some(part.id.clone()), None),
+            Change::Remove { id } => ("remove", Some(id.clone()), None),
+            Change::Material { id, .. } => ("material", Some(id.clone()), None),
+            Change::Recipe { id, .. } => ("recipe", Some(id.clone()), None),
+            Change::Brief { .. } => ("brief", None, None),
+        };
+        Operation {
+            op: op.into(),
+            target,
+            value,
+        }
+    }
+
     fn apply(&self, doc: &mut Document) -> Result<()> {
         match self {
             Change::Set { key, value } => {
@@ -92,14 +117,75 @@ struct State {
     document: Document,
 }
 
-/// A versioned linear history. A new edit after undo starts from that revision.
-/// The revision counter also advances on undo and redo for optimistic clients.
+/// What a journal entry records.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EventKind {
+    /// An edit created a new state.
+    Commit,
+    /// The active state moved back one step.
+    Undo,
+    /// The active state moved forward one step.
+    Redo,
+    /// The stored format was upgraded.
+    Migrate,
+}
+
+/// One change of a commit, as the journal records it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Operation {
+    /// The change's `op`: set, define, put, remove, material, recipe or brief.
+    pub op: String,
+    /// The parameter, part, material or recipe it addressed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+    /// The new value of a numeric control.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f32>,
+}
+
+/// An entry of the append-only journal: what changed the project, who did
+/// it and when. Snapshots support undo; the journal explains the history.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Event {
+    /// Project revision after the event.
+    pub revision: u64,
+    /// Revision before the event. For a commit, the revision the edit was planned against.
+    pub base: u64,
+    pub kind: EventKind,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub operations: Vec<Operation>,
+    /// Who made the change, for example `cli`, `studio` or `mcp:CLIENT`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor: Option<String>,
+    /// Seconds since the Unix epoch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time: Option<u64>,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
+}
+
+/// A versioned linear history with a journal. A new edit after undo starts
+/// from that revision and discards the redo branch. The revision counter
+/// also advances on undo and redo for optimistic clients.
 #[derive(Clone, Debug, Serialize)]
 pub struct Project {
     format_version: u32,
     revision: u64,
     cursor: usize,
     states: Vec<State>,
+    journal: Vec<Event>,
+    #[serde(skip_serializing_if = "is_zero")]
+    dropped_states: u64,
+    #[serde(skip_serializing_if = "is_zero")]
+    dropped_events: u64,
+    #[serde(skip)]
+    actor: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -109,13 +195,65 @@ struct Saved {
     revision: u64,
     cursor: usize,
     states: Vec<State>,
+    #[serde(default)]
+    journal: Vec<Event>,
+    #[serde(default)]
+    dropped_states: u64,
+    #[serde(default)]
+    dropped_events: u64,
+}
+
+fn now() -> Option<u64> {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .map(|d| d.as_secs())
+}
+
+/// Upgrade a stored project one format version at a time. Each step is a
+/// pure JSON transformation, tested against a fixture of the older format.
+fn migrate(mut value: Value, mut version: u64) -> Result<Value> {
+    while version < u64::from(FORMAT_VERSION) {
+        value = match version {
+            1 => from_format_1(value)?,
+            _ => {
+                return Err(Error::internal(format!(
+                    "no migration from format {version}"
+                )));
+            }
+        };
+        version += 1;
+    }
+    Ok(value)
+}
+
+/// Format 2 adds the journal and the counts of dropped states and events.
+fn from_format_1(mut value: Value) -> Result<Value> {
+    let object = value
+        .as_object_mut()
+        .ok_or_else(|| Error::document("expected a project object"))?;
+    let revision = object
+        .get("revision")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| Error::document("format 1 project without a revision"))?;
+    object.insert("format_version".into(), json!(2));
+    object.insert(
+        "journal".into(),
+        json!([{"revision":revision,"base":revision,"kind":"migrate",
+            "label":"upgraded the project format from 1 to 2"}]),
+    );
+    Ok(value)
+}
+
+fn text_ok(text: &str, max: usize) -> bool {
+    !text.trim().is_empty() && text.len() <= max
 }
 
 impl Project {
     pub fn new(document: Document) -> Result<Self> {
         document.compile()?;
         Ok(Self {
-            format_version: 1,
+            format_version: FORMAT_VERSION,
             revision: 0,
             cursor: 0,
             states: vec![State {
@@ -123,7 +261,22 @@ impl Project {
                 label: "initial".into(),
                 document,
             }],
+            journal: Vec::new(),
+            dropped_states: 0,
+            dropped_events: 0,
+            actor: None,
         })
+    }
+
+    /// Attribute subsequent journal entries, for example to `cli`, `studio`
+    /// or `mcp:CLIENT`. Control characters are removed and the name is
+    /// limited to 128 bytes. The actor itself is not saved with the project.
+    pub fn set_actor(&mut self, actor: &str) {
+        let mut name: String = actor.chars().filter(|c| !c.is_control()).collect();
+        while name.len() > MAX_ACTOR {
+            name.pop();
+        }
+        self.actor = (!name.trim().is_empty()).then_some(name);
     }
 
     pub fn document(&self) -> &Document {
@@ -141,11 +294,24 @@ impl Project {
     pub fn can_redo(&self) -> bool {
         self.cursor + 1 < self.states.len()
     }
+    /// Retained states as `(number, label, active)`, oldest first.
     pub fn history(&self) -> impl Iterator<Item = (u64, &str, bool)> {
         self.states
             .iter()
             .enumerate()
             .map(|(i, s)| (s.number, s.label.as_str(), i == self.cursor))
+    }
+    /// Journal entries, oldest first.
+    pub fn journal(&self) -> &[Event] {
+        &self.journal
+    }
+    /// States removed from the undo window since the project was created.
+    pub fn dropped_states(&self) -> u64 {
+        self.dropped_states
+    }
+    /// Journal entries removed from the journal window.
+    pub fn dropped_events(&self) -> u64 {
+        self.dropped_events
     }
 
     pub fn preview(&self, changes: &[Change]) -> Result<Document> {
@@ -165,8 +331,10 @@ impl Project {
         if expected != self.revision {
             return Err(Error::stale(expected, self.revision));
         }
-        if label.trim().is_empty() || label.len() > 256 {
-            return Err("invalid revision label".into());
+        if !text_ok(label, MAX_LABEL) {
+            return Err(Error::invalid(
+                "revision label must be 1..256 bytes of nonblank text",
+            ));
         }
         let document = self.preview(changes)?;
         let number = self.next()?;
@@ -178,11 +346,33 @@ impl Project {
         });
         if self.states.len() > MAX_STATES {
             self.states.remove(0);
+            self.dropped_states += 1;
         }
         self.cursor = self.states.len() - 1;
+        let base = self.revision;
         self.revision = number;
+        let operations = changes.iter().map(Change::operation).collect();
+        self.record(EventKind::Commit, base, label.to_owned(), operations);
         Ok(())
     }
+
+    fn record(&mut self, kind: EventKind, base: u64, label: String, operations: Vec<Operation>) {
+        self.journal.push(Event {
+            revision: self.revision,
+            base,
+            kind,
+            label,
+            operations,
+            actor: self.actor.clone(),
+            time: now(),
+        });
+        if self.journal.len() > MAX_EVENTS {
+            let excess = self.journal.len() - MAX_EVENTS;
+            self.journal.drain(..excess);
+            self.dropped_events += excess as u64;
+        }
+    }
+
     fn next(&self) -> Result<u64> {
         self.revision
             .checked_add(1)
@@ -199,28 +389,33 @@ impl Project {
         )
     }
 
-    fn seek(&mut self, cursor: usize) -> Result<()> {
+    fn seek(&mut self, cursor: usize, kind: EventKind, label: String) -> Result<()> {
         self.states[cursor].document.compile()?;
+        let base = self.revision;
         self.revision = self.next()?;
         self.cursor = cursor;
+        self.record(kind, base, label, Vec::new());
         Ok(())
     }
     pub fn undo(&mut self) -> Result<()> {
         if !self.can_undo() {
             return Err(Error::precondition("nothing to undo"));
         }
-        self.seek(self.cursor - 1)
+        let label = format!("undo {}", self.states[self.cursor].label);
+        self.seek(self.cursor - 1, EventKind::Undo, label)
     }
     pub fn redo(&mut self) -> Result<()> {
         if !self.can_redo() {
             return Err(Error::precondition("nothing to redo"));
         }
-        self.seek(self.cursor + 1)
+        let label = format!("redo {}", self.states[self.cursor + 1].label);
+        self.seek(self.cursor + 1, EventKind::Redo, label)
     }
 
-    /// Accept a plain VCL program as an initial project, or a full snapshot.
+    /// Read a plain VCL program as an initial project, or a saved project.
+    /// To change the file afterwards use [`crate::ProjectFile`].
     pub fn load(path: &Path) -> Result<Self> {
-        Self::from_value(read_json(path)?)
+        Self::from_bytes(&read_bytes(path)?)
     }
 
     /// Parse the same bytes whose digest was verified by a storage adapter.
@@ -231,10 +426,20 @@ impl Project {
         Self::from_value(serde_json::from_slice(bytes)?)
     }
 
-    fn from_value(value: serde_json::Value) -> Result<Self> {
-        if value.get("format_version").is_none() {
+    fn from_value(value: Value) -> Result<Self> {
+        let Some(stored) = value.get("format_version") else {
             return Self::new(
                 serde_json::from_value(value).map_err(|e| Error::document(e.to_string()))?,
+            );
+        };
+        let version = stored
+            .as_u64()
+            .ok_or_else(|| Error::document("format_version must be a positive integer"))?;
+        if version == 0 || version > u64::from(FORMAT_VERSION) {
+            return Err(
+                Error::unsupported(format!("unsupported project version {version}")).with_hint(
+                    "this project was written by a newer VRE or is corrupt; open it with the VRE that wrote it",
+                ),
             );
         }
         let Saved {
@@ -242,23 +447,34 @@ impl Project {
             revision,
             cursor,
             states,
-        } = serde_json::from_value(value).map_err(|e| Error::document(e.to_string()))?;
-        if format_version != 1 {
-            return Err(Error::unsupported(format!(
-                "unsupported project version {format_version}"
-            )));
-        }
-        if states.len() > MAX_STATES
+            journal,
+            dropped_states,
+            dropped_events,
+        } = serde_json::from_value(migrate(value, version)?)
+            .map_err(|e| Error::document(e.to_string()))?;
+        if states.is_empty()
+            || states.len() > MAX_STATES
             || cursor >= states.len()
             || states.windows(2).any(|s| s[0].number >= s[1].number)
             || states.iter().any(|s| {
                 s.number > revision
                     || s.document.id != states[0].document.id
                     || s.document.version != 1
-                    || s.label.len() > 256
+                    || s.label.len() > MAX_LABEL
             })
         {
             return Err(Error::document("invalid project history"));
+        }
+        if journal.len() > MAX_EVENTS
+            || journal.iter().any(|e| {
+                e.revision > revision
+                    || e.base > e.revision
+                    || e.label.len() > MAX_LABEL
+                    || e.operations.len() > 512
+                    || e.actor.as_ref().is_some_and(|a| a.len() > MAX_ACTOR)
+            })
+        {
+            return Err(Error::document("invalid project journal"));
         }
         // Validate inactive states on activation to bound load cost.
         states[cursor].document.compile()?;
@@ -267,61 +483,92 @@ impl Project {
             revision,
             cursor,
             states,
+            journal,
+            dropped_states,
+            dropped_events,
+            actor: None,
         })
     }
 
-    pub fn save(&self, path: &Path) -> Result<()> {
+    /// Serialize the project with its history and journal.
+    pub fn to_bytes(&self) -> Result<Vec<u8>> {
         let bytes = serde_json::to_vec(self).map_err(|e| Error::internal(e.to_string()))?;
         if bytes.len() > MAX_BYTES {
             return Err(Error::limit(
                 "snapshot exceeds 32 MiB; save the current document without history",
             ));
         }
-        write_atomic(path, &bytes)
+        Ok(bytes)
     }
 }
 
-pub fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T> {
-    let mut bytes = Vec::new();
-    std::fs::File::open(path)
-        .and_then(|f| f.take((MAX_BYTES + 1) as u64).read_to_end(&mut bytes))
-        .map_err(|e| Error::io(path, &e))?;
-    if bytes.len() > MAX_BYTES {
-        return Err(Error::limit(format!("{} exceeds 32 MiB", path.display())));
-    }
-    serde_json::from_slice(&bytes).map_err(|e| {
-        Error::invalid(format!("{}: {e}", path.display())).with_target(path.display().to_string())
-    })
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-/// Commit by rename in the same directory. Failures before rename leave the old file intact.
-pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
-    static SERIAL: AtomicU64 = AtomicU64::new(0);
-    let parent = path.parent().ok_or_else(|| {
-        Error::invalid("invalid output path").with_target(path.display().to_string())
-    })?;
-    let (temp, mut file) = loop {
-        let temp = parent.join(format!(
-            ".vre-{}-{}.tmp",
-            std::process::id(),
-            SERIAL.fetch_add(1, Ordering::Relaxed)
-        ));
-        match std::fs::File::create_new(&temp) {
-            Ok(f) => break (temp, f),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(Error::io(path, &e)),
+    const V1: &str = include_str!("../../../tests/fixtures/project-v1.vre");
+
+    #[test]
+    fn format_1_projects_migrate_with_their_history_and_a_journal_entry() {
+        let project = Project::from_bytes(V1.as_bytes()).unwrap();
+        assert_eq!(project.revision(), 3);
+        assert!(project.can_undo() && project.can_redo());
+        assert_eq!(project.history().count(), 3);
+        let [event] = project.journal() else {
+            panic!("expected one migration event")
+        };
+        assert_eq!(event.kind, EventKind::Migrate);
+        assert_eq!((event.revision, event.base), (3, 3));
+        let saved: Value = serde_json::from_slice(&project.to_bytes().unwrap()).unwrap();
+        assert_eq!(saved["format_version"], 2);
+        // A migrated project reads back unchanged.
+        let again = Project::from_bytes(&project.to_bytes().unwrap()).unwrap();
+        assert_eq!(again.to_bytes().unwrap(), project.to_bytes().unwrap());
+    }
+
+    #[test]
+    fn unknown_or_future_formats_are_rejected_with_a_clear_code() {
+        for version in [0, 3, 99] {
+            let mut value: Value = serde_json::from_str(V1).unwrap();
+            value["format_version"] = json!(version);
+            let error = Project::from_value(value).unwrap_err();
+            assert_eq!(error.code, crate::ErrorCode::UnsupportedVersion);
         }
-    };
-    let result = file
-        .write_all(data)
-        .and_then(|_| file.sync_all())
-        .and_then(|_| {
-            drop(file);
-            std::fs::rename(&temp, path)
-        });
-    if let Err(e) = result {
-        let _ = std::fs::remove_file(temp);
-        return Err(Error::io(path, &e));
     }
-    Ok(())
+
+    #[test]
+    fn journal_records_operations_actor_and_bounded_history() {
+        let mut project = Project::from_bytes(V1.as_bytes()).unwrap();
+        project.set_actor("mcp:test\u{7}-client");
+        project.set("height", 0.3).unwrap();
+        project.undo().unwrap();
+        project.redo().unwrap();
+        let events = project.journal();
+        let commit = &events[1];
+        assert_eq!(commit.kind, EventKind::Commit);
+        assert_eq!(commit.actor.as_deref(), Some("mcp:test-client"));
+        assert_eq!(commit.operations[0].op, "set");
+        assert_eq!(commit.operations[0].target.as_deref(), Some("height"));
+        assert_eq!(commit.operations[0].value, Some(0.3));
+        assert_eq!(commit.base, 3);
+        assert!(commit.time.is_some());
+        assert_eq!(events[2].kind, EventKind::Undo);
+        assert_eq!(events[2].label, "undo set height");
+        assert_eq!(events[3].kind, EventKind::Redo);
+        // The undo window keeps 32 states and counts what it drops.
+        for i in 0..40 {
+            project.set("height", 0.2 + i as f32 * 0.001).unwrap();
+        }
+        assert_eq!(project.history().count(), MAX_STATES);
+        assert!(project.dropped_states() > 0);
+        for _ in 0..300 {
+            project.undo().unwrap();
+            project.redo().unwrap();
+        }
+        assert_eq!(project.journal().len(), MAX_EVENTS);
+        assert!(project.dropped_events() > 0);
+        let reread = Project::from_bytes(&project.to_bytes().unwrap()).unwrap();
+        assert_eq!(reread.dropped_events(), project.dropped_events());
+        assert_eq!(reread.journal(), project.journal());
+    }
 }

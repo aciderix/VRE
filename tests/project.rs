@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use std::path::Path;
-use vre_core::{Change, Document, Project};
+use vre_core::{Change, Document, Project, ProjectFile};
 
 fn fixture() -> Value {
     json!({
@@ -102,14 +102,19 @@ fn preserve_identity_and_history_across_disk_roundtrip() {
     let path = folder.join("garden.vre");
     let mut p = project();
     let original = p.scene().unwrap();
-    p.save(&path).unwrap();
+    let mut file = ProjectFile::create(&path, &p).unwrap();
     p.set("rise", 2.).unwrap();
-    p.save(&path).unwrap();
-    let mut reopened = Project::load(&path).unwrap();
+    file.save(&p).unwrap();
+    let (mut reopened_file, mut reopened) = ProjectFile::open(&path).unwrap();
     assert_eq!(reopened.scene().unwrap(), p.scene().unwrap());
     assert_eq!(reopened.document(), p.document());
     reopened.undo().unwrap();
-    reopened.save(&path).unwrap();
+    reopened_file.save(&reopened).unwrap();
+    // The first session's view of the file is now out of date.
+    assert_eq!(
+        file.save(&p).unwrap_err().code,
+        vre_core::ErrorCode::Conflict
+    );
     assert_eq!(reopened.scene().unwrap(), original);
     let mut restored = Project::load(&path).unwrap();
     restored.redo().unwrap();
@@ -123,7 +128,13 @@ fn preserve_identity_and_history_across_disk_roundtrip() {
     }
     assert!(vre_core::write_atomic(&folder, b"cannot replace directory").is_err());
     assert_eq!(Project::load(&path).unwrap().scene().unwrap(), original);
-    assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 2);
+    // No temporary file survives the failed replacement. The lock file stays.
+    let names: Vec<_> = std::fs::read_dir(&folder)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|name| !name.ends_with(".vre-lock"))
+        .collect();
+    assert_eq!(names.len(), 2, "{names:?}");
     std::fs::remove_dir_all(&folder).unwrap();
 }
 

@@ -93,7 +93,8 @@ struct Studio {
 }
 
 impl Studio {
-    fn new(project: Project) -> Result<Self> {
+    fn new(mut project: Project) -> Result<Self> {
+        project.set_actor("studio");
         let doc = project.document();
         let key = doc.parameters.keys().next().cloned().unwrap_or_default();
         let value = doc
@@ -142,7 +143,7 @@ impl Studio {
 
     fn accept(&mut self, candidate: Revision) {
         if let Some(recovery) = &mut self.recovery {
-            recovery.checkpoint(&self.current.project, &candidate.project);
+            recovery.checkpoint(&candidate.project);
         }
         self.current = candidate;
         self.unsaved = true;
@@ -322,7 +323,7 @@ impl Studio {
                 if let Some(recovery) = &self.recovery {
                     ui.label(format!(
                         "Recovery file retained at {}",
-                        recovery.path.display()
+                        recovery.path().display()
                     ));
                 }
                 if ui.button("Discard and quit").clicked() {
@@ -344,8 +345,9 @@ impl Studio {
                 if path.extension().is_none_or(|s| s != ext) {
                     ui.weak(format!("Choose a .{ext} destination."));
                 } else if self.recovery.as_ref().is_some_and(|r| {
-                    r.path == path
-                        || (path.exists() && path.canonicalize().ok() == r.path.canonicalize().ok())
+                    r.path() == path
+                        || (path.exists()
+                            && path.canonicalize().ok() == r.path().canonicalize().ok())
                 }) {
                     ui.weak("Choose a destination separate from the recovery file.");
                 } else {
@@ -367,7 +369,7 @@ impl Studio {
                             vre::delivery::glb(&self.current.scene)
                                 .and_then(|bytes| write_atomic(path, &bytes))
                         } else {
-                            self.current.project.save(path)
+                            vre_core::ProjectFile::save_as(path, &self.current.project).map(|_| ())
                         };
                         self.status = match result {
                             Ok(()) => {
@@ -443,7 +445,7 @@ impl eframe::App for Studio {
                             ui.colored_label(ACCENT, "Recovery on")
                                 .on_hover_text(format!(
                                     "Reopen {} as a project",
-                                    recovery.path.display()
+                                    recovery.path().display()
                                 ));
                         }
                     }

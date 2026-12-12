@@ -93,10 +93,8 @@ pub fn save(
         return Err("checkpoint needs a second view at least 15 degrees away".into());
     }
     let scene = project.scene()?;
-    let snapshot = serde_json::to_vec(project).map_err(|e| e.to_string())?;
-    if snapshot.len() > LIMIT {
-        return Err(Error::limit("project exceeds 32 MiB"));
-    }
+    // The same bytes a project file holds, journal included, within 32 MiB.
+    let snapshot = project.to_bytes()?;
     let second = render::render(&scene, &decision.secondary)?;
     if !second.silhouette().any(|v| v) {
         return Err("empty secondary checkpoint view".into());
