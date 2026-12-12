@@ -2,6 +2,8 @@
 
 The [evaluation protocol](quality-and-evaluation.md) separates geometric checks from artistic review. These examples exercise repeatable edits, fixed views and interchange. Use fresh output paths for each run. Keep the VCL JSON or native project for further edits. A GLB preserves the evaluated meshes and loses the authoring controls.
 
+See the [external art targets](reference-targets.md#five-art-targets) for the visual brief and next modeling test for each study. Every image on this page is a VRE render.
+
 ![Five rendered assemblies](gallery.png)
 
 | VCL source | Studio portrait | Nodes | Triangles | Check at a second angle |

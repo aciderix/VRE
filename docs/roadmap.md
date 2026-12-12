@@ -4,6 +4,30 @@ The first demonstration asks an agent to build the **Celestial Relic**, inspect 
 
 [Foundations](#m0-foundations) · [First asset](#m1-first-asset) · [Creative tools](#m2-creative-tools) · [Agent workflows](#m3-agent-workflows) · [Visual evidence](#m4-visual-evidence) · [Reconstruction and design](#m5-reconstruction-and-design) · [Production](#m6-production) · [Studio](#m7-studio) · [Interoperability](#m8-interoperability)
 
+## Implementation status
+
+The current work concentrates on M2 and M3. Several later capabilities have narrow prototypes. This table records what can be exercised on the workshop branch. The exit tests below still apply to each milestone.
+
+| Stage | Available evidence | What remains to demonstrate |
+|---|---|---|
+| M0–M1 | [Versioned projects, VCL, CLI and MCP](quickstart.md), previews, linear undo, [Celestial Relic](relic.md), CPU views and GLB export | Migrations between supported schema versions, broader recovery and platform checks, controlled artistic comparison. |
+| M2 | [Profiles, curved surfaces and implicit volumes](geometry.md), [vector paths](vector.md), [projected trim](inlay.md), masked vertex strokes and [surface measurements](refinement.md#measure-a-contact) | Persistent attachment, multiresolution sculpting, detail preservation across conversions, assembly checks and tested reusable tools with budgets. |
+| M3 | [Variant exploration](review.md), [local memory](library.md), [guarded trials and two-view assessment](refinement.md) | Accepted review history, independent critique across views, agent-driven correction with stopping rules, cancellable tasks and client comparisons. |
+| M4–M5 | [Prepared camera, mask and depth observations](quickstart.md#reconstruct-from-measured-or-estimated-depth), [bounded parameter trials](refinement.md#compare-a-png), [patina](aging.md) | Raw-image analysis, pose estimation, semantic parts, held-out view validation and explicit handling of contradictory observations. |
+| M6 | [Material review](beauty.md), [topology checks, UVs and ambient accessibility](delivery.md) | Retopology, transferable detail maps, richer optical response and independent production review. |
+| M7–M8 | [Studio inspector, edit preview and recovery](studio.md), static GLB re-import within VRE's own profile | Integrated reference and task review, wider interchange and portable project handoff. |
+
+## Next experiments
+
+Use the [five visual targets](reference-targets.md#five-art-targets) to test reusable software capabilities. Select one difficult feature in context before applying a technique across an assembly. Repeat successful operations on a second design. Keep the [review protocol](quality-and-evaluation.md#review-procedure) and [technical checks](delivery.md) separate.
+
+1. **Register evidence and intent (M3–M4).** Attach a source, usage terms, an approved revision, masks and named landmarks to a brief. Start with the pendant's setting and the owl's eyes. Recover the exact source and last accepted views after reopening the project. Identify a missing or changed reference before grading.
+2. **Estimate framing and part relationships (M4–M5).** Fit a camera from declared landmarks, then compare automated proposals with the manual fit. Report uncertainty, missing scale and conflicting viewpoints. Hold back a view of the same subject for validation. A single concept leaves its reverse side unknown.
+3. **Improve organic shape and connections (M2).** Deform the guardian's brow while retaining eyelid contact, expression and inlay. Repeat the attachment test on a folded gate banner. Inspect the hidden side and test joint and containment failures across an assembly.
+4. **Close the revision loop (M3–M5).** Have an agent isolate the highest-priority defect, propose a small edit and check neighboring parts, contacts and a second angle. Save accepted and rejected evidence by revision. Stop on exhausted budget, missing evidence or lack of improvement. Demonstrate exact recovery after a rejected trial.
+5. **Separate geometry, material and lighting (M6).** Relight the jewel, enamel, fur, foliage and water studies. Check which detail survives a clay pass, which depends on illumination and which transfers through export. Reopen the result independently and compare both views.
+6. **Evaluate autonomous review (M3–M6).** Compare an agent's localized observations with independent blind reviews on the five studies and a new brief. Report missed defects, regressions and disagreements by criterion. Keep the judge's observations available for inspection.
+
 ## First implementation sequence
 
 1. Record the architectural decisions, first brief and [evaluation procedure](quality-and-evaluation.md#benchmark-projects).

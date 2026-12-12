@@ -122,4 +122,4 @@ cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-features
 ```
 
-The roadmap tracks the remaining milestones. The prototype uses full recomputation, bounded linear history, local operations and a limited static GLB profile. Verify assembly intersections manually. Artistic review is still a human decision.
+The [roadmap](roadmap.md#implementation-status) tracks the remaining milestones. The prototype uses full recomputation, bounded linear history, local operations and a limited static GLB profile. Inspect assembly intersections beyond the [measured pairs](refinement.md#measure-a-contact). A reviewing agent or artist supplies the [artistic judgments](refinement.md#assess-the-artwork).

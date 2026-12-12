@@ -28,6 +28,8 @@ The outline overlaps perfectly in all four trials. The useful evidence is inside
 
 The initial weighted discrepancy is approximately 0.0660 and the selected discrepancy is 0.0300. These are comparison values for this one camera, mask, objective and set of crops. A smaller value does not establish artistic merit or physical fit.
 
+The [review record](evidence/plume-review.json) preserves the input hashes, trial outcomes and seven criteria below the benchmark thresholds. The comparison uses a working copy at revision one. The assessment uses the canonical 10.5 mm design at revision zero. Its status is `needs_work`. Inspect the unresolved rear fastening and the flat barbs near the shaft before adding further ornament.
+
 ### Reproduce the trial
 
 Use the release build and a new output directory. Save the original proposal and render in separate files. The following commands require `jq`.

@@ -69,6 +69,8 @@ These are product goals. The [roadmap](roadmap.md) sets the test for each stage 
 
 The [five benchmark projects](quality-and-evaluation.md#benchmark-projects) progress from a single relic to a whole sanctuary. They test whether these capabilities lead to more distinctive work that can still be edited and delivered.
 
+The [five visual targets](reference-targets.md#five-art-targets) set an artistic standard for the tools. An agent should be able to explain why an owl's gaze, a feline's expression or a stone setting looks wrong, change the relevant geometry and show what happened at a second angle. Test each improvement on another design to establish that the capability transfers. Keep the approved source, renders and observations together so a later agent can resume the work.
+
 ## Two complementary creative modes and their combination
 
 ### Reconstruction-led creation

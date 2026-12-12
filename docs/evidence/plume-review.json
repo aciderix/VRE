@@ -1,0 +1,135 @@
+{
+  "code_commit": "3a3655713cf039f7589aa721fffc399766c7d203",
+  "reference_id": "plume-design-v1",
+  "reference_kind": "VRE render of the same brooch with an oversized opal",
+  "sha256": {
+    "examples/plume.json": "a28e6bc478fb894e30f8642eb74a69a18e650ab63ce7ffdf47fbb39c2efaa383",
+    "examples/plume.compare.json": "636e3f383013b7079e8afa41e932b1b999208f8fb3539e59d9515de4600bc885",
+    "examples/plume.assess.json": "96dced57e1683d0f6dca434d1fba27c26804060aa1bb039bb247af149b22b597",
+    "docs/artwork/plume-target.png": "db3ade6eb327438ee8594b91d8512b1de5b13c59e0046e1531e31ff1e9dc4c5e",
+    "docs/artwork/plume-comparison.png": "439e86fa170a78a795f30574fbe0e533a48b05743d8d77541d378c5c81ef06ab"
+  },
+  "comparison": {
+    "working_revision": 1,
+    "initial_jewel_m": 0.006,
+    "baseline_loss": 0.06602291710054276,
+    "contacts": [
+      {
+        "a": "opal",
+        "b": "bezel",
+        "tolerance_m": 0.0001
+      }
+    ],
+    "trials": [
+      {
+        "index": 0,
+        "parameters_m": {
+          "jewel": 0.011
+        },
+        "loss": 0.0,
+        "blocked": [
+          "contact(opal,bezel)"
+        ],
+        "distance_m": 0.0,
+        "crossing_witnessed": true,
+        "protected_pixels_changed": 0
+      },
+      {
+        "index": 1,
+        "parameters_m": {
+          "jewel": 0.0104
+        },
+        "loss": 0.0322744670590084,
+        "blocked": [],
+        "distance_m": 9.487361326329755e-05,
+        "crossing_witnessed": false,
+        "protected_pixels_changed": 0
+      },
+      {
+        "index": 2,
+        "parameters_m": {
+          "jewel": 0.0105
+        },
+        "loss": 0.03004450298744349,
+        "blocked": [],
+        "distance_m": 7.412148388241285e-06,
+        "crossing_witnessed": false,
+        "protected_pixels_changed": 0
+      },
+      {
+        "index": 3,
+        "parameters_m": {
+          "jewel": 0.0105,
+          "vein": 0.00082
+        },
+        "loss": 0.042560991182559293,
+        "blocked": [
+          "heel"
+        ],
+        "distance_m": 7.412148388241285e-06,
+        "crossing_witnessed": false,
+        "protected_pixels_changed": 2224
+      }
+    ],
+    "selected_trial": 2,
+    "selected_loss": 0.03004450298744349
+  },
+  "assessment": {
+    "source_revision": 0,
+    "standard": "benchmark",
+    "input": "Reviewer observations in examples/plume.assess.json",
+    "status": "needs_work",
+    "unreviewed": 0,
+    "blockers": [
+      {
+        "feature": "Brooch",
+        "criterion": "identity",
+        "grade": 2,
+        "required": 3,
+        "observation": "The eye reads at thumbnail size. The rear fastening is unresolved in this ornament study."
+      },
+      {
+        "feature": "Brooch",
+        "criterion": "volume",
+        "grade": 2,
+        "required": 3,
+        "observation": "The oblique clay view shows distinct tiers. Several barbs still read as flat laminations near the shaft."
+      },
+      {
+        "feature": "Eye setting",
+        "criterion": "composition",
+        "grade": 2,
+        "required": 3,
+        "observation": "The reduced opal leaves a slightly wider band around the eye than in the target."
+      },
+      {
+        "feature": "Eye setting",
+        "criterion": "identity",
+        "grade": 2,
+        "required": 3,
+        "observation": "The main stone clears the rim. Seating against the six claws needs a separate contact check."
+      },
+      {
+        "feature": "Eye setting",
+        "criterion": "color",
+        "grade": 2,
+        "required": 3,
+        "observation": "The center retains its hue, while some facet highlights shift near the top."
+      },
+      {
+        "feature": "Eye setting",
+        "criterion": "volume",
+        "grade": 2,
+        "required": 3,
+        "observation": "The side study shows the crown standing above its seat. The backing is partly occluded."
+      },
+      {
+        "feature": "Eye setting",
+        "criterion": "detail",
+        "grade": 2,
+        "required": 3,
+        "observation": "Facet boundaries read clearly. Check the narrow gold tips at the edge under a second key light."
+      }
+    ]
+  }
+}

@@ -59,6 +59,8 @@ VRE must report these dimensions separately and give agents enough evidence to d
 
 ## 3. No single quality score
 
+The [current artistic assessment](refinement.md#assess-the-artwork) evaluates composition, identity and contacts, color, volume and detail independently for the whole asset and named features. An agent or artist supplies each grade and observation. Delivery requires at least 2/3 in each cell. Benchmark review requires 3/3 in the first four, then at least 2/3 for detail or 3/3 when the detail defines the feature. Record unreviewed cells and regressions. Check the [reference inventory](reference-targets.md) before claiming external fidelity.
+
 Do not compress all dimensions into one number.
 
 A report should provide separate statuses such as:
@@ -75,7 +77,7 @@ Each finding should identify:
 - evidence and confidence;
 - suggested remediation when known.
 
-A weighted aggregate may be shown for convenience later, but it must not hide critical failures or replace the underlying dimensions.
+The weighted image discrepancy in [compare](refinement.md#compare-a-png) ranks candidate edits under fixed conditions. It cannot grant an artistic pass or override a failed contact constraint.
 
 ## 4. Inspection set
 

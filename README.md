@@ -4,13 +4,15 @@
 
 VRE is a 3D workshop designed for AI agents and human artists. An agent should be able to work from a brief or visual references, build an object from named parts, inspect the result from several angles, correct a flaw and deliver a usable asset. The artist directs the work and can review or revise individual decisions.
 
-**Status — early Rust prototype.** Start with the [quickstart](docs/quickstart.md) for supported commands and current limitations. The capabilities below describe the product direction. The [roadmap](docs/roadmap.md) defines how to test each milestone.
+**Status — working Rust prototype.** The current focus is on editable form and local critique (M2–M3). See [what works and what remains](docs/roadmap.md#implementation-status), [the next experiments](docs/roadmap.md#next-experiments) and the [quickstart](docs/quickstart.md).
 
 ---
 
 ![The Celestial Relic, Observatory Gate, Stone Guardian, Ancient Automaton and Abandoned Sanctuary rendered by VRE](docs/gallery.png)
 
 [View the five models at full resolution](docs/benchmarks.md) · [Inspect material and lighting controls](docs/beauty.md) · [Project an editable border onto a folded banner](docs/inlay.md)
+
+VRE rendered this gallery from the editable examples. The [reference inventory](docs/reference-targets.md) distinguishes these images from the five external art targets, records the lessons from SVG & 3D Design and lists what to inspect next on each model.
 
 ### Try a local repair
 
@@ -94,6 +96,8 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [Agent contributor guide](AGENTS.md) — working rules for coding agents contributing to this repository.
 - [ADR 0001](docs/decisions/0001-rust-first-core-and-replaceable-inference.md) — why the product core is Rust-first while model inference remains replaceable.
 - [ADR 0002](docs/decisions/0002-vcl-and-inspection.md) — how VCL compiles to shared operations and supports headless inspection.
+- [ADR 0003](docs/decisions/0003-editable-ornament-and-surface-review.md) — editable ornament, lighting and surface selection.
+- [ADR 0004](docs/decisions/0004-reference-review.md) — image comparison, geometry checks and artistic judgments.
 
 ## Roadmap at a glance
 
