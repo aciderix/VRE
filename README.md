@@ -4,7 +4,7 @@
 
 VRE is a 3D workshop designed for AI agents and human artists. An agent should be able to work from a brief or visual references, build an object from named parts, inspect the result from several angles, correct a flaw and deliver a usable asset. The artist directs the work and can review or revise individual decisions.
 
-**Status — working Rust prototype.** The current focus is on editable form and local critique (M2–M3). See [what works and what remains](docs/roadmap.md#implementation-status), [the next experiments](docs/roadmap.md#next-experiments) and the [quickstart](docs/quickstart.md).
+**Status — working Rust prototype.** The current focus is on editable form and local critique (M2–M3). See [what works and what remains](docs/roadmap.md#implementation-status), [the next steps](docs/roadmap.md#next-steps) and the [quickstart](docs/quickstart.md).
 
 ---
 
@@ -103,6 +103,9 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [ADR 0003](docs/decisions/0003-editable-ornament-and-surface-review.md) — editable ornament, lighting and surface selection.
 - [ADR 0004](docs/decisions/0004-reference-review.md) — image comparison, geometry checks and artistic judgments.
 - [ADR 0005](docs/decisions/0005-registered-references.md) — reference identity, camera estimates and portable review checkpoints.
+- [ADR 0006](docs/decisions/0006-reliable-foundations-for-agents.md) — structured errors, serialized writers, the journal, declared controls and bounded agent responses.
+- [ADR 0007](docs/decisions/0007-reference-to-asset-loop.md) — the reference-to-asset review loop adapted from SVG & 3D Design.
+- [December 2026 audit](docs/audits/2026-12-12-audit.md) — independent verification of the prototype and the plan that followed, in French.
 
 ## Roadmap at a glance
 

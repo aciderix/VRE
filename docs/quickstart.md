@@ -8,7 +8,7 @@ From left to right, the [Celestial Relic](../examples/relic.json), [Observatory 
 
 ## First session
 
-Use a stable Rust toolchain with Cargo, rustfmt and Clippy. The manifests declare Rust 1.88 as the minimum. The development build was tested with Rust 1.100.1 on Linux. Start in the repository root with a fresh directory for each run.
+Use a stable Rust toolchain with Cargo, rustfmt and Clippy. The manifests declare Rust 1.89 as the minimum. CI builds and tests on Linux, macOS and Windows and checks the minimum version. Start in the repository root with a fresh directory for each run.
 
 ```sh
 cargo build --locked
@@ -29,7 +29,9 @@ echo "$d"
 
 Open the GLB in a glTF 2.0 viewer. Keep the native project to edit it later. The sample edit deepens the raised ornament and narrows the central stone, revealing more of its setting. Check the edges of the stone in the detail view. Seven parts change and the triangle count stays at 64,496. For a comparison of alternative corrections see the [review protocol](review.md).
 
-The command `vre open examples/gate.json gate.vre` makes a working copy. A bare VCL file is also a valid input. **Applying an edit, setting a control, undoing or redoing writes project history into the input path.** Keep authored examples unchanged by editing copies. Creation commands require a new destination. Render and export commands replace their named outputs. Use one writer per project.
+The command `vre open examples/gate.json gate.vre` makes a working copy. A bare VCL file is also a valid input. **Applying an edit, setting a control, undoing or redoing writes project history into the input path.** Keep authored examples unchanged by editing copies. Creation commands require a new destination. Render and export commands replace their named outputs.
+
+Several processes can edit one project. Each writer holds a lock on a `.NAME.vre-lock` file beside the project while it reads, changes and replaces it, so concurrent edits are applied one after another. A writer that waits more than ten seconds fails with `busy`. An edit prepared at an older revision fails with `stale_revision`: read the summary and plan again. The lock file stays in place and is ignored by Git.
 
 ## Author a component
 
@@ -65,15 +67,42 @@ target/debug/vre source garden.vre edited.json
 
 - A document is one named assembly. Part IDs use 1–80 ASCII letters, digits, underscores or hyphens. Groups omit `shape`. Use `parent` to attach descendants. Rotation uses local XYZ degrees. Scale components must be positive.
 - Numeric dimensions accept literals, `"$key"` and linear expressions such as `{"param":"rise","scale":2,"offset":0.001}`. Named recipes declare local defaults and a shape. Call one with `{"recipe":"leaf","args":{"depth":"$rise"}}`. Only declared arguments are accepted. See [shapes and modifiers](geometry.md), [vector relief](vector.md) and [worked assemblies](benchmarks.md).
-- `vre schema` emits JSON Schemas for VCL, concrete shapes, edits, capture data, cameras and other inputs. Validation resolves expressions before checking each concrete shape. Scene compilation checks references and geometry. An invalid edit leaves the current project intact.
-- `vre new FILE ID NAME` starts an empty assembly. An [edit](../examples/refine.json) carries the current revision, a label and 1–512 ordered operations. Use `define` for a new control, `set` for its value, `put` for a named node, `remove` for deletion, `material` or `recipe` for a definition and `brief` to revise the brief. Changes validate together, so descendants can be reparented in the same edit.
-- `vre history FILE` lists up to 32 states. Revision numbers increase on commit, undo and redo. An edit after undo replaces the abandoned future. Writes use a synced sibling file followed by rename. Inputs and saved history have a 32 MiB limit. `source` extracts the active VCL document. Unknown schema versions are rejected.
+- `vre schema` emits JSON Schemas for VCL, concrete shapes, edits, capture data, cameras, errors and other inputs. Validation resolves expressions before checking each concrete shape. Scene compilation checks references and geometry. An invalid edit leaves the current project intact.
+- `vre new FILE ID NAME` starts an empty assembly. An [edit](../examples/refine.json) carries the current revision, a label and 1–512 ordered operations. Use `define` for a new control, `set` for its value, `describe` for its unit, range and purpose, `put` for a named node, `remove` for deletion, `material` or `recipe` for a definition and `brief` to revise the brief. Changes validate together, so descendants can be reparented in the same edit.
+- `vre history FILE [LIMIT]` lists the retained states and the latest journal entries, 32 by default. The undo window keeps 32 states and the journal 256 events; `dropped_states` and `dropped_events` count what each has discarded. Revision numbers increase on commit, undo and redo. An edit after undo replaces the abandoned future. Writes use a synced sibling file followed by rename. Inputs and saved history have a 32 MiB limit. `source` extracts the active VCL document.
+- Projects use format 2. VRE migrates a format 1 project when it reads it and writes format 2 on the next save. Newer or unknown versions fail with `unsupported_version`.
+
+### Declare a control
+
+A parameter can be a bare number, as above, or an object that tells an agent what it changes and which values make sense. Every control of the example assemblies is declared this way.
+
+```json
+"parameters": {
+  "rise": {"value": 0.006, "unit": "m", "min": 0.002, "max": 0.02,
+           "description": "Thickness of the six brass leaves, in metres."}
+}
+```
+
+`unit` is `m`, `deg` or `ratio`. `min` and `max` are inclusive. A `set`, an `explore` branch or a `fit` bound outside the range fails with `out_of_range` and the declared range in `details`; VRE never clamps silently. To widen a range, apply `{"op":"describe","key":"rise","unit":"m","min":0.001,"max":0.03}`. A `describe` replaces the whole declaration, so repeat the fields to keep, and keeps the value, which must lie inside the new range. `define` accepts the same optional fields for a new control.
+
+### Read errors
+
+A failed command exits with status 1 and prints `{"error": {...}}` on stderr. MCP tools return the same object as the text of an error result.
+
+```json
+{"error":{"code":"out_of_range","message":"change 0: rise = 0.05 is outside its declared range [0.002, 0.02] m","target":"rise","hint":"choose a value inside the range, or widen it with a describe change","details":{"value":0.05,"min":0.002,"max":0.02,"unit":"m"}}}
+```
+
+Branch on `code`: `invalid_input`, `invalid_document`, `not_found`, `already_exists`, `out_of_range`, `limit_exceeded`, `stale_revision`, `conflict`, `busy`, `precondition`, `unsupported_version`, `integrity`, `io` or `internal`. `target` names the part, parameter, material, recipe, tool or path at fault when one is known. Treat a code you do not recognize like `invalid_input`.
 
 ## See, correct and compare
 
 | Command after `target/debug/vre` | Result |
 |---|---|
-| `render PROJECT image.png [CAMERA.json]` | PNG plus a JSON visibility report with reusable camera settings. |
+| `inspect PROJECT [QUERY]` | Geometry summary: totals, bounds, roots, open or conflicting topology and sample contacts. Pass `'{"detail":"parts","parts":["bell"],"offset":0,"limit":25}'` for per-part pages or `'{"detail":"full"}'` for the complete report. |
+| `critique PROJECT [QUERY]` | Technical and visibility findings: counts by kind and the first findings of each. `detail` `parts` pages through all findings with `offset` and `limit`. |
+| `call PROJECT TOOL [ARGUMENTS]` | Run any [agent tool](#connect-an-agent) with the same JSON arguments as MCP, for example `call PROJECT source '{"parts":["star"]}'`. Prints `{"data": ...}` and any images as base64. |
+| `render PROJECT image.png [CAMERA.json]` | PNG plus a JSON visibility report with reusable camera settings. The report lists the 24 parts covering most pixels. |
 | `views PROJECT sheet.png` | Front, three-quarter and side rows. Columns show shaded, clay, silhouette and wireframe modes. |
 | `turntable PROJECT orbit.png` | Twelve shaded views at 30° intervals with constant magnification. |
 | `pick PROJECT 384 344` | Visible part, triangle, world position and normal at a pixel. |
@@ -90,6 +119,8 @@ target/debug/vre source garden.vre edited.json
 | `lod PROJECT light.vre 0.4` | A separate project with reduced tessellation. The ratio is a target. Explicit surfaces, controls and repetition counts remain intact. |
 | `age PROJECT examples/aging.json` | Proposed material edits for the [sanctuary](aging.md), based on rain exposure and dampness. |
 
+QUERY and ARGUMENTS are inline JSON starting with `{` or the path of a JSON file. Fractional numbers in results carry `f32` precision, about seven significant digits.
+
 Camera JSON accepts width and height from 1 to 2048 pixels, yaw and pitch in degrees, zoom, optional target and vertical span in metres. Modes are `shaded`, [`beauty`](beauty.md), `clay`, `silhouette`, `wireframe`, `depth`, `normals` and `ids`. Pixel coordinates start at the upper left. Pass the same camera file as the final argument to render, pick and stroke. Strokes act on existing vertices in the selected component. Subdivide coarse faces before making a small mark. See [delivery](delivery.md) for UVs, baking and GLB round trips.
 
 ## Reconstruct from measured or estimated depth
@@ -105,9 +136,20 @@ The [fixture](../examples/reconstruction.json) supplies labeled masks, optical-a
 
 ## Connect an agent
 
-Run `target/debug/vre mcp PROJECT [OUTPUT.glb]` as a child process using MCP over stdio. The host chooses both paths. A missing project can be initialized with the `create` tool. An existing project opens on the first query. Supplying the export path enables `export_glb`. The process accepts one JSON-RPC message per line, up to 8 MiB. Requests are synchronous.
+Run `target/debug/vre mcp PROJECT [OUTPUT.glb]` as a child process using MCP over stdio. The host chooses both paths; tool arguments never contain paths. A missing project can be initialized with the `create` tool. An existing project opens on the first query. Supplying the export path enables `export_glb`. The process accepts one JSON-RPC message per line, up to 8 MiB. Requests are synchronous.
 
-Discover tools through `tools/list`. Read `vre://schema` for input shapes and `vre://source` for the editable document. Begin with `summary` and request `inspect` for geometry. Preview an edit, then call `render` with that edit in `preview` to see an uncommitted PNG. Apply at the same revision. If another edit has changed it, read the current state and replan. The [optional Python smoke test](../scripts/mcp_smoke.py) exercises discovery, creation, preview, picking, undo, redo and export on disposable paths.
+The server returns short workflow instructions at initialization and marks each tool with MCP hints: read-only, destructive or idempotent. Begin with `summary`, which lists the declared parameters. Read only what you need: `inspect` and `critique` return bounded summaries; ask `detail` `parts` with `offset` and `limit` for pages and `full` only when necessary. `source` returns selected VCL nodes, materials and recipes with a page of the outline; fetch a node before replacing it with `put`. Preview an edit, then call `render` with that edit in `preview` to see an uncommitted PNG. Apply at the same revision. After `stale_revision` read the summary and plan again; after `busy` or `conflict`, retry. `history` shows the retained states and the journal.
+
+| Resource | Content |
+|---|---|
+| `vre://schema`, `vre://schema/{name}` | All input schemas, or one of them: `vcl`, `shape`, `edit`, `camera`, `error` and the operation settings |
+| `vre://part/{id}` | The VCL declaration of one part |
+| `vre://source` | The complete active document, which can be large |
+| `vre://history` | Undo states and recent journal entries |
+
+The journal attributes MCP edits to `mcp:CLIENT/VERSION` from the client's `clientInfo`, CLI edits to `VRE_ACTOR` or `cli`, and Studio edits to `studio`. On the largest example every default response stays under 16 KiB. `vre call PROJECT TOOL ARGUMENTS` runs the same tools from a shell, and a test checks that both surfaces return the same data.
+
+The [Python smoke test](../scripts/mcp_smoke.py) drives the server with the official SDK on disposable paths: discovery, hints, resources, creation, registration, preview, picking, comparison, assessment, structured errors, undo, redo, attribution and export. CI runs it on every push.
 
 ```sh
 python3 -m venv /tmp/vre-client
@@ -115,7 +157,9 @@ python3 -m venv /tmp/vre-client
 /tmp/vre-client/bin/python scripts/mcp_smoke.py
 ```
 
-Recipes and local feedback are opt-in. The [library guide](library.md) covers attribution, storage and transfer between projects. For native integration see [the Rust gallery example](../examples/gallery.rs). Generate local API documentation with `cargo doc --workspace --locked --no-deps`.
+Set `VRE_LOG` to `error`, `warn`, `info`, `debug` or `trace` to log on stderr. At `info`, each tool call reports its name, actor, duration, response size and outcome; storage reports project updates, lock waits and conflicts. Stdout stays reserved for results and MCP messages.
+
+Recipes and local feedback are opt-in. The [library guide](library.md) covers attribution, storage and transfer between projects. For native integration see [the Rust gallery example](../examples/gallery.rs) and `vre::tools`. Generate local API documentation with `cargo doc --workspace --locked --no-deps`.
 
 ## Verify a change
 
@@ -123,6 +167,9 @@ Recipes and local feedback are opt-in. The [library guide](library.md) covers at
 cargo fmt --all --check
 cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-features
+cargo test --release --locked --test artwork -- --ignored
 ```
+
+The default tests include property tests on geometry invariants, declared parameters, errors and history; raise `PROPTEST_CASES` for a longer search. The ignored release tests build the six examples at full resolution, check every declared parameter at both ends of its range and bound the default agent responses. CI also checks Rust 1.89, runs the tests on macOS and Windows, validates the exported GLBs with the Khronos glTF-Validator through [`scripts/validate_gltf.mjs`](../scripts/validate_gltf.mjs) and runs the MCP smoke test.
 
 The [roadmap](roadmap.md#implementation-status) tracks the remaining milestones. The prototype uses full recomputation, bounded linear history, local operations and a limited static GLB profile. Inspect assembly intersections beyond the [measured pairs](refinement.md#measure-a-contact). A reviewing agent or artist supplies the [artistic judgments](refinement.md#assess-the-artwork).

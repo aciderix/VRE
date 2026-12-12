@@ -70,10 +70,12 @@ The diagram represents logical boundaries, not a requirement to split every box 
 
 ### Initial implementation
 
-The Cargo workspace declares Rust 2024 with a minimum Rust version of 1.88. The initial dependency direction is from the application to `vre-core`.
+The Cargo workspace declares Rust 2024 with a minimum Rust version of 1.89. The initial dependency direction is from the application to `vre-core`.
 
-- **`vre-core`** owns the editable project, VCL declarations, geometry and semantic scene. It can compile a document without a graphics window, a transport or a model runtime.
-- **`vre`** consumes the compiled scene for deterministic CPU inspection, diagnostic images and static GLB delivery. CLI and MCP adapters should expose the same operations. The optional Studio build is a separate presentation surface.
+- **`vre-core`** owns the editable project, VCL declarations, declared parameters, geometry and semantic scene, the structured error type and project storage: locking, atomic replacement, format migrations and the journal. It can compile a document without a graphics window, a transport or a model runtime.
+- **`vre`** consumes the compiled scene for deterministic CPU inspection, diagnostic images and static GLB delivery. `vre::tools` owns the agent-facing catalog, schemas, behaviour hints and bounded responses; the MCP server and the CLI `call` command are thin adapters over it. The optional Studio build is a separate presentation surface.
+
+[ADR 0006](decisions/0006-reliable-foundations-for-agents.md) records these foundations.
 
 VCL version 1 describes one asset. Each part has a stable ID and a name. A parent relationship composes local transforms. A group can omit its shape. A shape may reference a recipe and named parameters. The compiler resolves these references, validates concrete shape inputs and emits world-space geometry. The GLB preserves the hierarchy with identity node transforms so placement is applied exactly once.
 
@@ -223,7 +225,7 @@ Keep the headless path available for automation and regression tests. A wgpu pro
 
 ### From a declaration to an edit
 
-The [VRE Creative Language (VCL) decision](decisions/0002-vcl-and-inspection.md) sets the initial compiler boundary. A versioned JSON document describes the intended construction. The compiler resolves parameter references, checks dependencies and produces concrete geometry operations against stable IDs. Retain the declaration so an agent can inspect which parameters drive each feature and submit a targeted revision.
+The [VRE Creative Language (VCL) decision](decisions/0002-vcl-and-inspection.md) sets the initial compiler boundary. A versioned JSON document describes the intended construction. The compiler resolves parameter references, checks dependencies and produces concrete geometry operations against stable IDs. Retain the declaration so an agent can inspect which parameters drive each feature and submit a targeted revision. The current compiler resolves references directly to meshes and finds changed parts by comparing compiled results; an explicit dependency graph is a [next step](roadmap.md#next-steps).
 
 For example, widening an opening may move both piers and change the span of a lintel. Review those affected parts together, leaving an unrelated ornament fixed. A missing reference or a cycle should produce a diagnostic before any change reaches the saved project. A dependency records what may change. Comparing renders under fixed conditions tests what changed visibly.
 
@@ -242,7 +244,7 @@ All important edits should be represented as typed operations. An operation shou
 - result summary and diagnostics;
 - undo/compensation strategy.
 
-Operations should create a history record. The system should support undo, redo, branchable revisions, diffs, and replay for the subset of operations that can be made deterministic.
+Operations should create a history record. The system should support undo, redo, branchable revisions, diffs, and replay for the subset of operations that can be made deterministic. The prototype keeps 32 snapshot states for undo and an append-only journal of 256 events that records each commit, undo and redo with its base revision, operations, actor and time. Branches and replay remain to be built.
 
 Long-running jobs belong in a task graph with dependency tracking, progress, cancellation, and resumable checkpoints where practical.
 
@@ -300,6 +302,8 @@ Requirements:
 - separation of source files, generated assets, and caches;
 - enough metadata to reproduce key pipeline steps;
 - external references can be copied into the project or remain linked with clear status.
+
+The prototype stores one JSON file per project in format 2 and migrates format 1 on load. Writers hold an advisory lock on a sidecar `.NAME.vre-lock` file while they read, change and replace the project; editors that keep a project open detect outside changes by fingerprint. See [ADR 0006](decisions/0006-reliable-foundations-for-agents.md).
 
 The project format must be owned by VRE. glTF/GLB is a delivery/interchange target, not a substitute for the richer editable project model. glTF's role as a scene, mesh, material, and animation delivery format makes it a sensible first export target.
 

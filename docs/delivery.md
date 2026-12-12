@@ -17,7 +17,7 @@ All operations read the selected asset at the current revision. Inspect the JSON
 
 ## Inspection
 
-`inspect` reports triangle and vertex counts, aggregate and per-part bounds in metres, material properties, surface area, boundary edges, non-manifold edges and winding conflicts. Open edges may be intentional on a reconstructed surface. Connectivity is evaluated by source index. Two vertices at the same position can belong to distinct shells.
+`inspect` reports a bounded summary by default: triangle and vertex counts, aggregate bounds in metres, the root nodes with their triangle counts, the parts with open edges, non-manifold edges or winding conflicts, and sample contacts. Pass `'{"detail":"parts"}'` for pages of 25 per-part entries with bounds, surface area, topology, material ID and nearest neighbour, filtered with `parts` and paged with `offset` and `limit`. Pass `'{"detail":"full"}'` for the complete report, which includes every material definition and can exceed 600 KiB on the largest example. Open edges may be intentional on a reconstructed surface. Connectivity is evaluated by source index. Two vertices at the same position can belong to distinct shells.
 
 Distances and contact candidates use axis-aligned bounding boxes. The result includes a total count and at most 64 candidate pairs. Check actual surfaces before relying on a contact. The report does not determine self-intersections or artistic merit.
 

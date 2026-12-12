@@ -31,7 +31,7 @@ The third candidate changes the jewel radius from 21 to 19.5 mm. Preview identif
 
 ## Reading a critique
 
-`vre critique PROJECT` uses four 192 × 192 orthographic component-ID views. The returned `cameras` preserve framing for front, three-quarter, side and rear views in that order. Change their mode to inspect the same composition in silhouette or clay.
+`vre critique PROJECT [QUERY]` uses four 192 × 192 orthographic component-ID views. The returned `cameras` preserve framing for front, three-quarter, side and rear views in that order. Change their mode to inspect the same composition in silhouette or clay. By default each section reports `counts` by kind and a `sample` of the first four findings of each kind. Pass `'{"detail":"parts","offset":0,"limit":50}'` to page through every finding, or `'{"detail":"full"}'` for the complete report.
 
 - `technical` reports triangle and vertex totals, edge conflicts and open surfaces by stable part ID. Open reconstructed surfaces can be intentional. See the report's limitations.
 - `visibility` reports projected pixel counts per camera and a suggested correction for each flagged component. Its best view has the largest visible area. An unseen part has zero visible pixels across all four cameras. A small projection covers fewer than 25 pixels at best. A thin projection has at least 25 visible pixels in its best view but no pixel surrounded by the same part on all four sides.

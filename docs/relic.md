@@ -21,12 +21,14 @@ Look along the rim to check the bronze case, fluted gallery and inset enamel. Be
 
 ## Make a targeted edit
 
-| Control in metres | Starting value | What to inspect |
-| --- | ---: | --- |
-| `jewel` | 0.021 | Radius of `star`. Narrow it to 0.0195 to expose more of the bezel. |
-| `relief` | 0.002 | Graduations, hour markers, inlay, ridge, compass stones and sunburst. Check the fine scrolls after changing the inlay height. |
-| `wire` | 0.00145 | Tube radius on both rear orbits. |
-| `orbit` | 0.002 | Opposing lifts of the two wires at their crossings. |
+| Control in metres | Starting value | Declared range | What to inspect |
+| --- | ---: | ---: | --- |
+| `jewel` | 0.021 | 0.010–0.024 | Radius of `star`. Narrow it to 0.0195 to expose more of the bezel. |
+| `relief` | 0.002 | 0.0005–0.004 | Graduations, hour markers, inlay, ridge, compass stones and sunburst. Check the fine scrolls after changing the inlay height. |
+| `wire` | 0.00145 | 0.0007–0.0025 | Tube radius on both rear orbits. |
+| `orbit` | 0.002 | 0.001–0.004 | Opposing lifts of the two wires at their crossings. |
+
+Each control declares its unit, range and purpose in the [VCL source](../examples/relic.json). VRE rejects values outside the range.
 
 ```sh
 "$v" preview "$d/relic.vre" examples/refine.json "$d/proposal.png"

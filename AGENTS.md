@@ -52,6 +52,13 @@ Every new agent-facing operation should document:
 
 Prefer semantic operations such as “apply a relief motif to this selected surface region” over UI-coordinate automation or giant opaque generation calls.
 
+In this codebase, that means:
+- Add agent-facing operations to the `vre::tools` catalog with a typed input schema, a description and accurate read-only, destructive and idempotent hints. The MCP server and `vre call` must stay thin adapters over it.
+- Return a bounded summary by default. Offer pages (`detail`, `offset`, `limit`) and an explicit `full` detail for large reports. Keep default responses on the largest example under 16 KiB.
+- Fail with a `vre_core::Error` whose code matches the cause and whose `target` names the item at fault. Never ask clients to parse messages.
+- Write project files only through `ProjectFile`, so every writer takes the lock. Never read, modify and replace a project or library without it.
+- Declare the unit, range and purpose of every control in example documents, and reject out-of-range values rather than clamping them.
+
 ## Reconstruction requirements
 
 - Distinguish relative depth from metric depth.
@@ -79,7 +86,7 @@ Prefer semantic operations such as “apply a relief motif to this selected surf
 - Do not claim a capability is implemented unless it exists and is tested.
 - Prefer a small vertical slice with working tests over broad unconnected scaffolding.
 - Report known limitations explicitly.
-- Never silently break the project schema; use explicit migrations.
+- Never silently break the project schema; use explicit migrations. Add a migration step and a fixture of the older format under `tests/fixtures/` for every format change.
 
 ## Repository status
 

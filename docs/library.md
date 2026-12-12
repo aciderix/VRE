@@ -1,6 +1,6 @@
 # Local creative memory
 
-`vre remember PROJECT LIBRARY.json CARD.json` appends one card to the named file. `vre recall LIBRARY.json QUERY` searches only that file. Neither command changes the project. Opening a project does not load a library or publish its contents.
+`vre remember PROJECT LIBRARY.json CARD.json` appends one card to the named file, under a lock so concurrent appends do not overwrite each other. `vre recall LIBRARY.json QUERY` searches only that file. Neither command changes the project. Opening a project does not load a library or publish its contents.
 
 ## Reuse a design
 
