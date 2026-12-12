@@ -1,4 +1,5 @@
 //! Shared VRE adapters and edit API.
+use vre_core::{Change, Project, Result, Scene};
 pub mod aging;
 pub mod annotation;
 pub mod assessment;
@@ -14,7 +15,7 @@ pub mod reference;
 pub mod render;
 pub mod review;
 
-pub fn relic() -> Result<vre_core::Project, String> {
+pub fn relic() -> Result<vre_core::Project> {
     vre_core::Project::new(
         serde_json::from_str(include_str!("../examples/relic.json")).map_err(|e| e.to_string())?,
     )
@@ -23,7 +24,6 @@ pub fn relic() -> Result<vre_core::Project, String> {
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use vre_core::{Change, Project, Scene};
 
 /// One atomic edit against a known project revision.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
@@ -35,12 +35,12 @@ pub struct Edit {
 }
 
 impl Edit {
-    pub fn preview(&self, project: &Project) -> Result<Scene, String> {
+    pub fn preview(&self, project: &Project) -> Result<Scene> {
         let mut copy = project.clone();
         self.commit(&mut copy)?;
         copy.scene()
     }
-    pub fn commit(&self, project: &mut Project) -> Result<(), String> {
+    pub fn commit(&self, project: &mut Project) -> Result<()> {
         project.commit(self.revision, &self.label, &self.changes)
     }
 }
@@ -49,7 +49,7 @@ pub fn summary(project: &Project) -> Value {
     let doc = project.document();
     json!({"revision":project.revision(),"can_undo":project.can_undo(),"can_redo":project.can_redo(),"id":doc.id,"name":doc.name,"brief":doc.brief,"parameters":doc.parameters,"parts":doc.parts.len()})
 }
-pub fn inspect(project: &Project) -> Result<Value, String> {
+pub fn inspect(project: &Project) -> Result<Value> {
     let mut report = delivery::inspect(&project.scene()?);
     report["project"] = summary(project);
     report["provenance"] = json!(project.document().provenance);
@@ -87,6 +87,7 @@ pub fn schemas() -> Value {
         "search":schemars::schema_for!(review::Search),
         "goal":schemars::schema_for!(fit::Goal),
         "card":schemars::schema_for!(library::Card),
-        "capture":schemars::schema_for!(reconstruction::Capture)
+        "capture":schemars::schema_for!(reconstruction::Capture),
+        "error":schemars::schema_for!(vre_core::Error)
     })
 }

@@ -3,7 +3,7 @@
 use glam::DVec3;
 use serde_json::{Value, json};
 use std::ops::Range;
-use vre_core::Scene;
+use vre_core::{Result, Scene, err};
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -81,19 +81,23 @@ impl Face {
     }
 }
 
-fn faces(scene: &Scene, id: &str) -> Result<Vec<Face>, String> {
+fn faces(scene: &Scene, id: &str) -> Result<Vec<Face>> {
     let mut matched = scene.parts.iter().filter(|p| p.id == id);
     let mesh = matched
         .next()
         .and_then(|part| part.mesh.as_ref())
-        .ok_or_else(|| format!("clearance needs a mesh part, check ID '{id}'"))?;
+        .ok_or_else(|| {
+            vre_core::Error::not_found("mesh part", id)
+                .with_hint("clearance compares two named mesh parts")
+        })?;
     if id.is_empty() || matched.next().is_some() {
-        return Err(format!("ambiguous clearance target '{id}'"));
+        return Err(err!("ambiguous clearance target '{id}'"));
     }
     if !(1..=MAX_TRIANGLES).contains(&mesh.indices.len()) {
-        return Err(format!(
+        return Err(vre_core::Error::limit(format!(
             "{id}: clearance needs 1..={MAX_TRIANGLES} triangles"
-        ));
+        ))
+        .with_target(id));
     }
     mesh.indices
         .iter()
@@ -109,7 +113,7 @@ fn faces(scene: &Scene, id: &str) -> Result<Vec<Face>, String> {
             }
             let normal = (p[1] - p[0]).cross(p[2] - p[0]);
             if !normal.is_finite() || normal.length_squared() == 0. {
-                return Err(format!("{id}: degenerate or nonfinite triangle {index}"));
+                return Err(err!("{id}: degenerate or nonfinite triangle {index}"));
             }
             Ok(Face { index, p, normal })
         })
@@ -240,12 +244,7 @@ struct Tests {
 }
 
 impl Tests {
-    fn visit(
-        &mut self,
-        faces: [&[Face]; 2],
-        nodes: [&Tree; 2],
-        best: &mut Witness,
-    ) -> Result<(), String> {
+    fn visit(&mut self, faces: [&[Face]; 2], nodes: [&Tree; 2], best: &mut Witness) -> Result<()> {
         self.boxes += 1;
         if self.boxes > MAX_BOX_PAIRS {
             return Err(BUDGET_ERROR.into());
@@ -289,7 +288,7 @@ impl Tests {
 /// Measure the nearest two points on distinct evaluated mesh parts, in metres.
 /// The measurement never changes the project. Its triangle IDs belong to this
 /// evaluation and can change after a geometry edit or tessellation change.
-pub fn measure(scene: &Scene, spec: &Clearance) -> Result<Value, String> {
+pub fn measure(scene: &Scene, spec: &Clearance) -> Result<Value> {
     if spec.a == spec.b || !spec.tolerance_m.is_finite() || spec.tolerance_m < 0. {
         return Err(
             "clearance needs distinct mesh IDs and a nonnegative finite tolerance_m".into(),

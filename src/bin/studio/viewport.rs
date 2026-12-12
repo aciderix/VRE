@@ -2,12 +2,12 @@
 use eframe::egui::{self, ColorImage, Sense, TextureHandle, Ui, vec2};
 use std::sync::{Arc, mpsc};
 use vre::render::{Camera, Frame, Mode, render};
-use vre_core::Scene;
+use vre_core::{Result, Scene};
 
 pub(super) struct Viewport {
     camera: Camera,
     frame: Option<(Frame, TextureHandle)>,
-    pending: Option<mpsc::Receiver<Result<Frame, String>>>,
+    pending: Option<mpsc::Receiver<Result<Frame>>>,
     dirty: bool,
     dragging: bool,
 }
@@ -29,7 +29,7 @@ impl Viewport {
         self.dirty = true;
     }
 
-    fn rasterize(&mut self, ctx: &egui::Context, scene: &Arc<Scene>) -> Result<(), String> {
+    fn rasterize(&mut self, ctx: &egui::Context, scene: &Arc<Scene>) -> Result<()> {
         if let Some(rx) = &self.pending {
             let frame = match rx.try_recv() {
                 Ok(result) => result,
@@ -121,7 +121,7 @@ impl Viewport {
         ui: &mut Ui,
         scene: &Arc<Scene>,
         selection: &mut Option<String>,
-    ) -> Result<(), String> {
+    ) -> Result<()> {
         self.controls(ui);
         ui.separator();
         let size = ui.available_size().max(vec2(1.0, 1.0));

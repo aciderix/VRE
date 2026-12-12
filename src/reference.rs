@@ -1,5 +1,6 @@
 //! Compare registered reference pixels with current or proposed VRE geometry.
 //! Measurements are camera dependent. The editable source and history stay intact.
+use vre_core::{Change, Error, Project, Result, Scene};
 mod image;
 mod metrics;
 mod registration;
@@ -20,7 +21,6 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use vre_core::{Change, Project, Scene};
 
 pub(crate) fn sha256(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
@@ -110,7 +110,7 @@ fn minimum() -> usize {
 }
 
 impl Review {
-    fn verify(&self, project: &Project, png: &[u8]) -> Result<String, String> {
+    fn verify(&self, project: &Project, png: &[u8]) -> Result<String> {
         self.validate()?;
         if self
             .asset
@@ -120,7 +120,7 @@ impl Review {
             return Err("reference asset does not match the project".into());
         }
         if png.len() > MAX_PNG_BYTES {
-            return Err("reference PNG exceeds 16 MiB".into());
+            return Err(Error::limit("reference PNG exceeds 16 MiB"));
         }
         let hash = sha256(png);
         if self
@@ -128,12 +128,14 @@ impl Review {
             .as_ref()
             .is_some_and(|expected| expected != &hash)
         {
-            return Err("reference SHA-256 mismatch, check the original PNG".into());
+            return Err(Error::integrity(
+                "reference SHA-256 mismatch, check the original PNG",
+            ));
         }
         Ok(hash)
     }
 
-    fn validate(&self) -> Result<(), String> {
+    fn validate(&self) -> Result<()> {
         let w = self.camera.width as usize;
         let h = self.camera.height as usize;
         if !(16..=2048).contains(&w) || !(16..=2048).contains(&h) || w * h > 2_097_152 {
@@ -162,7 +164,9 @@ impl Review {
             _ => (),
         }
         if self.contacts.len() > 4 {
-            return Err("at most four contact constraints per comparison".into());
+            return Err(Error::limit(
+                "at most four contact constraints per comparison",
+            ));
         }
         if !(1..=w * h).contains(&self.min_area_px) || self.regions.len() > 8 {
             return Err(
@@ -191,7 +195,9 @@ impl Review {
             || self.candidates.iter().any(|c| !(1..=8).contains(&c.len()))
             || area * (trials + 1) > 12_582_912
         {
-            return Err("limit comparison to 8 trials, 1..8 controls per candidate and 12,582,912 total pixels including crops".into());
+            return Err(Error::limit(
+                "limit comparison to 8 trials, 1..8 controls per candidate and 12,582,912 total pixels including crops",
+            ));
         }
         Ok(())
     }
@@ -212,7 +218,7 @@ impl Review {
         picture: &Picture,
         baseline: &Picture,
         scene: &Scene,
-    ) -> Result<Evaluation, String> {
+    ) -> Result<Evaluation> {
         let width = self.camera.width as usize;
         let measure = |bounds| {
             metrics::measure(
@@ -406,12 +412,7 @@ pub struct Comparison {
 
 /// Render from one registered camera, compare against PNG bytes supplied by
 /// the caller, and optionally return a visual diagnostic. Never writes files.
-pub fn compare(
-    project: &Project,
-    png: &[u8],
-    spec: &Review,
-    sheet: bool,
-) -> Result<Comparison, String> {
+pub fn compare(project: &Project, png: &[u8], spec: &Review, sheet: bool) -> Result<Comparison> {
     let hash = spec.verify(project, png)?;
     let target = Target::read(png, spec)?;
     let scene = project.scene()?;
@@ -438,7 +439,7 @@ pub fn compare(
         // Reject stale previews before ranking. Invalid parameter trials
         // below are independent and are instead reported individually.
         if edit.revision != project.revision() {
-            return Err("stale revision".into());
+            return Err(vre_core::Error::stale(edit.revision, project.revision()));
         }
         edits.push(edit.clone());
     }

@@ -1,10 +1,12 @@
 //! VRE's editable document and checked evaluation boundary. All world coordinates
 //! are in metres, right-handed, with +Y up and the front camera on +Z.
+mod error;
 pub mod geometry;
 mod modifiers;
 mod project;
 mod vcl;
 
+pub use error::{Error, ErrorCode, Result};
 pub use modifiers::{Axis, Modifier};
 pub use project::{Change, Project, read_json, write_atomic};
 use schemars::JsonSchema;

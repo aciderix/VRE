@@ -1,4 +1,5 @@
 //! Native review and editing over exactly the same project and cameras as the CLI.
+use vre_core::{Part, Project, Result, Scene, write_atomic};
 #[path = "studio/recovery.rs"]
 mod recovery;
 use recovery::Recovery;
@@ -9,9 +10,8 @@ use eframe::egui::{self, Button, Color32, Context, RichText, Ui, ViewportCommand
 use std::path::Path;
 use std::sync::Arc;
 use viewport::Viewport;
-use vre_core::{Part, Project, Scene, write_atomic};
 
-fn main() -> Result<(), String> {
+fn main() -> Result<()> {
     let (input, recovery) = recovery::paths(std::env::args_os().skip(1))?;
     let project = match input {
         Some(file) => Project::load(Path::new(&file))?,
@@ -43,7 +43,7 @@ fn main() -> Result<(), String> {
             Ok(Box::new(studio))
         }),
     )
-    .map_err(|error| error.to_string())
+    .map_err(|error| vre_core::Error::internal(error.to_string()))
 }
 
 const ACCENT: Color32 = Color32::from_rgb(123, 216, 195);
@@ -64,7 +64,7 @@ struct Revision {
 }
 
 impl Revision {
-    fn new(project: Project) -> Result<Self, String> {
+    fn new(project: Project) -> Result<Self> {
         let scene = Arc::new(project.scene()?);
         Ok(Self { project, scene })
     }
@@ -93,7 +93,7 @@ struct Studio {
 }
 
 impl Studio {
-    fn new(project: Project) -> Result<Self, String> {
+    fn new(project: Project) -> Result<Self> {
         let doc = project.document();
         let key = doc.parameters.keys().next().cloned().unwrap_or_default();
         let value = doc
@@ -126,7 +126,7 @@ impl Studio {
         &self.current.scene
     }
 
-    fn stage(&mut self) -> Result<(), String> {
+    fn stage(&mut self) -> Result<()> {
         let value = self
             .value
             .trim()
@@ -166,7 +166,7 @@ impl Studio {
         self.viewport.invalidate();
     }
 
-    fn history(&mut self, change: fn(&mut Project) -> Result<(), String>) -> Result<(), String> {
+    fn history(&mut self, change: fn(&mut Project) -> Result<()>) -> Result<()> {
         let mut candidate = self.current.project.clone();
         change(&mut candidate)?;
         self.accept(Revision::new(candidate)?);
@@ -189,7 +189,11 @@ impl Studio {
                     ("Redo", self.current.project.can_redo(), Project::redo),
                 ] {
                     if ui.add_enabled(enabled, Button::new(caption)).clicked() {
-                        self.status = self.history(change).err().unwrap_or_default();
+                        self.status = self
+                            .history(change)
+                            .err()
+                            .map(|e| e.to_string())
+                            .unwrap_or_default();
                     }
                 }
                 ui.separator();
@@ -290,7 +294,11 @@ impl Studio {
             ui.text_edit_singleline(&mut self.value);
             ui.horizontal(|ui| {
                 if ui.button("Preview edit").clicked() {
-                    self.status = self.stage().err().unwrap_or_default();
+                    self.status = self
+                        .stage()
+                        .err()
+                        .map(|e| e.to_string())
+                        .unwrap_or_default();
                 }
             });
         }
@@ -368,7 +376,7 @@ impl Studio {
                                 }
                                 format!("Saved {}", path.display())
                             }
-                            Err(error) => error,
+                            Err(error) => error.to_string(),
                         };
                         self.dialog = None;
                     }
@@ -488,7 +496,7 @@ impl eframe::App for Studio {
         let scene = self.visible().clone();
         egui::CentralPanel::default().show(ctx, |ui| {
             if let Err(e) = self.viewport.show(ui, &scene, &mut self.selection) {
-                self.status = e;
+                self.status = e.to_string();
             }
         });
         if let Some(dialog) = self.dialog {

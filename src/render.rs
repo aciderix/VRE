@@ -1,4 +1,5 @@
 //! CPU diagnostic captures with deterministic per-pixel component identity.
+use vre_core::{Result, Scene};
 mod beauty;
 mod crystal;
 mod lighting;
@@ -14,7 +15,6 @@ pub(crate) use raster::View;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use vre_core::Scene;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -120,14 +120,14 @@ impl Frame {
         })
     }
 
-    pub fn png(&self) -> Result<Vec<u8>, String> {
+    pub fn png(&self) -> Result<Vec<u8>> {
         png_rgba(self.width, self.height, &self.rgba)
     }
 
-    pub(crate) fn surface(&self, x: u32, y: u32) -> Result<Option<SurfacePoint<'_>>, String> {
+    pub(crate) fn surface(&self, x: u32, y: u32) -> Result<Option<SurfacePoint<'_>>> {
         let view = self.raster.view;
         if x >= view.width || y >= view.height {
-            return Err("pixel is outside the frame".into());
+            return Err(vre_core::Error::range("pixel is outside the frame"));
         }
         let hit = self.raster.hits[(y * view.width + x) as usize];
         if !hit.visible() {
@@ -149,16 +149,16 @@ impl Frame {
         &self,
         [x, y]: [u32; 2],
         offset: glam::Vec2,
-    ) -> Result<Option<SurfacePoint<'_>>, String> {
+    ) -> Result<Option<SurfacePoint<'_>>> {
         let Some(mut hit) = self.surface(x, y)? else {
             return Ok(None);
         };
         let view = self.raster.view;
         let nz = hit.normal.dot(view.eye);
         if nz.abs() < 0.1 {
-            return Err(format!(
+            return Err(vre_core::Error::precondition(format!(
                 "grazing surface at [{x}, {y}], change camera angle"
-            ));
+            )));
         }
         let lateral = (offset.x * view.right - offset.y * view.up) / view.scale;
         let dz = -lateral.dot(hit.normal) / nz;
@@ -168,7 +168,7 @@ impl Frame {
     }
 
     /// Pick the nearest triangle at the pixel center, relative to the upper left.
-    pub fn inspect(&self, x: u32, y: u32) -> Result<Value, String> {
+    pub fn inspect(&self, x: u32, y: u32) -> Result<Value> {
         let Some(hit) = self.surface(x, y)? else {
             return Ok(json!({"hit":false,"pixel":[x,y]}));
         };
@@ -258,10 +258,12 @@ fn diagnostic(raster: &Raster, mode: Mode, index: usize) -> [u8; 3] {
     }
 }
 
-pub(crate) fn validate_camera(camera: &Camera) -> Result<(), String> {
+pub(crate) fn validate_camera(camera: &Camera) -> Result<()> {
     let Camera { width, height, .. } = *camera;
     if !(1..=2048).contains(&width) || !(1..=2048).contains(&height) {
-        return Err("camera width and height must be 1..=2048".into());
+        return Err(vre_core::Error::range(
+            "camera width and height must be 1..=2048",
+        ));
     }
     if !camera.yaw.is_finite()
         || !(-90.0..=90.0).contains(&camera.pitch)
@@ -276,12 +278,14 @@ pub(crate) fn validate_camera(camera: &Camera) -> Result<(), String> {
     if !(-4.0..=4.0).contains(&camera.exposure_ev)
         || Vec3::from(camera.key_light).try_normalize().is_none()
     {
-        return Err("expected exposure_ev in [-4,4] and a finite nonzero key_light".into());
+        return Err(vre_core::Error::range(
+            "expected exposure_ev in [-4,4] and a finite nonzero key_light",
+        ));
     }
     Ok(())
 }
 
-pub fn render(scene: &Scene, camera: &Camera) -> Result<Frame, String> {
+pub fn render(scene: &Scene, camera: &Camera) -> Result<Frame> {
     validate_camera(camera)?;
     let Camera { width, height, .. } = *camera;
     let raster = Raster::new(scene, View::new(scene, camera)?)?;
@@ -316,7 +320,7 @@ pub fn render(scene: &Scene, camera: &Camera) -> Result<Frame, String> {
     })
 }
 
-pub(crate) fn png_rgba(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, String> {
+pub(crate) fn png_rgba(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     {
         let mut encoder = png::Encoder::new(&mut bytes, width, height);

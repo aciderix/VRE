@@ -1,11 +1,11 @@
 //! Map a pixel on a diagnostic capture back to an editable component.
+use vre_core::{Change, Document, Modifier, Result};
 mod inlay;
 pub use inlay::{Inlay, inlay};
 
 use crate::render::{Camera, Mode, render};
 use glam::Mat3;
 use serde_json::json;
-use vre_core::{Change, Document, Modifier};
 
 /// Propose a local sculpt layer along the picked triangle's world-space normal.
 /// Positive displacement raises the surface. The returned edit is unapplied.
@@ -15,7 +15,7 @@ pub fn stroke(
     pixel: [u32; 2],
     radius_m: f32,
     displacement_m: f32,
-) -> Result<Change, String> {
+) -> Result<Change> {
     if !radius_m.is_finite()
         || radius_m <= 0.
         || !displacement_m.is_finite()
@@ -36,7 +36,7 @@ pub fn stroke(
     )?;
     let hit = frame
         .surface(pixel[0], pixel[1])?
-        .ok_or("stroke misses the geometry")?;
+        .ok_or_else(|| vre_core::Error::precondition("stroke misses the geometry"))?;
     let world = doc.world_transform(hit.id)?;
     let inv = world.inverse();
     let center = inv.transform_point3(hit.point);
@@ -72,7 +72,9 @@ pub fn stroke(
     });
     let part = Box::new(node.clone());
     if preview.compile()? == scene {
-        return Err("stroke changes no vertices, check masks, enlarge radius or subdivide".into());
+        return Err(vre_core::Error::precondition(
+            "stroke changes no vertices, check masks, enlarge radius or subdivide",
+        ));
     }
     Ok(Change::Put { part })
 }
@@ -130,11 +132,13 @@ mod tests {
         assert!(
             stroke(doc, &camera, [0, 0], 1., 0.1)
                 .unwrap_err()
+                .message
                 .contains("misses")
         );
         assert!(
             stroke(doc, &camera, [32, 31], 0.001, 0.1)
                 .unwrap_err()
+                .message
                 .contains("no vertices")
         );
         assert!(stroke(doc, &camera, [31, 31], 0., 0.1).is_err());

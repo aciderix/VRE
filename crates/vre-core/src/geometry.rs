@@ -1,8 +1,8 @@
 //! VCL parametric solids and surfaces. Inputs are in metres, right-handed with +Y up.
 //! Each solid is an indexed, outward-wound mesh. Repetitions preserve the
 //! independent shells of their source instead of silently unioning them.
+use crate::{Error, Mesh, Result};
 
-use crate::Mesh;
 use glam::{Quat, Vec3};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -151,21 +151,22 @@ fn eight() -> u16 {
     8
 }
 
-fn positive(length: f32, field: &str) -> Result<(), String> {
+fn positive(length: f32, field: &str) -> Result<()> {
     if length > 0.0 && length <= MAX_COORDINATE {
         Ok(())
     } else {
-        Err(format!(
+        Err(Error::range(format!(
             "{field} must be positive and at most {MAX_COORDINATE} m"
         ))
+        .with_target(field))
     }
 }
 
-fn reserve(vertices: usize, triangles: usize, limit: usize) -> Result<Mesh, String> {
+fn reserve(vertices: usize, triangles: usize, limit: usize) -> Result<Mesh> {
     if triangles > limit {
-        return Err(format!(
+        return Err(Error::limit(format!(
             "shape exceeds budget of {MAX_TRIANGLES} triangles including repetitions"
-        ));
+        )));
     }
     Ok(Mesh {
         positions: Vec::with_capacity(vertices),
@@ -202,7 +203,7 @@ fn circle(mesh: &mut Mesh, segments: u32, radius: f32, z: f32, phase: f32) -> u3
 }
 
 /// Build and validate local geometry before it can enter the scene.
-pub fn build(shape: &Shape) -> Result<Mesh, String> {
+pub fn build(shape: &Shape) -> Result<Mesh> {
     let mesh = generate(shape, MAX_TRIANGLES, 0)?;
     for &p in &mesh.positions {
         if p.iter().any(|x| !x.is_finite() || x.abs() > MAX_COORDINATE) {
@@ -219,7 +220,7 @@ pub fn build(shape: &Shape) -> Result<Mesh, String> {
     Ok(mesh)
 }
 
-fn generate(shape: &Shape, limit: usize, nesting: usize) -> Result<Mesh, String> {
+fn generate(shape: &Shape, limit: usize, nesting: usize) -> Result<Mesh> {
     match shape {
         Shape::Volume {
             resolution,
@@ -231,7 +232,9 @@ fn generate(shape: &Shape, limit: usize, nesting: usize) -> Result<Mesh, String>
                 || indices.is_empty()
                 || indices.len() > limit
             {
-                return Err("surface requires 3..=450000 vertices and 1..=150000 triangles within the repetition budget".into());
+                return Err(Error::limit(
+                    "surface requires 3..=450000 vertices and 1..=150000 triangles within the repetition budget",
+                ));
             }
             if indices
                 .iter()
@@ -386,7 +389,7 @@ fn generate(shape: &Shape, limit: usize, nesting: usize) -> Result<Mesh, String>
             let n = usize::from(*count);
             let source = generate(motif, limit / n, nesting + 1)?;
             if source.positions.len() * n > MAX_VERTICES {
-                return Err("radial shape exceeds vertex budget".into());
+                return Err(Error::limit("radial shape exceeds vertex budget"));
             }
             let mut mesh = reserve(source.positions.len() * n, source.indices.len() * n, limit)?;
             let offset = Vec3::from_array(*offset);

@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read;
 use std::path::Path;
-use vre_core::{Project, write_atomic};
+use vre_core::{Error, Project, Result, write_atomic};
 
 const FILES: [&str; 9] = [
     "project.vre",
@@ -55,8 +55,8 @@ pub struct Manifest {
     pub sha256: BTreeMap<String, String>,
 }
 
-fn encode<T: Serialize>(v: &T) -> Result<Vec<u8>, String> {
-    serde_json::to_vec_pretty(v).map_err(|e| e.to_string())
+fn encode<T: Serialize>(v: &T) -> Result<Vec<u8>> {
+    serde_json::to_vec_pretty(v).map_err(|e| vre_core::Error::internal(e.to_string()))
 }
 
 /// Register the original, freeze two views and save the complete native history.
@@ -67,15 +67,21 @@ pub fn save(
     spec: &Registration,
     decision: &Decision,
     dir: &Path,
-) -> Result<Manifest, String> {
+) -> Result<Manifest> {
     if project.revision() != decision.revision {
-        return Err("stale checkpoint revision".into());
+        return Err(vre_core::Error::stale(
+            decision.revision,
+            project.revision(),
+        ));
     }
     if decision.note.trim().is_empty() || decision.note.len() > 2048 {
         return Err("checkpoint note must be 1..2048 bytes of nonblank text".into());
     }
     if dir.try_exists().map_err(|e| e.to_string())? {
-        return Err("checkpoint directory already exists".into());
+        return Err(
+            vre_core::Error::exists("checkpoint directory already exists")
+                .with_target(dir.display().to_string()),
+        );
     }
     let reference::Diagnostic {
         alignment,
@@ -89,7 +95,7 @@ pub fn save(
     let scene = project.scene()?;
     let snapshot = serde_json::to_vec(project).map_err(|e| e.to_string())?;
     if snapshot.len() > LIMIT {
-        return Err("project exceeds 32 MiB".into());
+        return Err(Error::limit("project exceeds 32 MiB"));
     }
     let second = render::render(&scene, &decision.secondary)?;
     if !second.silhouette().any(|v| v) {
@@ -124,39 +130,51 @@ pub fn save(
     Ok(manifest)
 }
 
-fn read_file(dir: &Path, name: &str, limit: usize) -> Result<Vec<u8>, String> {
+fn read_file(dir: &Path, name: &str, limit: usize) -> Result<Vec<u8>> {
     let path = dir.join(name);
     let meta =
         fs::symlink_metadata(&path).map_err(|e| format!("missing checkpoint file {name}: {e}"))?;
     if !meta.is_file() || meta.len() > limit as u64 {
-        return Err(format!("invalid checkpoint file {name}"));
+        return Err(
+            vre_core::Error::integrity(format!("invalid checkpoint file {name}")).with_target(name),
+        );
     }
     let mut bytes = Vec::new();
     fs::File::open(path)
         .and_then(|f| f.take(limit as u64 + 1).read_to_end(&mut bytes))
         .map_err(|e| e.to_string())?;
     if bytes.len() > limit {
-        return Err(format!("oversize checkpoint file {name}"));
+        return Err(
+            vre_core::Error::integrity(format!("oversize checkpoint file {name}"))
+                .with_target(name),
+        );
     }
     Ok(bytes)
 }
 
 /// Verify the stored bytes before exposing a restored project. Never resolve a
 /// path supplied by a manifest. Checksums detect corruption, not authorship.
-pub fn verify(dir: &Path) -> Result<(Project, Manifest), String> {
+pub fn verify(dir: &Path) -> Result<(Project, Manifest)> {
     let manifest: Manifest = serde_json::from_slice(&read_file(dir, "manifest.json", 64 * 1024)?)
         .map_err(|e| e.to_string())?;
     if manifest.version != 1 || manifest.sha256.len() != FILES.len() {
-        return Err("invalid or unsupported checkpoint manifest".into());
+        return Err(vre_core::Error::integrity(
+            "invalid or unsupported checkpoint manifest",
+        ));
     }
     let mut snapshot = Vec::new();
     for name in FILES {
         let bytes = read_file(dir, name, LIMIT)?;
         if manifest.sha256.get(name) != Some(&sha256(&bytes)) {
-            return Err(format!("checkpoint SHA-256 mismatch for {name}"));
+            return Err(
+                Error::integrity(format!("checkpoint SHA-256 mismatch for {name}"))
+                    .with_target(name),
+            );
         }
         if name == "decision.json" && bytes != encode(&manifest.decision)? {
-            return Err("checkpoint decision differs from the manifest".into());
+            return Err(vre_core::Error::integrity(
+                "checkpoint decision differs from the manifest",
+            ));
         }
         if name == "compare.json" {
             let settings: reference::Review =
@@ -165,7 +183,9 @@ pub fn verify(dir: &Path) -> Result<(Project, Manifest), String> {
                 || settings.asset.as_ref() != Some(&manifest.asset)
                 || settings.sha256.as_ref() != manifest.sha256.get("reference.png")
             {
-                return Err("checkpoint reference identity mismatch".into());
+                return Err(vre_core::Error::integrity(
+                    "checkpoint reference identity mismatch",
+                ));
             }
         }
         if name == "project.vre" {
@@ -174,7 +194,9 @@ pub fn verify(dir: &Path) -> Result<(Project, Manifest), String> {
     }
     let project = Project::from_bytes(&snapshot)?;
     if manifest.asset != project.document().id || manifest.decision.revision != project.revision() {
-        return Err("checkpoint asset or revision mismatch".into());
+        return Err(vre_core::Error::integrity(
+            "checkpoint asset or revision mismatch",
+        ));
     }
     Ok((project, manifest))
 }

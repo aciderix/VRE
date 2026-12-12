@@ -140,7 +140,7 @@ fn invalid_inputs_and_excessive_tessellation_fail_without_partial_mesh() {
         offset: [0.; 3],
         phase_degrees: 0.,
     };
-    assert!(build(&nested).unwrap_err().contains("budget"));
+    assert!(build(&nested).unwrap_err().message.contains("budget"));
 }
 
 #[test]

@@ -3,7 +3,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use vre_core::{Change, Document, Recipe};
+use vre_core::{Change, Document, Error, Recipe, Result};
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -70,7 +70,7 @@ impl Entry {
         }
     }
 
-    fn validate(&self) -> Result<(), String> {
+    fn validate(&self) -> Result<()> {
         let c = &self.card;
         if !valid_id(&self.project)
             || !valid_id(&c.id)
@@ -95,12 +95,12 @@ impl Entry {
             return Err("recipe entries require a part ID and recipe payload".into());
         }
         if serde_json::to_vec(self).map_err(|e| e.to_string())?.len() > 16384 {
-            return Err("entry exceeds 16 KiB".into());
+            return Err(Error::limit("entry exceeds 16 KiB"));
         }
         Ok(())
     }
 
-    fn changes(&self) -> Result<Vec<Change>, String> {
+    fn changes(&self) -> Result<Vec<Change>> {
         let Some(recipe) = &self.recipe else {
             return Ok(Vec::new());
         };
@@ -121,7 +121,7 @@ impl Entry {
 }
 
 impl Library {
-    fn validate(&self) -> Result<(), String> {
+    fn validate(&self) -> Result<()> {
         if self.version != 1 || self.entries.len() > 256 {
             return Err("expected library v1 with at most 256 entries".into());
         }
@@ -129,10 +129,16 @@ impl Library {
         for entry in &self.entries {
             entry.validate()?;
             if !ids.insert(&entry.card.id) {
-                return Err(format!("duplicate card ID {}", entry.card.id));
+                return Err(vre_core::Error::exists(format!(
+                    "duplicate card ID {}",
+                    entry.card.id
+                ))
+                .with_target(entry.card.id.clone()));
             }
             if entry.private_owner() != self.entries[0].private_owner() {
-                return Err("keep private notes for each project in a separate library".into());
+                return Err(vre_core::Error::precondition(
+                    "keep private notes for each project in a separate library",
+                ));
             }
         }
         Ok(())
@@ -141,7 +147,7 @@ impl Library {
 
 // Capture *only* control values used by the selected shape. The rest of the
 // document, including its private brief and reconstruction evidence, stays local.
-fn controls(value: &Value, doc: &Document, used: &mut BTreeMap<String, f32>) -> Result<(), String> {
+fn controls(value: &Value, doc: &Document, used: &mut BTreeMap<String, f32>) -> Result<()> {
     let key = value
         .as_str()
         .and_then(|s| s.strip_prefix('$'))
@@ -150,7 +156,7 @@ fn controls(value: &Value, doc: &Document, used: &mut BTreeMap<String, f32>) -> 
         let v = doc
             .parameters
             .get(key)
-            .ok_or_else(|| format!("unknown parameter {key}"))?;
+            .ok_or_else(|| vre_core::Error::not_found("parameter", key))?;
         used.insert(key.to_owned(), *v);
     } else {
         match value {
@@ -171,7 +177,7 @@ fn controls(value: &Value, doc: &Document, used: &mut BTreeMap<String, f32>) -> 
 }
 
 /// Append only after validating identity, scope, attribution and any recipe.
-pub fn remember(doc: &Document, library: &mut Library, card: Card) -> Result<(), String> {
+pub fn remember(doc: &Document, library: &mut Library, card: Card) -> Result<()> {
     let part = card
         .part
         .as_ref()
@@ -179,7 +185,7 @@ pub fn remember(doc: &Document, library: &mut Library, card: Card) -> Result<(),
             doc.parts
                 .iter()
                 .find(|p| &p.id == id)
-                .ok_or_else(|| format!("unknown source part {id}"))
+                .ok_or_else(|| vre_core::Error::not_found("source part", id))
         })
         .transpose()?;
     let recipe = if card.kind == Kind::Recipe {
@@ -213,7 +219,7 @@ pub fn remember(doc: &Document, library: &mut Library, card: Card) -> Result<(),
 
 /// Case-insensitive terms match across attribution, project, card and notes.
 /// Never apply a recalled change without the receiving project's own preview.
-pub fn recall(library: &Library, query: &str) -> Result<Value, String> {
+pub fn recall(library: &Library, query: &str) -> Result<Value> {
     library.validate()?;
     if query.trim().is_empty() || query.len() > 128 {
         return Err("expected a 1..128 byte search query".into());

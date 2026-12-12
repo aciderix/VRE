@@ -33,7 +33,8 @@ fn compared_edits_are_revision_bound_and_reversible() {
     assert_eq!(report["selected_trial"], 2);
     assert_eq!(report["selected_loss"], 0.);
     assert_eq!(report["selected_spaces"]["missing_foreground"]["count"], 0);
-    assert!(report["trials"][0]["error"].is_string());
+    assert!(report["trials"][0]["error"]["message"].is_string());
+    assert!(report["trials"][0]["error"]["code"].is_string());
     let bytes = result.sheet_png.unwrap();
     let reader = png::Decoder::new(bytes.as_slice()).read_info().unwrap();
     assert_eq!((reader.info().width, reader.info().height), (192, 128));
@@ -210,7 +211,8 @@ fn untrusted_or_unusable_correspondences_do_not_yield_a_camera() {
         register(&project, &bad, &spec).unwrap_err(),
         compare(&project, &bad, &spec.review, false).err().unwrap(),
     ] {
-        assert!(failure.contains("SHA-256"));
+        assert!(failure.message.contains("SHA-256"));
+        assert_eq!(failure.code, vre_core::ErrorCode::Integrity);
     }
     for i in 0..14 {
         let mut s = spec.clone();
@@ -258,6 +260,7 @@ fn checkpoint_validates_each_artifact_and_restores_history() {
     assert!(
         checkpoint::save(&project, &png, &spec, &decision, &dir)
             .unwrap_err()
+            .message
             .contains("stale")
     );
     decision.revision = 1;
@@ -275,7 +278,7 @@ fn checkpoint_validates_each_artifact_and_restores_history() {
         let path = dir.join(name);
         let original = std::fs::read(&path).unwrap();
         std::fs::write(&path, b"changed").unwrap();
-        assert!(checkpoint::verify(&dir).unwrap_err().contains(name));
+        assert!(checkpoint::verify(&dir).unwrap_err().message.contains(name));
         std::fs::write(&path, original).unwrap();
     }
     std::fs::remove_file(dir.join("manifest.json")).unwrap();

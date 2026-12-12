@@ -3,11 +3,11 @@ use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
 use std::path::PathBuf;
-use vre_core::Project;
+use vre_core::{Project, Result};
 
 pub(super) fn paths(
     args: impl IntoIterator<Item = OsString>,
-) -> Result<(Option<PathBuf>, Option<PathBuf>), String> {
+) -> Result<(Option<PathBuf>, Option<PathBuf>)> {
     let mut args = args.into_iter();
     let mut input = None;
     let mut recovery = None;
@@ -33,7 +33,7 @@ pub(super) struct Recovery {
 impl Recovery {
     /// Claim the path with exclusive creation. A crash during initialization
     /// leaves the source untouched and precedes any user edits.
-    pub fn start(path: PathBuf, project: &Project) -> Result<Self, String> {
+    pub fn start(path: PathBuf, project: &Project) -> Result<Self> {
         let bytes = serde_json::to_vec(project).map_err(|e| e.to_string())?;
         let mut file=fs::File::create_new(&path).map_err(|e|format!(
             "Cannot create recovery file {}: {e}. Open an earlier snapshot as PROJECT and choose a new --recovery path.",path.display()))?;
@@ -50,18 +50,21 @@ impl Recovery {
     /// On failure keep editing in memory and leave the last snapshot untouched.
     pub fn checkpoint(&mut self, old: &Project, new: &Project) {
         if self.failure.is_none() {
-            self.failure = self.replace(old, new).err();
+            self.failure = self.replace(old, new).err().map(|e| e.to_string());
         }
     }
 
-    fn replace(&self, old: &Project, new: &Project) -> Result<(), String> {
+    fn replace(&self, old: &Project, new: &Project) -> Result<()> {
         let meta = fs::symlink_metadata(&self.path).map_err(|e| e.to_string())?;
         let expected = serde_json::to_vec(old).map_err(|e| e.to_string())?;
         if !meta.is_file()
             || meta.len() != expected.len() as u64
             || fs::read(&self.path).map_err(|e| e.to_string())? != expected
         {
-            return Err("Recovery path changed outside Studio".into());
+            return Err(vre_core::Error::new(
+                vre_core::ErrorCode::Conflict,
+                "Recovery path changed outside Studio",
+            ));
         }
         new.save(&self.path)
     }

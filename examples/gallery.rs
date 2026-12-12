@@ -1,9 +1,9 @@
 //! Rebuild the five studio portraits and gallery from the actual editable sources.
 use std::path::Path;
 use vre::render::{Camera, Mode, gallery, render};
-use vre_core::{Project, read_json, write_atomic};
+use vre_core::{Project, Result, read_json, write_atomic};
 
-fn main() -> Result<(), String> {
+fn main() -> Result<()> {
     let directory = Path::new("docs/artwork");
     std::fs::create_dir_all(directory).map_err(|e| e.to_string())?;
     let mut scenes = Vec::new();

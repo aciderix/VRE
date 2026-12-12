@@ -1,7 +1,7 @@
 //! Strict, bounded single-frame PNG input and a matched diagnostic sheet.
 use super::{MAX_PNG_BYTES, Mask, Review};
 use crate::render::{self, Camera};
-use vre_core::Scene;
+use vre_core::{Error, Result, Scene};
 
 pub(super) struct Target {
     pub rgb: Vec<[u8; 3]>,
@@ -9,9 +9,9 @@ pub(super) struct Target {
 }
 
 impl Target {
-    pub fn read(png: &[u8], spec: &Review) -> Result<Self, String> {
+    pub fn read(png: &[u8], spec: &Review) -> Result<Self> {
         if png.len() > MAX_PNG_BYTES {
-            return Err("reference PNG exceeds 16 MiB".into());
+            return Err(Error::limit("reference PNG exceeds 16 MiB"));
         }
         let mut decoder = png::Decoder::new_with_limits(
             png,
@@ -84,7 +84,7 @@ pub(super) struct Picture {
 }
 
 impl Picture {
-    pub fn capture(scene: &Scene, camera: &Camera, mask: Mask) -> Result<Self, String> {
+    pub fn capture(scene: &Scene, camera: &Camera, mask: Mask) -> Result<Self> {
         let frame = render::render(scene, camera)?;
         let coverage = match mask {
             Mask::Frame => vec![true; frame.rgba.len() / 4],
@@ -120,7 +120,7 @@ pub(super) fn sheet(
     baseline: &Picture,
     chosen: &Picture,
     camera: &Camera,
-) -> Result<Vec<u8>, String> {
+) -> Result<Vec<u8>> {
     let w = camera.width as usize;
     let h = camera.height as usize;
     let mut pixels = vec![255; 16 * w * h];
@@ -189,7 +189,7 @@ pub(super) fn landmarks(
     target: &Target,
     frame: &render::Frame,
     alignment: &super::Alignment,
-) -> Result<Vec<u8>, String> {
+) -> Result<Vec<u8>> {
     let (w, h) = (frame.width as usize, frame.height as usize);
     let mut rgba = vec![255; 8 * w * h];
     for (i, pixel) in frame.rgba.as_chunks::<4>().0.iter().enumerate() {

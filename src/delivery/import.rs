@@ -1,11 +1,11 @@
 //! Strict round trip for VRE's static GLB profile. Re-encode the recovered
 //! scene before accepting it, so hidden transforms, unsupported channels or
 //! corrupt offsets cannot be silently ignored.
+use vre_core::{Document, Error, Material, Mesh, Part, Result, Scene};
 
 use super::{STRIDE, glb};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vre_core::{Document, Material, Mesh, Part, Scene};
 
 const PROFILE: &str = "expected a static GLB produced by this version of VRE";
 
@@ -40,7 +40,7 @@ struct View {
     size: usize,
 }
 
-fn chunk<'a>(input: &mut &'a [u8], tag: &[u8; 4]) -> Result<&'a [u8], String> {
+fn chunk<'a>(input: &mut &'a [u8], tag: &[u8; 4]) -> Result<&'a [u8]> {
     let (header, bytes) = input.split_at_checked(8).ok_or("truncated GLB header")?;
     if &header[4..] != tag {
         return Err(PROFILE.into());
@@ -51,10 +51,12 @@ fn chunk<'a>(input: &mut &'a [u8], tag: &[u8; 4]) -> Result<&'a [u8], String> {
     Ok(data)
 }
 
-fn read_mesh(bytes: &[u8], remaining: &mut usize) -> Result<Mesh, String> {
+fn read_mesh(bytes: &[u8], remaining: &mut usize) -> Result<Mesh> {
     const FACE: usize = 3 * STRIDE;
     if !bytes.len().is_multiple_of(FACE) || bytes.len() / FACE > 150_000 {
-        return Err("unsupported triangle data or part exceeds 150000 faces".into());
+        return Err(Error::limit(
+            "unsupported triangle data or part exceeds 150000 faces",
+        ));
     }
     let mut positions = Vec::new();
     let mut indices = Vec::new();
@@ -65,7 +67,9 @@ fn read_mesh(bytes: &[u8], remaining: &mut usize) -> Result<Mesh, String> {
                 |offset: usize| f32::from_le_bytes(vertex[offset..offset + 4].try_into().unwrap());
             let id = at(32);
             if !(0.0..*remaining as f32).contains(&id) || id.fract() != 0.0 {
-                return Err("invalid VRE source vertex or scene exceeds 500000 vertices".into());
+                return Err(Error::limit(
+                    "invalid VRE source vertex or scene exceeds 500000 vertices",
+                ));
             }
             let index = id as usize;
             if index >= positions.len() {
@@ -85,9 +89,9 @@ fn read_mesh(bytes: &[u8], remaining: &mut usize) -> Result<Mesh, String> {
 }
 
 impl Descriptor {
-    fn decode(self, mut binary: &[u8]) -> Result<Scene, String> {
+    fn decode(self, mut binary: &[u8]) -> Result<Scene> {
         if self.nodes.len() > 1024 || self.materials.len() > 256 {
-            return Err("too many GLB nodes or materials".into());
+            return Err(Error::limit("too many GLB nodes or materials"));
         }
         let mut parents = vec![None; self.nodes.len()];
         for node in &self.nodes {
@@ -147,7 +151,7 @@ impl Descriptor {
 
 /// Restore a new editable document with one static surface per delivered mesh.
 /// This profile intentionally has no external references, animation or scripts.
-pub fn import_glb(bytes: &[u8]) -> Result<Document, String> {
+pub fn import_glb(bytes: &[u8]) -> Result<Document> {
     if bytes.len() > 64 * 1024 * 1024 || bytes.get(..8) != Some(b"glTF\x02\0\0\0") {
         return Err("expected GLB 2.0, up to 64 MiB".into());
     }
@@ -161,7 +165,9 @@ pub fn import_glb(bytes: &[u8]) -> Result<Document, String> {
         serde_json::from_slice(json).map_err(|e| format!("{PROFILE}: {e}"))?;
     let scene = descriptor.decode(binary)?;
     if glb(&scene)? != bytes {
-        return Err(format!("{PROFILE}, file changed or corrupt"));
+        return Err(vre_core::Error::unsupported(format!(
+            "{PROFILE}, file changed or corrupt"
+        )));
     }
 
     let mut document = Document {

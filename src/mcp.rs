@@ -11,7 +11,7 @@ use vre::{
     render::{self, Camera},
     summary,
 };
-use vre_core::{Document, Project};
+use vre_core::{Document, Error, Project, Result};
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -179,8 +179,8 @@ fn tools(export: bool) -> Value {
     json!({"tools":list})
 }
 
-fn decode<T: serde::de::DeserializeOwned>(v: Value) -> Result<T, String> {
-    serde_json::from_value(v).map_err(|e| format!("invalid arguments: {e}"))
+fn decode<T: serde::de::DeserializeOwned>(v: Value) -> Result<T> {
+    serde_json::from_value(v).map_err(|e| Error::invalid(format!("invalid arguments: {e}")))
 }
 
 fn content(value: Value) -> Value {
@@ -192,11 +192,11 @@ struct Host<'a> {
     export: Option<&'a str>,
 }
 impl Host<'_> {
-    fn call(&self, name: &str, args: Value) -> Result<Value, String> {
+    fn call(&self, name: &str, args: Value) -> Result<Value> {
         let mut blocks = Vec::new();
         let data = if name == "create" {
             if self.project.try_exists().map_err(|e| e.to_string())? {
-                return Err("project already exists".into());
+                return Err(Error::exists("project already exists"));
             }
             let project = Project::new(decode(args)?)?;
             super::save(&project, self.project)?
@@ -304,10 +304,13 @@ impl Host<'_> {
                 "undo" | "redo" | "export_glb" => {
                     let AtRevision { revision } = decode(args)?;
                     if revision != project.revision() {
-                        return Err("stale revision".into());
+                        return Err(Error::stale(revision, project.revision()));
                     }
                     if name == "export_glb" {
-                        let path = self.export.ok_or("no GLB destination was configured")?;
+                        let path = self.export.ok_or_else(|| {
+                            Error::precondition("no GLB destination was configured")
+                                .with_hint("start the server as `vre mcp PROJECT OUTPUT.glb`")
+                        })?;
                         super::artifact(self.project, path, delivery::glb(&project.scene()?)?)?
                     } else {
                         if name == "undo" {
@@ -318,7 +321,7 @@ impl Host<'_> {
                         super::save(&project, self.project)?
                     }
                 }
-                _ => return Err(format!("unknown tool {name}")),
+                _ => return Err(Error::not_found("tool", name)),
             }
         };
         blocks.insert(0, content(data));
@@ -349,7 +352,7 @@ impl Host<'_> {
                     .as_str()
                     .ok_or((-32602, "missing tool name".into()))?;
                 Ok(self.call(name, args).unwrap_or_else(
-                    |e| json!({"isError":true,"content":[{"type":"text","text":e}]}),
+                    |e| json!({"isError":true,"content":[content(json!({"error": e}))]}),
                 ))
             }
             "resources/list" => Ok(json!({"resources":[
@@ -364,7 +367,7 @@ impl Host<'_> {
                     "vre://schema" => vre::schemas(),
                     "vre://source" => json!(
                         Project::load(self.project)
-                            .map_err(|e| (-32002, e))?
+                            .map_err(|e| (-32002, e.message))?
                             .document()
                     ),
                     _ => return Err((-32002, "unknown resource".into())),
@@ -405,7 +408,7 @@ fn failure(id: Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})
 }
 
-pub fn serve(project: &Path, export: Option<&str>) -> Result<(), String> {
+pub fn serve(project: &Path, export: Option<&str>) -> Result<()> {
     let host = Host { project, export };
     let mut input = std::io::stdin().lock();
     let mut output = std::io::stdout().lock();
@@ -422,7 +425,7 @@ pub fn serve(project: &Path, export: Option<&str>) -> Result<(), String> {
             break;
         }
         if n as u64 > LIMIT {
-            return Err("MCP request exceeds 8 MiB".into());
+            return Err(Error::limit("MCP request exceeds 8 MiB"));
         }
         if let Some(response) = host.respond(&line) {
             writeln!(output, "{response}")

@@ -184,6 +184,7 @@ fn volume_rejects_bad_brushes_empty_results_and_excessive_work() {
     assert!(
         volume::mesh(16, &[brush], 100)
             .unwrap_err()
+            .message
             .contains("triangle budget")
     );
 }

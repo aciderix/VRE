@@ -64,8 +64,20 @@ fn compare_branches_preserves_input_order_and_replays_a_selection() {
         variants[0]["compared_to_base"],
         json!({"silhouette_pixels":0,"component_swap_pixels":0})
     );
-    assert!(variants[1]["error"].as_str().unwrap().contains("scale"));
-    assert!(variants[4]["error"].as_str().unwrap().contains("unknown"));
+    assert!(
+        variants[1]["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("scale")
+    );
+    assert_eq!(variants[1]["error"]["code"], "out_of_range");
+    assert!(
+        variants[4]["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("unknown")
+    );
+    assert_eq!(variants[4]["error"]["code"], "not_found");
     assert!(
         variants[2]["compared_to_base"]["silhouette_pixels"]
             .as_u64()

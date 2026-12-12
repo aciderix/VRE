@@ -3,7 +3,7 @@
 //! flat face. Only shadow visibility needs to be evaluated per pixel.
 use super::{Camera, Mode, Raster, View, rgb};
 use glam::Vec3;
-use vre_core::{Material, Scene};
+use vre_core::{Material, Result, Scene};
 
 pub(super) struct Studio {
     faces: Vec<Lighting>,
@@ -61,7 +61,7 @@ impl Lighting {
 }
 
 impl Studio {
-    pub fn new(scene: &Scene, raster: &Raster, mode: Mode) -> Result<Self, String> {
+    pub fn new(scene: &Scene, raster: &Raster, mode: Mode) -> Result<Self> {
         let view = raster.view;
         let clay = mode == Mode::Clay;
         let key = Vec3::new(-0.49, 0.62, 0.66).normalize();

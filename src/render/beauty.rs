@@ -3,7 +3,7 @@
 //! injected into the editable scene or its export.
 use super::{Camera, Raster, View, crystal::Crystal, rgb};
 use glam::{Vec2, Vec3, Vec4};
-use vre_core::{Material, Scene};
+use vre_core::{Material, Result, Scene};
 
 struct Finish<'a> {
     base: Vec3,
@@ -22,7 +22,7 @@ struct Rig<'a> {
 }
 
 impl<'a> Rig<'a> {
-    fn new(scene: &'a Scene, view: View, settings: &Camera) -> Result<Self, String> {
+    fn new(scene: &'a Scene, view: View, settings: &Camera) -> Result<Self> {
         let key = Vec3::from(settings.key_light).normalize();
         let direction = view.to_world(key);
         let resolution = (2 * view.width.max(view.height)).clamp(128, 2048);
@@ -308,11 +308,7 @@ fn display(value: Vec3) -> [u8; 3] {
     rgb(tone.clamp(Vec3::ZERO, Vec3::ONE).powf(1. / 2.2))
 }
 
-pub(super) fn capture(
-    scene: &Scene,
-    center: &Raster,
-    settings: &Camera,
-) -> Result<Vec<u8>, String> {
+pub(super) fn capture(scene: &Scene, center: &Raster, settings: &Camera) -> Result<Vec<u8>> {
     let rig = Rig::new(scene, center.view, settings)?;
     // Premultiplied linear radiance in xyz, total sample weight in w.
     let mut sum = vec![Vec4::ZERO; center.hits.len()];

@@ -2,9 +2,9 @@
 //! preserving the exact pixel identities of single-frame diagnostics.
 use super::{Camera, Mode, png_rgba, render};
 use glam::Vec3;
-use vre_core::Scene;
+use vre_core::{Result, Scene};
 
-fn sheet(items: &[(&Scene, Camera)], columns: usize) -> Result<(Vec<u8>, Vec<Camera>), String> {
+fn sheet(items: &[(&Scene, Camera)], columns: usize) -> Result<(Vec<u8>, Vec<Camera>)> {
     let tile = 384;
     let width = columns * tile;
     let height = items.len().div_ceil(columns) * tile;
@@ -41,7 +41,7 @@ fn sheet(items: &[(&Scene, Camera)], columns: usize) -> Result<(Vec<u8>, Vec<Cam
 
 /// Twelve orthographic captures. Either four modes at three angles or a
 /// horizontal orbit at constant magnification with the object centered.
-pub fn contact_sheet(scene: &Scene, orbit: bool) -> Result<(Vec<u8>, Vec<Camera>), String> {
+pub fn contact_sheet(scene: &Scene, orbit: bool) -> Result<(Vec<u8>, Vec<Camera>)> {
     let mut views = Vec::new();
     if orbit {
         let vertices = || {
@@ -88,7 +88,7 @@ pub fn contact_sheet(scene: &Scene, orbit: bool) -> Result<(Vec<u8>, Vec<Camera>
 }
 
 /// Render one row of one to eight scenes from the supplied cameras.
-pub fn gallery(scenes: &[(&Scene, Camera)]) -> Result<Vec<u8>, String> {
+pub fn gallery(scenes: &[(&Scene, Camera)]) -> Result<Vec<u8>> {
     if !(1..=8).contains(&scenes.len()) {
         return Err("select 1..8 scenes".into());
     }

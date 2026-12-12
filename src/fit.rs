@@ -3,7 +3,7 @@ use crate::render::{Camera, Frame, Mode, render};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use vre_core::{Change, Document};
+use vre_core::{Change, Document, Result, err};
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -20,7 +20,7 @@ pub struct Goal {
 }
 
 impl Goal {
-    fn mask(&self) -> Result<Vec<bool>, String> {
+    fn mask(&self) -> Result<Vec<bool>> {
         let Camera { width, height, .. } = self.camera;
         if !(16..=256).contains(&width) || !(16..=256).contains(&height) {
             return Err("fit camera must specify width and height in 16..=256".into());
@@ -52,14 +52,12 @@ impl Goal {
         Ok(mask)
     }
 
-    fn frame(&self, doc: &Document, camera: &Camera) -> Result<Frame, String> {
+    fn frame(&self, doc: &Document, camera: &Camera) -> Result<Frame> {
         let mut scene = doc.compile()?;
         if let Some(id) = &self.part {
             scene.parts.retain(|p| p.id == *id && p.mesh.is_some());
             if scene.parts.is_empty() {
-                return Err(format!(
-                    "expected a part with geometry, found none for {id}"
-                ));
+                return Err(err!("expected a part with geometry, found none for {id}"));
             }
         }
         render(&scene, camera)
@@ -77,11 +75,11 @@ fn intersection_over_union(frame: &Frame, target: &[bool]) -> f64 {
 
 /// Propose a reversible operation. No mutations, file writes or model calls.
 /// Coarse-to-fine sampling handles discontinuities and invalid candidate meshes.
-pub fn solve(doc: &Document, goal: &Goal) -> Result<Value, String> {
+pub fn solve(doc: &Document, goal: &Goal) -> Result<Value> {
     let &initial = doc
         .parameters
         .get(&goal.key)
-        .ok_or_else(|| format!("unknown parameter {}", goal.key))?;
+        .ok_or_else(|| vre_core::Error::not_found("parameter", &goal.key))?;
     let [low, high] = goal.bounds;
     if !(high - low).is_finite() || low >= high || !(low..=high).contains(&initial) {
         return Err("fit requires finite increasing bounds containing the starting value".into());

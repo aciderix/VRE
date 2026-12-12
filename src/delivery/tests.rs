@@ -177,7 +177,12 @@ fn bake_rejects_bad_requests_before_tracing() {
         assert!(bake_ao(&scene, 256, bad).is_err())
     }
     scene.parts[1].mesh.as_mut().unwrap().indices = vec![[0, 1, 2]; 16_385];
-    assert!(bake_ao(&scene, 256, 0.1).unwrap_err().contains("2 pixels"));
+    assert!(
+        bake_ao(&scene, 256, 0.1)
+            .unwrap_err()
+            .message
+            .contains("2 pixels")
+    );
     scene.parts[1].mesh = None;
     assert!(bake_ao(&scene, 512, 0.1).is_err());
 }

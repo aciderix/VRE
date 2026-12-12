@@ -8,7 +8,7 @@ use glam::{Mat3, Mat4, Vec3};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use vre_core::{Change, Project, geometry};
+use vre_core::{Change, Error, Project, Result, geometry};
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -40,7 +40,7 @@ fn segment(
     b: [u32; 2],
     spec: &Inlay,
     budget: &mut usize,
-) -> Result<Vec<Vec3>, String> {
+) -> Result<Vec<Vec3>> {
     let [start, end] = [a, b].map(|p| glam::UVec2::from_array(p).as_ivec2());
     let delta = end - start;
     let steps = delta.abs();
@@ -51,7 +51,7 @@ fn segment(
     loop {
         *budget = budget
             .checked_sub(1)
-            .ok_or("inlay exceeds 4096 pixel visits")?;
+            .ok_or_else(|| vre_core::Error::limit("inlay exceeds 4096 pixel visits"))?;
         let crossed = (tile - start).abs();
         // Compare rational exit times using exact integer cross products.
         // Frame dimensions are already bounded to 2048.
@@ -78,13 +78,16 @@ fn segment(
             .projected_surface(pixel, offset)?
             .ok_or_else(|| format!("inlay misses the surface at {pixel:?}"))?;
         if hit.id != spec.target {
-            return Err(format!(
+            return Err(vre_core::Error::precondition(format!(
                 "inlay expected {} at {pixel:?}, found {}",
                 spec.target, hit.id
-            ));
+            ))
+            .with_target(hit.id));
         }
         if depth.is_some_and(|last| (hit.depth - last).abs() > spec.max_depth_step_m) {
-            return Err(format!("inlay crosses a depth discontinuity at {pixel:?}"));
+            return Err(vre_core::Error::precondition(format!(
+                "inlay crosses a depth discontinuity at {pixel:?}"
+            )));
         }
         depth = Some(hit.depth);
         samples.push(hit.point);
@@ -104,13 +107,15 @@ fn segment(
 
 // Retain each authored corner and insert points only where a chord would
 // depart from the sampled surface by more than one tenth of the wire radius.
-fn simplify(samples: &[Vec3], radius: f32, path: &mut Vec<Vec3>) -> Result<(), String> {
+fn simplify(samples: &[Vec3], radius: f32, path: &mut Vec<Vec3>) -> Result<()> {
     let mut spans = vec![(0, samples.len() - 1)];
     while let Some((i, j)) = spans.pop() {
         let chord = samples[j] - samples[i];
         let length2 = chord.length_squared();
         if !(length2 > 0. && length2.is_finite()) {
-            return Err("unresolvable inlay segment, change the camera or pixel path".into());
+            return Err(vre_core::Error::precondition(
+                "unresolvable inlay segment, change the camera or pixel path",
+            ));
         }
         let mut split = None;
         let mut worst = (radius * 0.1).powi(2);
@@ -128,14 +133,14 @@ fn simplify(samples: &[Vec3], radius: f32, path: &mut Vec<Vec3>) -> Result<(), S
         } else {
             path.push(samples[j]);
             if path.len() > 2048 {
-                return Err("inlay path exceeds 2048 sweep points".into());
+                return Err(Error::limit("inlay path exceeds 2048 sweep points"));
             }
         }
     }
     Ok(())
 }
 
-fn shape(world: Mat4, points: &[Vec3], radius: f32) -> Result<geometry::Shape, String> {
+fn shape(world: Mat4, points: &[Vec3], radius: f32) -> Result<geometry::Shape> {
     let inverse = world.inverse();
     if !inverse.is_finite() {
         return Err("inlay target transform cannot be inverted".into());
@@ -176,13 +181,13 @@ fn shape(world: Mat4, points: &[Vec3], radius: f32) -> Result<geometry::Shape, S
 
 /// Propose one revision-bound addition. The project is untouched on success
 /// and on failure. Sampling stops at the first missed or occluded pixel.
-pub fn inlay(project: &Project, spec: &Inlay) -> Result<Edit, String> {
+pub fn inlay(project: &Project, spec: &Inlay) -> Result<Edit> {
     let doc = project.document();
     if spec.id == doc.id || doc.parts.iter().any(|p| p.id == spec.id) {
-        return Err("inlay needs an unused part ID".into());
+        return Err(vre_core::Error::exists("inlay needs an unused part ID").with_target(&spec.id));
     }
     if !doc.materials.contains_key(&spec.material) {
-        return Err(format!("unknown inlay material {}", spec.material));
+        return Err(vre_core::Error::not_found("inlay material", &spec.material));
     }
     let world = doc.world_transform(&spec.target)?;
     if ![spec.radius_m, spec.max_depth_step_m]
@@ -299,10 +304,20 @@ mod tests {
         for p in path {
             assert!((p[2].as_f64().unwrap() - 0.1).abs() < 1e-5);
         }
-        assert!(inlay(&project, &spec).unwrap_err().contains("unused"));
+        assert!(
+            inlay(&project, &spec)
+                .unwrap_err()
+                .message
+                .contains("unused")
+        );
         project.undo().unwrap();
         assert_eq!(project.scene().unwrap(), before);
-        assert!(edit.commit(&mut project).unwrap_err().contains("stale"));
+        assert!(
+            edit.commit(&mut project)
+                .unwrap_err()
+                .message
+                .contains("stale")
+        );
     }
 
     #[test]
@@ -334,7 +349,12 @@ mod tests {
             "id":"clip","name":"Clip","position":[-0.552,0.264,0.2],
             "shape":{"kind":"extrude","depth":0.1,"profile":[[-0.01,-0.01],[0.01,-0.01],[0.01,0.01],[-0.01,0.01]]}
         })));
-        assert!(inlay(&project, &spec).unwrap_err().contains("found clip"));
+        assert!(
+            inlay(&project, &spec)
+                .unwrap_err()
+                .message
+                .contains("found clip")
+        );
         assert_eq!(project.revision(), 0);
     }
 
@@ -347,6 +367,7 @@ mod tests {
         assert!(
             inlay(&project, &spec)
                 .unwrap_err()
+                .message
                 .contains("4096 pixel visits")
         );
         assert_eq!(project.revision(), 0);
@@ -361,7 +382,12 @@ mod tests {
             "indices":[[0,1,2],[0,2,3],[4,5,6],[4,6,7]]
         }));
         let stepped = Project::new(doc).unwrap();
-        assert!(inlay(&stepped, &spec).unwrap_err().contains("depth"));
+        assert!(
+            inlay(&stepped, &spec)
+                .unwrap_err()
+                .message
+                .contains("depth")
+        );
         for bad in [
             vec![],
             vec![[18, 34], [18, 34]],

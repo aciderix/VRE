@@ -1,4 +1,5 @@
 use super::{MAX_COORDINATE, Mesh, bridge, positive, profile, reserve};
+use crate::{Result, err};
 use glam::{Quat, Vec3};
 use std::f32::consts::TAU;
 
@@ -37,15 +38,15 @@ fn interpolate(path: &[[f32; 3]], subdivisions: usize, closed: bool) -> Vec<Vec3
     points
 }
 
-fn unit(v: Vec3) -> Result<Vec3, String> {
+fn unit(v: Vec3) -> Result<Vec3> {
     v.try_normalize()
         .ok_or_else(|| "sweep needs distinct points and a continuous path direction".into())
 }
 
-fn sample_count(path: &[[f32; 3]], subdivisions: u16, closed: bool) -> Result<usize, String> {
+fn sample_count(path: &[[f32; 3]], subdivisions: u16, closed: bool) -> Result<usize> {
     let min = if closed { 3 } else { 2 };
     if !(min..=2048).contains(&path.len()) || !(1..=64).contains(&subdivisions) {
-        return Err(format!(
+        return Err(err!(
             "sweep needs {min}..=2048 points and 1..=64 subdivisions"
         ));
     }
@@ -70,7 +71,7 @@ fn frames(
     closed: bool,
     section: Option<(Vec3, usize)>,
     mut emit: impl FnMut(usize, Vec3, Vec3, f32, f32),
-) -> Result<(), String> {
+) -> Result<()> {
     let count = pts.len();
     let mut tangents = Vec::with_capacity(count);
     let mut distances = Vec::with_capacity(count);
@@ -148,7 +149,7 @@ pub(super) fn polygon(
     subdivisions: u16,
     closed: bool,
     limit: usize,
-) -> Result<Mesh, String> {
+) -> Result<Mesh> {
     let count = sample_count(path, subdivisions, closed)?;
     let outline = profile::contour(profile)?;
     let n = outline.len();
@@ -195,7 +196,7 @@ pub(super) fn tube(
     subdivisions: u16,
     closed: bool,
     limit: usize,
-) -> Result<Mesh, String> {
+) -> Result<Mesh> {
     positive(radius, "radius")?;
     if closed && end_radius.is_some() {
         return Err("end_radius is only valid for open paths".into());

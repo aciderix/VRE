@@ -6,7 +6,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::{BTreeMap, HashSet};
-use vre_core::Document;
+use vre_core::{Document, Result, err};
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -68,7 +68,7 @@ fn positive(value: f64) -> bool {
 }
 
 impl View {
-    fn validate(&self, regions: usize) -> Result<(), String> {
+    fn validate(&self, regions: usize) -> Result<()> {
         let w = self.depth.first().map_or(0, Vec::len);
         let h = self.depth.len();
         if w < 2
@@ -78,7 +78,7 @@ impl View {
             || self.depth.iter().any(|row| row.len() != w)
             || self.mask.iter().any(|row| row.len() != w)
         {
-            return Err(format!(
+            return Err(err!(
                 "{}: expected matching rectangular depth and mask, 2x2 minimum and 16384 pixels maximum",
                 self.id
             ));
@@ -86,7 +86,7 @@ impl View {
         if self.mask.iter().flatten().any(|&i| i as usize > regions)
             || !self.depth.iter().flatten().flatten().copied().all(positive)
         {
-            return Err(format!(
+            return Err(err!(
                 "{}: invalid mask label or non-positive depth",
                 self.id
             ));
@@ -101,10 +101,7 @@ impl View {
             || !orientation.is_finite()
             || !orientation.is_normalized()
         {
-            return Err(format!(
-                "{}: invalid pinhole camera or orientation",
-                self.id
-            ));
+            return Err(err!("{}: invalid pinhole camera or orientation", self.id));
         }
         Ok(())
     }
@@ -163,7 +160,7 @@ struct Patch {
 }
 
 impl Capture {
-    fn validate(&self) -> Result<f64, String> {
+    fn validate(&self) -> Result<f64> {
         if self.version != 1
             || self.adapter.trim().is_empty()
             || !(1..=8).contains(&self.views.len())
@@ -219,7 +216,7 @@ impl Capture {
         Some(sample)
     }
 
-    fn patches(&self, scale: f64) -> Result<Vec<Patch>, String> {
+    fn patches(&self, scale: f64) -> Result<Vec<Patch>> {
         let anchor = &self.views[0];
         let (w, h) = (anchor.mask[0].len(), anchor.mask.len());
         let masks: Vec<_> = anchor.mask.iter().flatten().copied().collect();
@@ -281,10 +278,11 @@ impl Capture {
         }
         for (i, view) in self.views.iter().enumerate().skip(1) {
             if used_views & (1 << i) == 0 {
-                return Err(format!(
+                return Err(vre_core::Error::precondition(format!(
                     "{}: insufficient overlap; check camera poses, scale, masks and depth tolerance",
                     view.id
-                ));
+                ))
+                .with_target(view.id.clone()));
             }
         }
         Ok(patches)
@@ -293,7 +291,7 @@ impl Capture {
 
 /// Convert camera observations to an editable document. This pure operation
 /// retains the input evidence and never writes to the original source images.
-pub fn reconstruct(input: &Capture) -> Result<Document, String> {
+pub fn reconstruct(input: &Capture) -> Result<Document> {
     let scale = input.validate()?;
     let patches = input.patches(scale)?;
     let mut materials = BTreeMap::new();
@@ -303,9 +301,10 @@ pub fn reconstruct(input: &Capture) -> Result<Document, String> {
     for (region, patch) in input.regions.iter().zip(patches) {
         let id = &region.id;
         if patch.triangles.is_empty() {
-            return Err(format!(
+            return Err(vre_core::Error::precondition(format!(
                 "{id}: no connected surface in anchor view; check mask coverage, missing depths or discontinuities"
-            ));
+            ))
+            .with_target(id.to_string()));
         }
         let offset = format!("offset_{id}");
         parameters.insert(offset.clone(), 0.0);
@@ -432,7 +431,12 @@ mod tests {
         input.scale = Scale::Relative {
             display_meters_per_unit: 0.1,
         };
-        assert!(reconstruct(&input).unwrap_err().contains("calibrate"));
+        assert!(
+            reconstruct(&input)
+                .unwrap_err()
+                .message
+                .contains("calibrate")
+        );
         input.views.truncate(1);
         let document = reconstruct(&input).unwrap();
         let info = document.provenance.unwrap();
@@ -470,6 +474,7 @@ mod tests {
         assert!(
             reconstruct(&input)
                 .unwrap_err()
+                .message
                 .contains("insufficient overlap")
         );
         input.views.truncate(1);
@@ -482,6 +487,11 @@ mod tests {
         input.views[0].depth[0][0] = Some(-1.);
         assert!(reconstruct(&input).is_err());
         input.views[0].depth[0].pop();
-        assert!(reconstruct(&input).unwrap_err().contains("rectangular"));
+        assert!(
+            reconstruct(&input)
+                .unwrap_err()
+                .message
+                .contains("rectangular")
+        );
     }
 }

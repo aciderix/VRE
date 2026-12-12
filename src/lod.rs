@@ -2,11 +2,11 @@
 //! Keep authored silhouettes, repetition counts, recipe references and controls.
 use serde_json::Value;
 use std::collections::BTreeSet;
-use vre_core::Document;
+use vre_core::{Document, Result};
 
 /// Ratio is the target fraction of triangles retained, strictly between 0 and 1.
 /// Fixed geometry and minimum counts can keep the result above the target.
-pub fn lod(doc: &Document, ratio: f32) -> Result<Document, String> {
+pub fn lod(doc: &Document, ratio: f32) -> Result<Document> {
     if !(ratio > 0. && ratio < 1.) {
         return Err("LOD ratio must be a finite fraction between 0 and 1, exclusive".into());
     }
@@ -24,7 +24,11 @@ pub fn lod(doc: &Document, ratio: f32) -> Result<Document, String> {
             if !visited.insert(id.to_owned()) {
                 break;
             }
-            let source = &doc.recipes.get(id).ok_or("missing recipe")?.shape;
+            let source = &doc
+                .recipes
+                .get(id)
+                .ok_or_else(|| vre_core::Error::not_found("recipe", id))?
+                .shape;
             call = source.get("recipe").and_then(Value::as_str);
         }
         reduce(shape, ratio);
@@ -36,14 +40,14 @@ pub fn lod(doc: &Document, ratio: f32) -> Result<Document, String> {
     }
     let after = triangles(&derived)?;
     if after >= before {
-        return Err(format!(
+        return Err(vre_core::Error::precondition(format!(
             "LOD produced no triangle reduction ({before} to {after})"
-        ));
+        )));
     }
     Ok(derived)
 }
 
-fn triangles(doc: &Document) -> Result<usize, String> {
+fn triangles(doc: &Document) -> Result<usize> {
     Ok(doc
         .compile()?
         .parts
@@ -168,11 +172,12 @@ mod tests {
             "parts":[{"id":"base","name":"Base","shape":{"kind":"extrude","depth":1.,"profile":[[0.,0.],[1.,0.],[1.,1.]]}}]
         })).unwrap();
         for r in [f32::NAN, f32::INFINITY, 0., 1., -0.1, 2.] {
-            assert!(lod(&doc, r).unwrap_err().contains("ratio"));
+            assert!(lod(&doc, r).unwrap_err().message.contains("ratio"));
         }
         assert!(
             lod(&doc, 0.1)
                 .unwrap_err()
+                .message
                 .contains("no triangle reduction")
         );
     }

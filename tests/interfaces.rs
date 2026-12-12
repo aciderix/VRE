@@ -54,12 +54,20 @@ fn cli_preserves_artifacts_on_error_and_undo() {
         cli(&["apply", path, "examples/refine.json"], true)["revision"],
         1
     );
+    let stale = cli(&["apply", path, "examples/refine.json"], false);
     assert!(
-        cli(&["apply", path, "examples/refine.json"], false)["error"]
+        stale["error"]["message"]
             .as_str()
             .unwrap()
             .contains("stale")
     );
+    assert_eq!(stale["error"]["code"], "stale_revision");
+    assert_eq!(stale["error"]["details"]["current"], 1);
+    assert_eq!(
+        cli(&["demo", path], false)["error"]["code"],
+        "already_exists"
+    );
+    assert_eq!(cli(&["bogus"], false)["error"]["code"], "invalid_input");
     assert_eq!(cli(&["undo", path], true)["can_redo"], true);
     assert_eq!(cli(&["redo", path], true)["revision"], 3);
     let result = cli(&["pick", path, "384", "344"], true);
@@ -206,7 +214,7 @@ fn review_tools_do_not_overwrite_project_or_reference() {
     assert!(report["proposed_edit"].is_null());
     for destination in [src, png, json] {
         assert!(
-            cli(&["compare", src, png, json, destination], false)["error"]
+            cli(&["compare", src, png, json, destination], false)["error"]["message"]
                 .as_str()
                 .unwrap()
                 .contains("overwrite")
@@ -260,7 +268,7 @@ fn cli_registration_and_restore_preserve_existing_inputs() {
     assert_eq!(result["revision"], 0);
     for dest in [src, image, path] {
         assert!(
-            cli(&["register", src, image, path, dest], false)["error"]
+            cli(&["register", src, image, path, dest], false)["error"]["message"]
                 .as_str()
                 .unwrap()
                 .contains("overwrite")
@@ -290,7 +298,7 @@ fn cli_registration_and_restore_preserve_existing_inputs() {
     std::fs::remove_file(&backup).unwrap();
     std::fs::write(folder.join("reference.png"), b"corrupt").unwrap();
     assert!(
-        cli(&["restore", dest, restored], false)["error"]
+        cli(&["restore", dest, restored], false)["error"]["message"]
             .as_str()
             .unwrap()
             .contains("SHA-256")

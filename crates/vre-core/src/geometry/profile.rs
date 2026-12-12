@@ -1,4 +1,5 @@
 use super::{MAX_COORDINATE, Mesh, bridge, circle, positive, reserve};
+use crate::Result;
 use glam::DVec2;
 
 fn orientation(a: DVec2, b: DVec2, p: DVec2) -> f64 {
@@ -14,7 +15,7 @@ fn intersects(a: DVec2, b: DVec2, c: DVec2, d: DVec2) -> bool {
 
 /// Work in f64 for predicates on supplied f32 vertices. A repeated closing
 /// point would introduce a zero-length edge, so closure is always implicit.
-pub(super) fn contour(input: &[[f32; 2]]) -> Result<Vec<DVec2>, String> {
+pub(super) fn contour(input: &[[f32; 2]]) -> Result<Vec<DVec2>> {
     let n = input.len();
     if !(3..=256).contains(&n) {
         return Err("profile requires 3..=256 points".into());
@@ -49,7 +50,7 @@ pub(super) fn contour(input: &[[f32; 2]]) -> Result<Vec<DVec2>, String> {
     Ok(pts)
 }
 
-pub(super) fn extrude(profile: &[[f32; 2]], depth: f32, limit: usize) -> Result<Mesh, String> {
+pub(super) fn extrude(profile: &[[f32; 2]], depth: f32, limit: usize) -> Result<Mesh> {
     positive(depth, "depth")?;
     let pts = contour(profile)?;
     let n = pts.len();
@@ -65,7 +66,7 @@ pub(super) fn extrude(profile: &[[f32; 2]], depth: f32, limit: usize) -> Result<
     Ok(mesh)
 }
 
-pub(super) fn cap(mesh: &mut Mesh, pts: &[DVec2], top: u32) -> Result<(), String> {
+pub(super) fn cap(mesh: &mut Mesh, pts: &[DVec2], top: u32) -> Result<()> {
     let n = pts.len();
     // Clip ears of the polygon. An ear whose diagonal passes through
     // another vertex must be skipped to keep both caps fully triangulated.
@@ -98,12 +99,7 @@ pub(super) fn cap(mesh: &mut Mesh, pts: &[DVec2], top: u32) -> Result<(), String
     Ok(())
 }
 
-pub(super) fn bevel(
-    profile: &[[f32; 2]],
-    depth: f32,
-    width: f32,
-    limit: usize,
-) -> Result<Mesh, String> {
+pub(super) fn bevel(profile: &[[f32; 2]], depth: f32, width: f32, limit: usize) -> Result<Mesh> {
     positive(depth, "depth")?;
     positive(width, "width")?;
     if width > depth * 0.5 {
@@ -149,7 +145,7 @@ pub(super) fn bevel(
     Ok(mesh)
 }
 
-pub(super) fn lathe(profile: &[[f32; 2]], n: u32, limit: usize) -> Result<Mesh, String> {
+pub(super) fn lathe(profile: &[[f32; 2]], n: u32, limit: usize) -> Result<Mesh> {
     if !(3..=1024).contains(&n) {
         return Err("lathe segments must be in 3..=1024".into());
     }

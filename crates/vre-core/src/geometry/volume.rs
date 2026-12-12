@@ -1,5 +1,6 @@
 //! Ordered sculpt strokes. The project keeps the analytic field, so rebuilding
 //! at a different resolution never resamples a previously tessellated mesh.
+use crate::Result;
 
 use super::{MAX_COORDINATE, Mesh, reserve};
 use glam::{EulerRot, Mat3, Vec3};
@@ -31,7 +32,7 @@ struct Brush {
 }
 
 impl Brush {
-    fn new(stroke: &Ellipsoid) -> Result<Self, String> {
+    fn new(stroke: &Ellipsoid) -> Result<Self> {
         let center = Vec3::from_array(stroke.center);
         let radii = Vec3::from_array(stroke.radii);
         if !center.is_finite()
@@ -141,7 +142,7 @@ impl Contour {
     }
 }
 
-pub(super) fn mesh(resolution: u16, strokes: &[Ellipsoid], limit: usize) -> Result<Mesh, String> {
+pub(super) fn mesh(resolution: u16, strokes: &[Ellipsoid], limit: usize) -> Result<Mesh> {
     if !(8..=64).contains(&resolution) || !(1..=32).contains(&strokes.len()) || strokes[0].subtract
     {
         return Err(

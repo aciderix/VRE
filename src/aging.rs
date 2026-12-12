@@ -4,7 +4,7 @@ use glam::DVec3;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use vre_core::{Change, Document, Material};
+use vre_core::{Change, Document, Error, Material, Result, err};
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -25,7 +25,7 @@ pub struct Aging {
 
 /// Produce one editable material per affected component, without replacing
 /// a shared material. Vertical exposure is sampled from an orthographic ID pass.
-pub fn propose(doc: &Document, settings: &Aging) -> Result<Vec<Change>, String> {
+pub fn propose(doc: &Document, settings: &Aging) -> Result<Vec<Change>> {
     let targets: BTreeSet<_> = settings.parts.iter().collect();
     if targets.is_empty() || targets.len() != settings.parts.len() || targets.len() > 256 {
         return Err("select 1..256 distinct mesh IDs".into());
@@ -45,7 +45,7 @@ pub fn propose(doc: &Document, settings: &Aging) -> Result<Vec<Change>, String> 
     let scene = doc.compile()?;
     for id in targets {
         if !scene.parts.iter().any(|p| &p.id == id && p.mesh.is_some()) {
-            return Err(format!("expected a mesh for {id}"));
+            return Err(err!("expected a mesh for {id}"));
         }
     }
 
@@ -103,10 +103,10 @@ pub fn propose(doc: &Document, settings: &Aging) -> Result<Vec<Change>, String> 
             .parts
             .iter()
             .find(|node| &node.id == id)
-            .ok_or("unknown part")?
+            .ok_or_else(|| Error::not_found("part", id))?
             .clone();
         if doc.materials.len() + changes.len() / 2 >= 256 {
-            return Err("patina exceeds the 256-material budget".into());
+            return Err(Error::limit("patina exceeds the 256-material budget"));
         }
         let key = new_ids.next().ok_or("no available patina names")?;
         let blend = |a: f32, b: f32| a * (1. - strength) + b * strength;
@@ -123,7 +123,9 @@ pub fn propose(doc: &Document, settings: &Aging) -> Result<Vec<Change>, String> 
         });
     }
     if changes.is_empty() {
-        return Err("no exposure or dampness on selected meshes".into());
+        return Err(vre_core::Error::precondition(
+            "no exposure or dampness on selected meshes",
+        ));
     }
     Ok(changes)
 }

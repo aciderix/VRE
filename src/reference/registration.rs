@@ -6,7 +6,7 @@ use glam::{DVec2, DVec3, Vec3};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use vre_core::{Project, Scene};
+use vre_core::{Project, Result, Scene};
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -80,7 +80,7 @@ struct Point {
     image: DVec2,
 }
 
-fn points(scene: &Scene, spec: &Registration) -> Result<Vec<Point>, String> {
+fn points(scene: &Scene, spec: &Registration) -> Result<Vec<Point>> {
     let c = &spec.review.camera;
     let mut names = BTreeSet::new();
     let mut bounds = BTreeMap::new();
@@ -131,7 +131,7 @@ struct Fit {
 
 // At each pose solve translation and a single positive magnification analytically.
 // Centering keeps the solve independent of the scene origin and world scale.
-fn solve(points: &[Point], camera: &Camera, range: DVec2) -> Result<(Fit, bool), String> {
+fn solve(points: &[Point], camera: &Camera, range: DVec2) -> Result<(Fit, bool)> {
     let n = points.len() as f64;
     let mean_world = points.iter().map(|p| p.world).sum::<DVec3>() / n;
     let mean_image = points.iter().map(|p| p.image).sum::<DVec2>() / n;
@@ -205,7 +205,11 @@ fn solve(points: &[Point], camera: &Camera, range: DVec2) -> Result<(Fit, bool),
     let mut best = *grid
         .iter()
         .min_by(|a, b| a.mse.total_cmp(&b.mse))
-        .ok_or("no positive camera scale, check landmark order or pose range")?;
+        .ok_or_else(|| {
+            vre_core::Error::precondition(
+                "no positive camera scale, check landmark order or pose range",
+            )
+        })?;
     let mut step = range / 8.;
     for _ in 0..12 {
         let around = best.angles;
@@ -251,7 +255,7 @@ fn rms(view: &View, points: &[Point]) -> f64 {
 
 /// Keep the solved pose. Reduce magnification only if the projected extent
 /// exceeds the usable frame and move the center just enough to contain it.
-fn contain(scene: &Scene, camera: &mut Camera, padding: u32) -> Result<bool, String> {
+fn contain(scene: &Scene, camera: &mut Camera, padding: u32) -> Result<bool> {
     let v = View::new(scene, camera)?;
     let limit = DVec2::new(camera.width as f64, camera.height as f64) * 0.5 - padding as f64;
     let mut lo = DVec2::INFINITY;
@@ -275,7 +279,7 @@ fn contain(scene: &Scene, camera: &mut Camera, padding: u32) -> Result<bool, Str
 }
 
 /// Validate the caller's original PNG and solve a bounded camera without modifying the project.
-pub fn register(project: &Project, png: &[u8], spec: &Registration) -> Result<Alignment, String> {
+pub fn register(project: &Project, png: &[u8], spec: &Registration) -> Result<Alignment> {
     Ok(solve_registration(project, png, spec)?.0)
 }
 
@@ -287,7 +291,7 @@ pub struct Diagnostic {
 }
 
 /// Fit and render a paired evidence sheet without writing files.
-pub fn diagnose(project: &Project, png: &[u8], spec: &Registration) -> Result<Diagnostic, String> {
+pub fn diagnose(project: &Project, png: &[u8], spec: &Registration) -> Result<Diagnostic> {
     let (alignment, target) = solve_registration(project, png, spec)?;
     let frame = render::render(&project.scene()?, &alignment.comparison.camera)?;
     let sheet = super::image::landmarks(&target, &frame, &alignment)?;
@@ -302,7 +306,7 @@ fn solve_registration(
     project: &Project,
     png: &[u8],
     spec: &Registration,
-) -> Result<(Alignment, Target), String> {
+) -> Result<(Alignment, Target)> {
     let review = &spec.review;
     let seed = &review.camera;
     let [yaw, pitch] = spec.search_deg;
@@ -390,7 +394,9 @@ fn solve_registration(
         }
     }
     if visibility.iter().all(|n| *n == 0) {
-        return Err("no visible geometry after fitting".into());
+        return Err(vre_core::Error::precondition(
+            "no visible geometry after fitting",
+        ));
     }
     let landmarks: Vec<_> = all
         .iter()

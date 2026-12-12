@@ -9,7 +9,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
-use vre_core::Project;
+use vre_core::{Project, Result, err};
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -79,9 +79,9 @@ fn text_ok(text: &str, max: usize) -> bool {
 
 /// Check every feature and criterion independently. The selected priority is
 /// the largest grade shortfall, then the input feature and criterion order.
-pub fn assess(project: &Project, spec: &Assessment) -> Result<Value, String> {
+pub fn assess(project: &Project, spec: &Assessment) -> Result<Value> {
     if project.revision() != spec.revision {
-        return Err("stale revision".into());
+        return Err(vre_core::Error::stale(spec.revision, project.revision()));
     }
     if !text_ok(&spec.reference_id, 256) || !(1..=16).contains(&spec.features.len()) {
         return Err("provide a reference ID (1..256 bytes) and 1..16 features".into());
@@ -111,10 +111,10 @@ pub fn assess(project: &Project, spec: &Assessment) -> Result<Value, String> {
                 .iter()
                 .position(|p| &p.id == id && p.mesh.is_some())
             else {
-                return Err(format!("unknown mesh part {id}"));
+                return Err(vre_core::Error::not_found("mesh part", id));
             };
             if !ids.insert(j) {
-                return Err(format!("duplicate feature target {id}"));
+                return Err(err!("duplicate feature target {id}"));
             }
         }
         targets.push(ids);
@@ -200,7 +200,7 @@ pub fn assess(project: &Project, spec: &Assessment) -> Result<Value, String> {
                 continue;
             };
             if j.grade > 3 || j.previous.is_some_and(|g| g > 3) || !text_ok(&j.observation, 1024) {
-                return Err(format!(
+                return Err(err!(
                     "{} / {criterion}: grades must be 0..3 with an observation of 1..1024 bytes",
                     feature.name
                 ));

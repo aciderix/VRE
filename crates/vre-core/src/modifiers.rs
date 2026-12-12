@@ -1,5 +1,6 @@
 //! Non-destructive layers in component space. Subdivision retains the original
 //! control surface; editing a coarse layer replays all finer ones in order.
+use crate::{Error, Result};
 use crate::{
     Mesh,
     geometry::{MAX_COORDINATE, MAX_TRIANGLES, MAX_VERTICES},
@@ -89,12 +90,12 @@ pub(super) fn apply(
     params: &BTreeMap<String, f32>,
     remaining_vertices: usize,
     remaining_triangles: usize,
-) -> Result<(), String> {
+) -> Result<()> {
     if layers.is_empty() {
         return Ok(());
     }
     if layers.len() > 32 {
-        return Err("at most 32 modifiers per part".into());
+        return Err(Error::limit("at most 32 modifiers per part"));
     }
     let mut mask = vec![false; mesh.positions.len()];
     for layer in layers {
@@ -117,7 +118,7 @@ pub(super) fn apply(
                 if vertices > MAX_VERTICES.min(remaining_vertices) / copies
                     || triangles > MAX_TRIANGLES.min(remaining_triangles) / copies
                 {
-                    return Err("array exceeds part or remaining scene budget".into());
+                    return Err(Error::limit("array exceeds part or remaining scene budget"));
                 }
                 let center = vector(center, params)?;
                 let step = vector(step, params)?;
@@ -163,7 +164,7 @@ pub(super) fn apply(
             }
             Modifier::Subdivide => {
                 if mesh.indices.len() > MAX_TRIANGLES.min(remaining_triangles) / 4 {
-                    return Err("subdivision exceeds part budget".into());
+                    return Err(Error::limit("subdivision exceeds part budget"));
                 }
                 // Count shared edges once. A conservative 3 vertices per
                 // triangle would incorrectly reject meshes near the budget.
@@ -181,7 +182,9 @@ pub(super) fn apply(
                     out.extend([[a, u, w], [b, v, u], [c, w, v], [u, v, w]]);
                 }
                 if mesh.positions.len() + midpoints.len() > MAX_VERTICES.min(remaining_vertices) {
-                    return Err("subdivision exceeds part or remaining scene vertex budget".into());
+                    return Err(Error::limit(
+                        "subdivision exceeds part or remaining scene vertex budget",
+                    ));
                 }
                 for (a, b) in midpoints {
                     let mid = (Vec3::from_array(mesh.positions[a])
@@ -340,13 +343,15 @@ mod tests {
         for (v, t) in [(8, 3), (9, 2)] {
             let mut mesh = sample();
             let error = apply(&mut mesh, &layers, &BTreeMap::new(), v, t).unwrap_err();
-            assert!(error.contains("budget"));
+            assert!(error.message.contains("budget"));
+            assert_eq!(error.code, crate::ErrorCode::LimitExceeded);
             assert_eq!(mesh, sample());
         }
         let mut mesh = sample();
         mesh.indices.resize(MAX_TRIANGLES / 3 + 1, [0, 1, 2]);
         let error = apply(&mut mesh, &layers, &BTreeMap::new(), 500_000, 500_000).unwrap_err();
-        assert!(error.contains("budget"));
+        assert!(error.message.contains("budget"));
+        assert_eq!(error.code, crate::ErrorCode::LimitExceeded);
         assert_eq!(mesh.positions.len(), 3);
         assert_eq!(mesh.indices.len(), MAX_TRIANGLES / 3 + 1);
     }
@@ -363,7 +368,8 @@ mod tests {
         .unwrap();
         let mut rejected = mesh.clone();
         let error = apply(&mut rejected, &layers, &BTreeMap::new(), 17, 16).unwrap_err();
-        assert!(error.contains("vertex budget"));
+        assert!(error.message.contains("vertex budget"));
+        assert_eq!(error.code, crate::ErrorCode::LimitExceeded);
         assert_eq!(rejected.positions.len(), 8);
         apply(&mut mesh, &layers, &BTreeMap::new(), 18, 16).unwrap();
         assert_eq!(mesh.positions.len(), 18);

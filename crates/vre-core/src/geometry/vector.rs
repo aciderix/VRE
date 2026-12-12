@@ -1,6 +1,7 @@
 //! Single-subpath SVG path data, kept as authored text in VCL. Work in
 //! metres in the drawing frame, then reflect Y once before solid construction.
 use super::{MAX_COORDINATE, positive};
+use crate::{Error, Result, err};
 use glam::DVec2;
 
 #[cfg(test)]
@@ -36,12 +37,12 @@ impl Cursor<'_> {
         self.comma = true;
     }
 
-    fn flag(&mut self) -> Result<bool, String> {
+    fn flag(&mut self) -> Result<bool> {
         self.parameter();
         let value = match self.peek() {
             Some(b'0') => false,
             Some(b'1') => true,
-            _ => return Err(format!("expected SVG arc flag 0 or 1 at byte {}", self.pos)),
+            _ => return Err(err!("expected SVG arc flag 0 or 1 at byte {}", self.pos)),
         };
         self.pos += 1;
         Ok(value)
@@ -57,10 +58,10 @@ impl Cursor<'_> {
 
     // Signs and decimal points can start a new number without an explicit
     // separator. An exponent sign belongs to the current number.
-    fn number(&mut self) -> Result<f64, String> {
+    fn number(&mut self) -> Result<f64> {
         self.parameter();
         let start = self.pos;
-        let error = || format!("expected finite SVG number at byte {start}");
+        let error = || err!("expected finite SVG number at byte {start}");
         if matches!(self.peek(), Some(b'-' | b'+')) {
             self.pos += 1;
         }
@@ -92,7 +93,7 @@ impl Cursor<'_> {
     }
 }
 
-fn checked(p: DVec2) -> Result<DVec2, String> {
+fn checked(p: DVec2) -> Result<DVec2> {
     if !p.is_finite() || p.abs().max_element() > f64::from(MAX_COORDINATE) {
         Err("SVG control or coordinate outside ±10000 m".into())
     } else {
@@ -108,7 +109,7 @@ struct Drawing {
 }
 
 impl Drawing {
-    fn push(&mut self, p: DVec2) -> Result<(), String> {
+    fn push(&mut self, p: DVec2) -> Result<()> {
         let p = checked(p)?;
         let xy = [p.x as f32, -p.y as f32];
         // Count work even for samples that collapse to the same f32 position.
@@ -123,16 +124,16 @@ impl Drawing {
         Ok(())
     }
 
-    fn over_budget(&self) -> String {
-        format!(
+    fn over_budget(&self) -> crate::Error {
+        crate::Error::limit(format!(
             "SVG path exceeds {} samples, increase tolerance or split the part",
             self.max
-        )
+        ))
     }
 
     // The entire Bézier lies inside the convex hull of its controls. Bound
     // both controls against the finite chord, including collinear overshoots.
-    fn cubic(&mut self, [a, b, c, d]: [DVec2; 4], depth: usize) -> Result<(), String> {
+    fn cubic(&mut self, [a, b, c, d]: [DVec2; 4], depth: usize) -> Result<()> {
         let chord = d - a;
         let near = |p: DVec2| {
             let t = if chord == DVec2::ZERO {
@@ -146,7 +147,9 @@ impl Drawing {
             return self.push(d);
         }
         if depth == MAX_DEPTH {
-            return Err("SVG curve subdivision limit exceeded, increase tolerance".into());
+            return Err(Error::limit(
+                "SVG curve subdivision limit exceeded, increase tolerance",
+            ));
         }
         let ab = (a + b) * 0.5;
         let bc = (b + c) * 0.5;
@@ -166,7 +169,7 @@ impl Drawing {
         rotation: f64,
         large: bool,
         sweep: bool,
-    ) -> Result<(), String> {
+    ) -> Result<()> {
         if radii.min_element() < 0. {
             return Err("SVG arc radii must be nonnegative".into());
         }
@@ -222,7 +225,7 @@ pub(super) struct Path {
 impl Path {
     /// A path editor may add anchors along a straight edge. Remove only
     /// redundant points, never a reversal or an intentional narrow corner.
-    pub fn outline(self) -> Result<Vec<[f32; 2]>, String> {
+    pub fn outline(self) -> Result<Vec<[f32; 2]>> {
         if !self.closed {
             return Err("vector_relief requires a closed SVG path ending in Z".into());
         }
@@ -240,7 +243,7 @@ impl Path {
     }
 }
 
-pub(super) fn flatten(d: &str, scale: f32, tolerance: f32, max: usize) -> Result<Path, String> {
+pub(super) fn flatten(d: &str, scale: f32, tolerance: f32, max: usize) -> Result<Path> {
     positive(scale, "scale")?;
     positive(tolerance, "tolerance")?;
     if d.len() > MAX_BYTES || !d.is_ascii() {
@@ -337,10 +340,7 @@ pub(super) fn flatten(d: &str, scale: f32, tolerance: f32, max: usize) -> Result
                 closed = true;
             }
             _ => {
-                return Err(format!(
-                    "unsupported SVG path command at byte {}",
-                    cursor.pos
-                ));
+                return Err(err!("unsupported SVG path command at byte {}", cursor.pos));
             }
         }
     }
@@ -349,7 +349,7 @@ pub(super) fn flatten(d: &str, scale: f32, tolerance: f32, max: usize) -> Result
         points.pop();
     }
     if points.len() > max {
-        return Err(format!("SVG path exceeds {max} samples"));
+        return Err(Error::limit(format!("SVG path exceeds {max} samples")));
     }
     if points.len() < if closed { 3 } else { 2 } {
         return Err("SVG path has too few distinct points, check dimensions and tolerance".into());

@@ -7,7 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
-use vre_core::{Change, Document, Scene};
+use vre_core::{Change, Document, Result, Scene};
 
 #[cfg(test)]
 mod tests;
@@ -15,7 +15,7 @@ mod tests;
 const SIZE: usize = 192;
 const ANGLES: [(f32, f32); 4] = [(0., 0.), (35., 12.), (90., 0.), (180., 0.)];
 
-fn cameras(scene: &Scene) -> Result<Vec<Camera>, String> {
+fn cameras(scene: &Scene) -> Result<Vec<Camera>> {
     ANGLES
         .iter()
         .map(|&(yaw, pitch)| {
@@ -91,7 +91,7 @@ fn issue(visible: usize, core: usize) -> Option<(&'static str, &'static str)> {
 }
 
 /// Separate measured technical concerns, camera-dependent observations and human judgments.
-pub fn critique(doc: &Document) -> Result<Value, String> {
+pub fn critique(doc: &Document) -> Result<Value> {
     let scene = doc.compile()?;
     let geometry = delivery::inspect(&scene);
     let cameras = cameras(&scene)?;
@@ -171,7 +171,7 @@ struct Trial {
     touches_border: bool,
 }
 
-fn sample(scene: &Scene, cameras: &[Camera], changes: Vec<Change>) -> Result<Trial, String> {
+fn sample(scene: &Scene, cameras: &[Camera], changes: Vec<Change>) -> Result<Trial> {
     let mut masks = Vec::new();
     let mut touches_border = false;
     for camera in cameras {
@@ -199,18 +199,14 @@ fn sample(scene: &Scene, cameras: &[Camera], changes: Vec<Change>) -> Result<Tri
     })
 }
 
-fn trial(
-    doc: &Document,
-    cameras: &[Camera],
-    values: &BTreeMap<String, f32>,
-) -> Result<Trial, String> {
+fn trial(doc: &Document, cameras: &[Camera], values: &BTreeMap<String, f32>) -> Result<Trial> {
     let mut branch = doc.clone();
     let mut changes = Vec::new();
     for (key, &value) in values {
         *branch
             .parameters
             .get_mut(key)
-            .ok_or_else(|| format!("unknown parameter {key}"))? = value;
+            .ok_or_else(|| vre_core::Error::not_found("parameter", key))? = value;
         changes.push(Change::Set {
             key: key.clone(),
             value,
@@ -235,7 +231,7 @@ fn distance(a: &Trial, b: &Trial) -> (usize, usize) {
 
 /// Compile independent branches in pairs, preserving the original candidate order.
 /// A rejected candidate remains visible alongside the other results.
-pub fn explore(doc: &Document, search: &Search) -> Result<Value, String> {
+pub fn explore(doc: &Document, search: &Search) -> Result<Value> {
     if !(1..=8).contains(&search.variants.len())
         || search.variants.iter().any(|v| {
             !(1..=8).contains(&v.len()) || v.iter().any(|(k, x)| k.len() > 80 || !x.is_finite())
@@ -255,9 +251,9 @@ pub fn explore(doc: &Document, search: &Search) -> Result<Value, String> {
             trials.push(trial(doc, &cameras, &pair[0]));
             if let Some(worker) = other {
                 trials.push(
-                    worker
-                        .join()
-                        .unwrap_or_else(|_| Err("variant worker failed".into())),
+                    worker.join().unwrap_or_else(|_| {
+                        Err(vre_core::Error::internal("variant worker failed"))
+                    }),
                 );
             }
         });

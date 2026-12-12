@@ -3,7 +3,7 @@ use super::{Bounds, chart_side, layout, triangle};
 use glam::DVec3;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use vre_core::Scene;
+use vre_core::{Result, Scene};
 
 const RAYS: usize = 16;
 // Bound traversal costs per spatially adjacent batch, including internal
@@ -187,14 +187,10 @@ impl Tree {
         Self { bounds, children }
     }
 
-    fn blocked(
-        &self,
-        faces: &[Face],
-        tile: usize,
-        ray: &Ray,
-        budget: &mut usize,
-    ) -> Result<bool, String> {
-        *budget = budget.checked_sub(1).ok_or(COST_LIMIT)?;
+    fn blocked(&self, faces: &[Face], tile: usize, ray: &Ray, budget: &mut usize) -> Result<bool> {
+        *budget = budget
+            .checked_sub(1)
+            .ok_or_else(|| vre_core::Error::limit(COST_LIMIT))?;
         if !ray.intersects(self.bounds) {
             return Ok(false);
         }
@@ -203,7 +199,9 @@ impl Tree {
             return Ok(children[0].blocked(left, tile, ray, budget)?
                 || children[1].blocked(right, tile, ray, budget)?);
         }
-        *budget = budget.checked_sub(faces.len()).ok_or(COST_LIMIT)?;
+        *budget = budget
+            .checked_sub(faces.len())
+            .ok_or_else(|| vre_core::Error::limit(COST_LIMIT))?;
         Ok(faces.iter().any(|f| f.tile != tile && f.blocks(ray)))
     }
 }
@@ -225,7 +223,7 @@ fn estimate(
     directions: &[DVec3; RAYS],
     distance: f32,
     budget: &mut usize,
-) -> Result<u8, String> {
+) -> Result<u8> {
     let normal = face.e1.cross(face.e2).normalize();
     let tangent = face.e1.normalize();
     let bitangent = normal.cross(tangent);
@@ -251,7 +249,7 @@ fn estimate(
 
 // Thread boundaries always align with whole batches. In particular neither
 // floating point reductions nor budget decisions depend on the CPU count.
-fn trace(faces: &[Face], tree: &Tree, distance: f32, workers: usize) -> Result<Vec<u8>, String> {
+fn trace(faces: &[Face], tree: &Tree, distance: f32, workers: usize) -> Result<Vec<u8>> {
     let directions = &hemisphere();
     let mut estimates = vec![0; faces.len()];
     let span = faces.len().div_ceil(BATCH * workers) * BATCH;
@@ -272,27 +270,31 @@ fn trace(faces: &[Face], tree: &Tree, distance: f32, workers: usize) -> Result<V
                             .inspect_err(|_| failed.store(true, Ordering::Relaxed))?;
                     }
                 }
-                Ok::<_, String>(())
+                Ok::<_, vre_core::Error>(())
             }));
         }
         for job in jobs {
-            job.join().map_err(|_| "AO worker failed")??;
+            job.join()
+                .map_err(|_| vre_core::Error::internal("AO worker failed"))??;
         }
-        Ok::<_, String>(())
+        Ok::<_, vre_core::Error>(())
     })?;
     Ok(estimates)
 }
 
-fn atlas_side(count: usize, width: usize) -> Result<usize, String> {
+fn atlas_side(count: usize, width: usize) -> Result<usize> {
     if count == 0 {
-        return Err("AO requires at least one triangle".into());
+        return Err(vre_core::Error::precondition(
+            "AO requires at least one triangle",
+        ));
     }
     let side = chart_side(count);
     if width < 2 * side {
         let minimum = (2 * side).next_power_of_two();
-        return Err(format!(
+        return Err(vre_core::Error::range(format!(
             "increase AO size to {minimum} or more to allow at least 2 pixels per UV tile for {count} triangles"
-        ));
+        ))
+        .with_details(serde_json::json!({"minimum_size": minimum})));
     }
     Ok(side)
 }
@@ -300,7 +302,7 @@ fn atlas_side(count: usize, width: usize) -> Result<usize, String> {
 /// Produce a linear 8-bit grayscale PNG for the same evaluated scene as
 /// [super::glb]. Each UV tile contains its triangle's accessibility estimate.
 /// White is fully exposed. Distance is a finite positive cutoff in metres.
-pub fn bake_ao(scene: &Scene, size: u32, distance: f32) -> Result<Vec<u8>, String> {
+pub fn bake_ao(scene: &Scene, size: u32, distance: f32) -> Result<Vec<u8>> {
     if !size.is_power_of_two() || !(256..=4096).contains(&size) {
         return Err("AO size must be a power of two from 256 through 4096".into());
     }
@@ -358,6 +360,7 @@ mod tests {
             assert!(
                 atlas_side(capacity + 1, width)
                     .unwrap_err()
+                    .message
                     .contains(&(width * 2).to_string())
             );
         }
@@ -401,6 +404,8 @@ mod tests {
         let mut budget = 1;
         assert!(!tree.blocked(&faces, 0, &ray, &mut budget).unwrap());
         assert_eq!(budget, 0);
-        assert_eq!(trace(&faces, &tree, 0.2, 1).unwrap_err(), COST_LIMIT);
+        let error = trace(&faces, &tree, 0.2, 1).unwrap_err();
+        assert_eq!(error.message, COST_LIMIT);
+        assert_eq!(error.code, vre_core::ErrorCode::LimitExceeded);
     }
 }

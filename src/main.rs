@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use std::io::{Read, Write};
 use std::path::Path;
 use vre::{delivery, reconstruction, render, summary};
-use vre_core::{Document, Project, read_json, write_atomic};
+use vre_core::{Document, Error, ErrorCode, Project, Result, read_json, write_atomic};
 
 const HELP: &str = r#"VRE — agent-native 3D workshop
   vre new OUTPUT.vre ID NAME
@@ -43,22 +43,25 @@ const HELP: &str = r#"VRE — agent-native 3D workshop
 PROJECT accepts either a VCL source or a .vre project. Editing commands replace
 the project at that path. Use open to work on a copy. See docs/quickstart.md."#;
 
-fn parse<T: std::str::FromStr>(input: &str) -> Result<T, String> {
+fn parse<T: std::str::FromStr>(input: &str) -> Result<T> {
     input
         .parse()
-        .map_err(|_| format!("invalid number: {input}"))
+        .map_err(|_| Error::invalid(format!("invalid number: {input}")).with_target(input))
 }
-fn initial(project: Project, path: &str) -> Result<Value, String> {
-    if Path::new(path).try_exists().map_err(|e| e.to_string())? {
-        return Err(format!("refusing to replace {path}"));
+fn initial(project: Project, path: &str) -> Result<Value> {
+    if Path::new(path)
+        .try_exists()
+        .map_err(|e| Error::io(Path::new(path), &e))?
+    {
+        return Err(Error::exists(format!("refusing to replace {path}")).with_target(path));
     }
     save(&project, Path::new(path))
 }
-fn save(project: &Project, path: &Path) -> Result<Value, String> {
+fn save(project: &Project, path: &Path) -> Result<Value> {
     project.save(path)?;
     Ok(summary(project))
 }
-fn artifact(input: &Path, output: &str, bytes: Vec<u8>) -> Result<Value, String> {
+fn artifact(input: &Path, output: &str, bytes: Vec<u8>) -> Result<Value> {
     let out = Path::new(output);
     if out.exists() && std::fs::canonicalize(out).ok() == std::fs::canonicalize(input).ok() {
         return Err("output would overwrite project".into());
@@ -66,7 +69,7 @@ fn artifact(input: &Path, output: &str, bytes: Vec<u8>) -> Result<Value, String>
     write_atomic(out, &bytes)?;
     Ok(json!({"path":output,"bytes":bytes.len()}))
 }
-fn camera(args: &[String]) -> Result<render::Camera, String> {
+fn camera(args: &[String]) -> Result<render::Camera> {
     match args {
         [] => Ok(render::Camera::default()),
         [path] => read_json(Path::new(path)),
@@ -74,7 +77,7 @@ fn camera(args: &[String]) -> Result<render::Camera, String> {
     }
 }
 
-fn reference_png(reference: &str) -> Result<Vec<u8>, String> {
+fn reference_png(reference: &str) -> Result<Vec<u8>> {
     let mut png = Vec::new();
     std::fs::File::open(reference)
         .and_then(|f| {
@@ -85,7 +88,7 @@ fn reference_png(reference: &str) -> Result<Vec<u8>, String> {
     Ok(png)
 }
 
-fn run(args: &[String]) -> Result<Value, String> {
+fn run(args: &[String]) -> Result<Value> {
     match args {
         [cmd] if cmd == "schema" => return Ok(vre::schemas()),
         [cmd, path, query] if cmd == "recall" => {
@@ -117,14 +120,14 @@ fn run(args: &[String]) -> Result<Value, String> {
                 .and_then(|f| f.take(MAX + 1).read_to_end(&mut data))
                 .map_err(|e| e.to_string())?;
             if data.len() > MAX as usize {
-                return Err("input exceeds 64 MiB".into());
+                return Err(Error::limit("input exceeds 64 MiB"));
             }
             return initial(Project::new(delivery::import_glb(&data)?)?, out);
         }
         _ => {}
     }
     let [cmd, input, rest @ ..] = args else {
-        return Err(HELP.into());
+        return Err(usage());
     };
     let path = Path::new(input);
     let mut project = Project::load(path)?;
@@ -293,11 +296,15 @@ fn run(args: &[String]) -> Result<Value, String> {
             out,
             serde_json::to_vec_pretty(project.document()).map_err(|e| e.to_string())?,
         ),
-        _ => Err(HELP.into()),
+        _ => Err(usage()),
     }
 }
 
-fn execute() -> Result<(), String> {
+fn usage() -> Error {
+    Error::invalid("unknown command or wrong number of arguments").with_hint(HELP)
+}
+
+fn execute() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.is_empty() || matches!(args[0].as_str(), "help" | "-h" | "--help") {
         println!("{HELP}");
@@ -308,7 +315,9 @@ fn execute() -> Result<(), String> {
     }
     let result = run(&args)?;
     match writeln!(std::io::stdout().lock(), "{result}") {
-        Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => Err(e.to_string()),
+        Err(e) if e.kind() != std::io::ErrorKind::BrokenPipe => {
+            Err(Error::new(ErrorCode::Io, format!("stdout: {e}")))
+        }
         _ => Ok(()),
     }
 }

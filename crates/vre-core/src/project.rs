@@ -1,4 +1,4 @@
-use crate::{Document, Material, Node, Recipe, Scene};
+use crate::{Document, Error, Material, Node, Recipe, Result, Scene};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::io::{Read, Write};
@@ -43,16 +43,18 @@ pub enum Change {
 }
 
 impl Change {
-    fn apply(&self, doc: &mut Document) -> Result<(), String> {
+    fn apply(&self, doc: &mut Document) -> Result<()> {
         match self {
             Change::Set { key, value } => {
                 *doc.parameters
                     .get_mut(key)
-                    .ok_or_else(|| format!("unknown parameter {key}"))? = *value
+                    .ok_or_else(|| Error::not_found("parameter", key))? = *value
             }
             Change::Define { key, value } => {
                 if doc.parameters.insert(key.clone(), *value).is_some() {
-                    return Err(format!("parameter {key} already exists"));
+                    return Err(
+                        Error::exists(format!("parameter {key} already exists")).with_target(key)
+                    );
                 }
             }
             Change::Put { part } => {
@@ -67,7 +69,7 @@ impl Change {
                     .parts
                     .iter()
                     .position(|p| &p.id == id)
-                    .ok_or_else(|| format!("missing part {id}"))?;
+                    .ok_or_else(|| Error::not_found("part", id))?;
                 doc.parts.remove(index);
             }
             Change::Material { id, material } => {
@@ -110,7 +112,7 @@ struct Saved {
 }
 
 impl Project {
-    pub fn new(document: Document) -> Result<Self, String> {
+    pub fn new(document: Document) -> Result<Self> {
         document.compile()?;
         Ok(Self {
             format_version: 1,
@@ -127,7 +129,7 @@ impl Project {
     pub fn document(&self) -> &Document {
         &self.states[self.cursor].document
     }
-    pub fn scene(&self) -> Result<Scene, String> {
+    pub fn scene(&self) -> Result<Scene> {
         self.document().compile()
     }
     pub fn revision(&self) -> u64 {
@@ -146,24 +148,22 @@ impl Project {
             .map(|(i, s)| (s.number, s.label.as_str(), i == self.cursor))
     }
 
-    pub fn preview(&self, changes: &[Change]) -> Result<Document, String> {
+    pub fn preview(&self, changes: &[Change]) -> Result<Document> {
         if changes.is_empty() || changes.len() > 512 {
             return Err("expected 1..512 operations".into());
         }
         let mut next = self.document().clone();
         for (i, c) in changes.iter().enumerate() {
-            c.apply(&mut next).map_err(|e| format!("change {i}: {e}"))?;
+            c.apply(&mut next)
+                .map_err(|e| e.context(format_args!("change {i}")))?;
         }
         next.compile()?;
         Ok(next)
     }
 
-    pub fn commit(&mut self, expected: u64, label: &str, changes: &[Change]) -> Result<(), String> {
+    pub fn commit(&mut self, expected: u64, label: &str, changes: &[Change]) -> Result<()> {
         if expected != self.revision {
-            return Err(format!(
-                "stale revision {expected}, current {}",
-                self.revision
-            ));
+            return Err(Error::stale(expected, self.revision));
         }
         if label.trim().is_empty() || label.len() > 256 {
             return Err("invalid revision label".into());
@@ -183,12 +183,12 @@ impl Project {
         self.revision = number;
         Ok(())
     }
-    fn next(&self) -> Result<u64, String> {
+    fn next(&self) -> Result<u64> {
         self.revision
             .checked_add(1)
-            .ok_or("revision exhausted".into())
+            .ok_or_else(|| Error::limit("revision counter exhausted"))
     }
-    pub fn set(&mut self, key: &str, value: f32) -> Result<(), String> {
+    pub fn set(&mut self, key: &str, value: f32) -> Result<()> {
         self.commit(
             self.revision,
             &format!("set {key}"),
@@ -199,50 +199,54 @@ impl Project {
         )
     }
 
-    fn seek(&mut self, cursor: usize) -> Result<(), String> {
+    fn seek(&mut self, cursor: usize) -> Result<()> {
         self.states[cursor].document.compile()?;
         self.revision = self.next()?;
         self.cursor = cursor;
         Ok(())
     }
-    pub fn undo(&mut self) -> Result<(), String> {
+    pub fn undo(&mut self) -> Result<()> {
         if !self.can_undo() {
-            return Err("nothing to undo".into());
+            return Err(Error::precondition("nothing to undo"));
         }
         self.seek(self.cursor - 1)
     }
-    pub fn redo(&mut self) -> Result<(), String> {
+    pub fn redo(&mut self) -> Result<()> {
         if !self.can_redo() {
-            return Err("nothing to redo".into());
+            return Err(Error::precondition("nothing to redo"));
         }
         self.seek(self.cursor + 1)
     }
 
     /// Accept a plain VCL program as an initial project, or a full snapshot.
-    pub fn load(path: &Path) -> Result<Self, String> {
+    pub fn load(path: &Path) -> Result<Self> {
         Self::from_value(read_json(path)?)
     }
 
     /// Parse the same bytes whose digest was verified by a storage adapter.
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
         if bytes.len() > MAX_BYTES {
-            return Err("input exceeds 32 MiB".into());
+            return Err(Error::limit("input exceeds 32 MiB"));
         }
-        Self::from_value(serde_json::from_slice(bytes).map_err(|e| e.to_string())?)
+        Self::from_value(serde_json::from_slice(bytes)?)
     }
 
-    fn from_value(value: serde_json::Value) -> Result<Self, String> {
+    fn from_value(value: serde_json::Value) -> Result<Self> {
         if value.get("format_version").is_none() {
-            return Self::new(serde_json::from_value(value).map_err(|e| e.to_string())?);
+            return Self::new(
+                serde_json::from_value(value).map_err(|e| Error::document(e.to_string()))?,
+            );
         }
         let Saved {
             format_version,
             revision,
             cursor,
             states,
-        } = serde_json::from_value(value).map_err(|e| e.to_string())?;
+        } = serde_json::from_value(value).map_err(|e| Error::document(e.to_string()))?;
         if format_version != 1 {
-            return Err(format!("unsupported project version {format_version}"));
+            return Err(Error::unsupported(format!(
+                "unsupported project version {format_version}"
+            )));
         }
         if states.len() > MAX_STATES
             || cursor >= states.len()
@@ -254,7 +258,7 @@ impl Project {
                     || s.label.len() > 256
             })
         {
-            return Err("invalid project history".into());
+            return Err(Error::document("invalid project history"));
         }
         // Validate inactive states on activation to bound load cost.
         states[cursor].document.compile()?;
@@ -266,32 +270,36 @@ impl Project {
         })
     }
 
-    pub fn save(&self, path: &Path) -> Result<(), String> {
-        let bytes = serde_json::to_vec(self).map_err(|e| e.to_string())?;
+    pub fn save(&self, path: &Path) -> Result<()> {
+        let bytes = serde_json::to_vec(self).map_err(|e| Error::internal(e.to_string()))?;
         if bytes.len() > MAX_BYTES {
-            return Err(
-                "snapshot exceeds 32 MiB; save the current document without history".into(),
-            );
+            return Err(Error::limit(
+                "snapshot exceeds 32 MiB; save the current document without history",
+            ));
         }
         write_atomic(path, &bytes)
     }
 }
 
-pub fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, String> {
+pub fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T> {
     let mut bytes = Vec::new();
     std::fs::File::open(path)
         .and_then(|f| f.take((MAX_BYTES + 1) as u64).read_to_end(&mut bytes))
-        .map_err(|e| format!("{}: {e}", path.display()))?;
+        .map_err(|e| Error::io(path, &e))?;
     if bytes.len() > MAX_BYTES {
-        return Err("input exceeds 32 MiB".into());
+        return Err(Error::limit(format!("{} exceeds 32 MiB", path.display())));
     }
-    serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))
+    serde_json::from_slice(&bytes).map_err(|e| {
+        Error::invalid(format!("{}: {e}", path.display())).with_target(path.display().to_string())
+    })
 }
 
 /// Commit by rename in the same directory. Failures before rename leave the old file intact.
-pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
+pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
     static SERIAL: AtomicU64 = AtomicU64::new(0);
-    let parent = path.parent().ok_or("invalid output path")?;
+    let parent = path.parent().ok_or_else(|| {
+        Error::invalid("invalid output path").with_target(path.display().to_string())
+    })?;
     let (temp, mut file) = loop {
         let temp = parent.join(format!(
             ".vre-{}-{}.tmp",
@@ -301,7 +309,7 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
         match std::fs::File::create_new(&temp) {
             Ok(f) => break (temp, f),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(format!("{}: {e}", path.display())),
+            Err(e) => return Err(Error::io(path, &e)),
         }
     };
     let result = file
@@ -313,7 +321,7 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<(), String> {
         });
     if let Err(e) = result {
         let _ = std::fs::remove_file(temp);
-        return Err(format!("{}: {e}", path.display()));
+        return Err(Error::io(path, &e));
     }
     Ok(())
 }

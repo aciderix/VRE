@@ -1,10 +1,10 @@
 //! Static GLB 2.0 delivery of a compiled scene, in metres with +Y up.
 //! Compiled vertices already include ancestor transforms. Nodes retain their
 //! hierarchy but use identity transforms to avoid applying placement twice.
+use vre_core::{Error, Material, Mesh, Result, Scene, err};
 
 use glam::DVec3;
 use serde_json::{Value, json};
-use vre_core::{Material, Mesh, Scene};
 
 mod ao;
 mod import;
@@ -47,10 +47,10 @@ struct Layout {
 
 // The SDK also accepts manually assembled scenes. Check the same invariants
 // before indexing into a scene for either an inspection or a binary export.
-fn layout(scene: &Scene) -> Result<Layout, String> {
+fn layout(scene: &Scene) -> Result<Layout> {
     let n = scene.parts.len();
     if n > 1024 {
-        return Err("scene exceeds 1024 parts".into());
+        return Err(Error::limit("scene exceeds 1024 parts"));
     }
     let mut result = Layout {
         roots: Vec::new(),
@@ -62,7 +62,7 @@ fn layout(scene: &Scene) -> Result<Layout, String> {
     for (i, part) in scene.parts.iter().enumerate() {
         let id = &part.id;
         if id.is_empty() || scene.parts[..i].iter().any(|other| other.id == *id) {
-            return Err(format!("empty or duplicate part ID '{id}'"));
+            return Err(err!("empty or duplicate part ID '{id}'"));
         }
         if let Some(parent) = &part.parent {
             let index = scene
@@ -89,31 +89,31 @@ fn layout(scene: &Scene) -> Result<Layout, String> {
             ])
             .all(|v| (0.0..=1.0).contains(&v))
         {
-            return Err(format!("{id}: invalid material channels"));
+            return Err(err!("{id}: invalid material channels"));
         }
         if mesh.indices.is_empty() {
-            return Err(format!("{id}: empty mesh"));
+            return Err(err!("{id}: empty mesh"));
         }
         result.triangles += mesh.indices.len();
         if result.triangles > 500_000 {
-            return Err("scene exceeds 500000 triangles".into());
+            return Err(Error::limit("scene exceeds 500000 triangles"));
         }
         vertices += mesh.positions.len();
         if vertices > 500_000 {
-            return Err("scene exceeds 500000 vertices".into());
+            return Err(Error::limit("scene exceeds 500000 vertices"));
         }
         if mesh.positions.iter().flatten().any(|x| !x.is_finite()) {
-            return Err(format!("{id}: non-finite vertex"));
+            return Err(err!("{id}: non-finite vertex"));
         }
         let mut min = DVec3::splat(f64::INFINITY);
         let mut max = DVec3::splat(f64::NEG_INFINITY);
         for (face, &indices) in mesh.indices.iter().enumerate() {
             if indices.iter().any(|&v| v as usize >= mesh.positions.len()) {
-                return Err(format!("{id}: invalid vertex index on face {face}"));
+                return Err(err!("{id}: invalid vertex index on face {face}"));
             }
             let [a, b, c] = triangle(mesh, indices);
             if (b - a).cross(c - a).length_squared() == 0.0 {
-                return Err(format!("{id}: zero area on face {face}"));
+                return Err(err!("{id}: zero area on face {face}"));
             }
             min = min.min(a).min(b).min(c);
             max = max.max(a).max(b).max(c);
@@ -223,10 +223,12 @@ fn write_triangle(
 }
 
 /// Produce a self-contained glTF 2.0 binary. No files are touched.
-pub fn glb(scene: &Scene) -> Result<Vec<u8>, String> {
+pub fn glb(scene: &Scene) -> Result<Vec<u8>> {
     let layout = layout(scene)?;
     if layout.triangles == 0 {
-        return Err("cannot export a scene without triangles".into());
+        return Err(vre_core::Error::precondition(
+            "cannot export a scene without triangles",
+        ));
     }
     let side = chart_side(layout.triangles);
     let mut tile = 0;

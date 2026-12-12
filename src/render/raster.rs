@@ -1,7 +1,7 @@
 //! Orthographic projection and two-sided triangle rasterization, shared by
 //! diagnostic captures, exact picking and the directional shadow map.
 use glam::{DVec3, Vec2, Vec3};
-use vre_core::Scene;
+use vre_core::{Result, Scene, err};
 
 use super::Camera;
 
@@ -19,7 +19,7 @@ pub(crate) struct View {
 }
 
 impl View {
-    pub fn new(scene: &Scene, camera: &Camera) -> Result<Self, String> {
+    pub fn new(scene: &Scene, camera: &Camera) -> Result<Self> {
         let (sy, cy) = camera.yaw.to_radians().sin_cos();
         let (sp, cp) = camera.pitch.to_radians().sin_cos();
         let right = Vec3::new(cy, 0., -sy);
@@ -118,7 +118,7 @@ pub(super) struct Raster {
 }
 
 impl Raster {
-    pub fn new(scene: &Scene, view: View) -> Result<Self, String> {
+    pub fn new(scene: &Scene, view: View) -> Result<Self> {
         let empty = Hit {
             face: 0,
             depth: f32::NEG_INFINITY,
@@ -142,7 +142,7 @@ impl Raster {
             for (triangle, &indices) in mesh.indices.iter().enumerate() {
                 let [i, j, k] = indices.map(|i| i as usize);
                 if i.max(j).max(k) >= vertices.len() {
-                    return Err(format!("invalid triangle {triangle} in part {}", object.id));
+                    return Err(err!("invalid triangle {triangle} in part {}", object.id));
                 }
                 let [a, b, c] = [vertices[i], vertices[j], vertices[k]];
                 let [p, q, r] = [i, j, k].map(|idx| Vec3::from(mesh.positions[idx]));
@@ -158,7 +158,7 @@ impl Raster {
         Ok(raster)
     }
 
-    fn draw(&mut self, [a, b, c]: [Vec3; 3], face: Face, budget: &mut u64) -> Result<(), String> {
+    fn draw(&mut self, [a, b, c]: [Vec3; 3], face: Face, budget: &mut u64) -> Result<()> {
         let lo = a.min(b).min(c).truncate().floor().max(Vec2::ZERO);
         let hi = a
             .max(b)
@@ -177,7 +177,9 @@ impl Raster {
         let [a, b, c] = [a, b, c].map(|p| p.as_dvec3());
         let area = (b - a).truncate().perp_dot((c - a).truncate());
         if !area.is_finite() {
-            return Err("projection overflow, reduce zoom or increase span".into());
+            return Err(vre_core::Error::range(
+                "projection overflow, reduce zoom or increase span",
+            ));
         }
         if area.abs() < 1e-8 {
             return Ok(());
@@ -212,7 +214,11 @@ impl Raster {
             }
             *budget = budget
                 .checked_sub(1 + u64::from(end.saturating_sub(begin)))
-                .ok_or("raster work limit exceeded, reduce resolution or overlapping geometry")?;
+                .ok_or_else(|| {
+                    vre_core::Error::limit(
+                        "raster work limit exceeded, reduce resolution or overlapping geometry",
+                    )
+                })?;
             for x in begin..end {
                 let weights = row + dx * (x as f64 + 0.5 - a.x);
                 if weights.min_element() < -1e-6 {

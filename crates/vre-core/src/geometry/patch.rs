@@ -1,4 +1,5 @@
 use super::{MAX_COORDINATE, Mesh, reserve};
+use crate::Result;
 use glam::DVec3;
 
 fn bernstein(i: usize, segments: usize) -> [f64; 4] {
@@ -12,7 +13,7 @@ pub(super) fn tessellate(
     u_segments: u16,
     v_segments: u16,
     limit: usize,
-) -> Result<Mesh, String> {
+) -> Result<Mesh> {
     if !(2..=128).contains(&u_segments) || !(2..=128).contains(&v_segments) {
         return Err("bezier_patch needs 2..=128 segments per axis".into());
     }
