@@ -1,5 +1,7 @@
 # Critique and variant exploration
 
+For a PNG target, see [reference comparison, surface contacts and feature assessment](refinement.md). The commands here measure visibility and variation from an existing design.
+
 Both operations read one VCL asset or saved project. They leave the source and its history unchanged. Use [the review protocol](quality-and-evaluation.md#review-procedure) to decide which changes serve the brief.
 
 ## One change to the Celestial Relic

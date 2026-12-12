@@ -55,6 +55,8 @@ pub struct Camera {
     pub key_light: [f32; 3],
     /// In Beauty, receive the key shadow on a virtual horizontal plane at the asset base.
     pub ground_shadow: bool,
+    /// Omit the backdrop and ground shadow for Beauty, Shaded and Clay cutouts.
+    pub transparent: bool,
 }
 
 impl Default for Camera {
@@ -71,6 +73,7 @@ impl Default for Camera {
             exposure_ev: 0.,
             key_light: [-0.49, 0.68, 0.59],
             ground_shadow: false,
+            transparent: false,
         }
     }
 }
@@ -106,6 +109,14 @@ impl Frame {
     /// Opaque triangle coverage in top-down row order independent of the shading mode.
     pub fn silhouette(&self) -> impl Iterator<Item = bool> + '_ {
         self.raster.hits.iter().map(|sample| sample.visible())
+    }
+
+    /// Part indices at pixel centers in row-major order. None marks background.
+    pub(crate) fn owners(&self) -> impl Iterator<Item = Option<usize>> + '_ {
+        self.raster.hits.iter().map(|hit| {
+            hit.visible()
+                .then(|| self.raster.faces[hit.face as usize].part)
+        })
     }
 
     pub fn png(&self) -> Result<Vec<u8>, String> {
@@ -176,16 +187,11 @@ impl Frame {
         let view = self.raster.view;
         let mut counters = vec![(0u32, [view.width, view.height, 0, 0]); self.ids.len()];
         let mut covered = 0;
-        for (i, hit) in self
-            .raster
-            .hits
-            .iter()
-            .enumerate()
-            .filter(|(_, h)| h.visible())
-        {
+        for (i, owner) in self.owners().enumerate() {
+            let Some(part) = owner else { continue };
             let x = i as u32 % view.width;
             let y = i as u32 / view.width;
-            let (n, [x0, y0, x1, y1]) = &mut counters[self.raster.faces[hit.face as usize].part];
+            let (n, [x0, y0, x1, y1]) = &mut counters[part];
             *n += 1;
             *x0 = (*x0).min(x);
             *x1 = (*x1).max(x);
@@ -281,6 +287,10 @@ pub fn render(scene: &Scene, camera: &Camera) -> Result<Frame, String> {
             .transpose()?;
         for index in 0..raster.hits.len() {
             let color = match &studio {
+                Some(_) if camera.transparent && !raster.hits[index].visible() => {
+                    rgba.extend_from_slice(&[0; 4]);
+                    continue;
+                }
                 Some(light) => light.shade(&raster, index),
                 None => diagnostic(&raster, camera.mode, index),
             };
@@ -299,7 +309,7 @@ pub fn render(scene: &Scene, camera: &Camera) -> Result<Frame, String> {
     })
 }
 
-fn png_rgba(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, String> {
+pub(crate) fn png_rgba(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
     {
         let mut encoder = png::Encoder::new(&mut bytes, width, height);

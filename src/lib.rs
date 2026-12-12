@@ -1,12 +1,15 @@
 //! Shared VRE adapters and edit API.
 pub mod aging;
 pub mod annotation;
+pub mod assessment;
+pub mod clearance;
 pub mod delivery;
 pub mod fit;
 pub mod library;
 pub mod lod;
 mod normals;
 pub mod reconstruction;
+pub mod reference;
 pub mod render;
 pub mod review;
 
@@ -73,6 +76,9 @@ pub fn schemas() -> Value {
         "shape":schemars::schema_for!(vre_core::geometry::Shape),
         "edit":schemars::schema_for!(Edit),
         "camera":schemars::schema_for!(render::Camera),
+        "clearance":schemars::schema_for!(clearance::Clearance),
+        "assessment":schemars::schema_for!(assessment::Assessment),
+        "comparison":schemars::schema_for!(reference::Review),
         "inlay":schemars::schema_for!(annotation::Inlay),
         "aging":schemars::schema_for!(aging::Aging),
         "search":schemars::schema_for!(review::Search),

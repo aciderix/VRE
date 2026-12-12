@@ -1,0 +1,94 @@
+{
+  "reference_id": "plume-design-v1",
+  "revision": 0,
+  "standard": "benchmark",
+  "cameras": [
+    {
+      "exposure_ev": 0.44999998807907104,
+      "ground_shadow": false,
+      "height": 575,
+      "key_light": [
+        -0.49000000953674316,
+        0.6800000071525574,
+        0.5899999737739563
+      ],
+      "mode": "beauty",
+      "pitch": 8.0,
+      "span": 0.17338024079799652,
+      "target": [
+        -0.003008440602570772,
+        -0.028271794319152832,
+        0.0017327723326161504
+      ],
+      "transparent": true,
+      "width": 450,
+      "yaw": -19.0,
+      "zoom": 1.0299999713897705
+    },
+    {
+      "yaw": 58,
+      "pitch": -12,
+      "width": 450,
+      "height": 575,
+      "mode": "clay"
+    }
+  ],
+  "features": [
+    {
+      "name": "Brooch",
+      "parts": [],
+      "ratings": {
+        "composition": {
+          "grade": 3,
+          "observation": "The curved heel, offset crown and open spaces between the barbs align with the design view."
+        },
+        "identity": {
+          "grade": 2,
+          "observation": "The eye reads at thumbnail size. The rear fastening is unresolved in this ornament study."
+        },
+        "color": {
+          "grade": 3,
+          "observation": "Teal and midnight blue alternate across the gold ribs. The turquoise eye remains the brightest color accent."
+        },
+        "volume": {
+          "grade": 2,
+          "observation": "The oblique clay view shows distinct tiers. Several barbs still read as flat laminations near the shaft."
+        },
+        "detail": {
+          "grade": 2,
+          "observation": "The longest ribs taper clearly, but the beaded accents repeat at very similar intervals."
+        }
+      }
+    },
+    {
+      "name": "Eye setting",
+      "parts": [
+        "opal",
+        "bezel"
+      ],
+      "defining_detail": true,
+      "ratings": {
+        "composition": {
+          "grade": 2,
+          "observation": "The reduced opal leaves a slightly wider band around the eye than in the target."
+        },
+        "identity": {
+          "grade": 2,
+          "observation": "The main stone clears the rim. Seating against the six claws needs a separate contact check."
+        },
+        "color": {
+          "grade": 2,
+          "observation": "The center retains its hue, while some facet highlights shift near the top."
+        },
+        "volume": {
+          "grade": 2,
+          "observation": "The side study shows the crown standing above its seat. The backing is partly occluded."
+        },
+        "detail": {
+          "grade": 2,
+          "observation": "Facet boundaries read clearly. Check the narrow gold tips at the edge under a second key light."
+        }
+      }
+    }
+  ]
+}

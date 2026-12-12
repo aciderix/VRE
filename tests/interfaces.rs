@@ -178,3 +178,44 @@ fn cli_inlay_adds_only_a_border_to_the_visible_gate_banner() {
     assert_eq!(diff["removed"], json!([]));
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn review_tools_do_not_overwrite_project_or_reference() {
+    let dir = temp("review");
+    let project = dir.join("work.json");
+    std::fs::copy("examples/plume.json", &project).unwrap();
+    let src = project.to_str().unwrap();
+    let card = cli(&["assess", src, "examples/plume.assess.json"], true);
+    assert_eq!(card["status"], "needs_work");
+    assert_eq!(card["features"][0]["criteria"].as_array().unwrap().len(), 5);
+    let gap = cli(&["clearance", src, "examples/plume.contact.json"], true);
+    assert_eq!(gap["relation"], "near");
+    let settings = dir.join("view.json");
+    let reference = dir.join("target.png");
+    let sheet = dir.join("sheet.png");
+    let cam = json!({"width":64,"height":80,"transparent":true,"target":[0,-0.025,0],"span":0.2});
+    std::fs::write(&settings, cam.to_string()).unwrap();
+    let (png, json) = (reference.to_str().unwrap(), settings.to_str().unwrap());
+    cli(&["render", src, png, json], true);
+    let bytes = std::fs::read(&reference).unwrap();
+    let config =
+        json!({"reference_id":"plume","camera":cam,"mask":{"kind":"alpha","threshold":128}});
+    std::fs::write(&settings, config.to_string()).unwrap();
+    let report = cli(&["compare", src, png, json, sheet.to_str().unwrap()], true);
+    assert_eq!(report["baseline"]["loss"], 0.);
+    assert!(report["proposed_edit"].is_null());
+    for destination in [src, png, json] {
+        assert!(
+            cli(&["compare", src, png, json, destination], false)["error"]
+                .as_str()
+                .unwrap()
+                .contains("overwrite")
+        );
+    }
+    assert_eq!(std::fs::read(reference).unwrap(), bytes);
+    assert_eq!(
+        std::fs::read_to_string(settings).unwrap(),
+        config.to_string()
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}

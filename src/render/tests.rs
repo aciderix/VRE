@@ -213,3 +213,109 @@ fn long_thin_triangles_charge_scanlines_instead_of_empty_rectangles() {
     let reversed = render(&scene, &cam).unwrap();
     assert!(reversed.silhouette().eq(frame.silhouette()));
 }
+
+#[test]
+fn beauty_cutout_uses_straight_color_and_subpixel_coverage_even_for_glass() {
+    let mut scene = scene();
+    scene.parts.truncate(1);
+    // A non-grid-aligned edge exercises all four coverage counts.
+    scene.parts[0].mesh.as_mut().unwrap().positions[2][0] = 0.13;
+    scene.parts[0].material.transmission = 1.;
+    let settings = Camera {
+        transparent: true,
+        ground_shadow: true,
+        key_light: [0., 0., 1.],
+        ..camera(Mode::Beauty)
+    };
+    let frame = render(&scene, &settings).unwrap();
+    let center = 4 * (32 * 65 + 32);
+    let rgb = &frame.rgba[center..center + 3];
+    assert_ne!(rgb, [0; 3]);
+    assert_eq!(frame.rgba[center + 3], 255);
+    let mut counts = [0; 256];
+    for pixel in frame.rgba.as_chunks::<4>().0 {
+        counts[pixel[3] as usize] += 1;
+        if pixel[3] == 0 {
+            assert_eq!(pixel, &[0; 4]);
+        } else {
+            // A flat, uniformly lit face must retain its color even when
+            // only one sample out of four hits it.
+            assert_eq!(&pixel[..3], rgb);
+        }
+    }
+    for alpha in [0, 64, 128, 191, 255] {
+        assert!(counts[alpha] > 0, "missing alpha {alpha}");
+    }
+    let png = frame.png().unwrap();
+    let mut reader = png::Decoder::new(png.as_slice()).read_info().unwrap();
+    let mut decoded = vec![0; reader.output_buffer_size()];
+    reader.next_frame(&mut decoded).unwrap();
+    assert_eq!(decoded, frame.rgba);
+    let tilted = Camera {
+        pitch: 20.,
+        ..settings
+    };
+    let with_ground = render(&scene, &tilted).unwrap();
+    let without_ground = render(
+        &scene,
+        &Camera {
+            ground_shadow: false,
+            ..tilted
+        },
+    )
+    .unwrap();
+    assert_eq!(with_ground.rgba, without_ground.rgba);
+}
+
+#[test]
+fn cutout_preserves_diagnostics_and_component_identity() {
+    let scene = scene();
+    let defaults: Camera = serde_json::from_str("{}").unwrap();
+    assert!(!defaults.transparent);
+    for mode in [
+        Mode::Beauty,
+        Mode::Shaded,
+        Mode::Clay,
+        Mode::Ids,
+        Mode::Silhouette,
+        Mode::Wireframe,
+        Mode::Normals,
+        Mode::Depth,
+    ] {
+        let opaque = render(&scene, &camera(mode)).unwrap();
+        let cutout = render(
+            &scene,
+            &Camera {
+                transparent: true,
+                ..camera(mode)
+            },
+        )
+        .unwrap();
+        assert!(opaque.owners().eq(cutout.owners()));
+        assert!(cutout.fixed_camera().transparent);
+        assert_eq!(opaque.report()["parts"], cutout.report()["parts"]);
+        assert_eq!(cutout.owners().next(), Some(None));
+        assert_eq!(cutout.owners().nth(32 * 65 + 32), Some(Some(0)));
+        assert!(opaque.rgba.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
+        match mode {
+            Mode::Beauty => assert_eq!(&cutout.rgba[..4], [0; 4]),
+            Mode::Shaded | Mode::Clay => {
+                for ((bg, fg), owner) in opaque
+                    .rgba
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .zip(cutout.rgba.as_chunks::<4>().0.iter())
+                    .zip(cutout.owners())
+                {
+                    if owner.is_some() {
+                        assert_eq!(fg, bg);
+                    } else {
+                        assert_eq!(fg, &[0; 4]);
+                    }
+                }
+            }
+            _ => assert_eq!(opaque.rgba, cutout.rgba),
+        }
+    }
+}

@@ -11,6 +11,7 @@ use std::f32::consts::TAU;
 mod patch;
 mod profile;
 mod sweep;
+mod vector;
 mod volume;
 pub use volume::Ellipsoid;
 #[cfg(test)]
@@ -61,6 +62,39 @@ pub enum Shape {
         subdivisions: u16,
         #[serde(default)]
         closed: bool,
+    },
+    /// One closed SVG path reflected from drawing Y-down to local Y-up.
+    VectorRelief {
+        /// Editable path data, including initial M and final Z.
+        #[schemars(length(min = 1, max = 32768))]
+        d: String,
+        /// Metres per drawing unit.
+        scale: f32,
+        /// Maximum curve flattening deviation in metres before f32 rounding.
+        tolerance: f32,
+        /// Extrusion length along local +Z, in metres.
+        depth: f32,
+        /// Optional 45-degree chamfer width in metres, convex outlines only.
+        #[serde(default)]
+        bevel: f32,
+    },
+    /// Round wire sweeping one SVG path reflected from drawing Y-down to local Y-up.
+    VectorWire {
+        /// Editable path data. Z closes the wire.
+        #[schemars(length(min = 1, max = 32768))]
+        d: String,
+        /// Metres per drawing unit.
+        scale: f32,
+        /// Maximum curve flattening deviation in metres before f32 rounding.
+        tolerance: f32,
+        /// Initial radius in metres.
+        radius: f32,
+        /// Optional final radius for a tapered open wire, in metres.
+        #[serde(default)]
+        end_radius: Option<f32>,
+        #[serde(default = "eight")]
+        #[schemars(range(min = 3, max = 128))]
+        segments: u16,
     },
     /// Simple XY outline, implicitly closed. Extrudes from Z=0 toward +Z.
     Extrude { profile: Vec<[f32; 2]>, depth: f32 },
@@ -228,6 +262,40 @@ fn generate(shape: &Shape, limit: usize, nesting: usize) -> Result<Mesh, String>
             subdivisions,
             closed,
         } => sweep::polygon(profile, path, *up, *subdivisions, *closed, limit),
+        Shape::VectorRelief {
+            d,
+            scale,
+            tolerance,
+            depth,
+            bevel,
+        } => {
+            let outline = vector::flatten(d, *scale, *tolerance, 256)?.outline()?;
+            if *bevel == 0. {
+                profile::extrude(&outline, *depth, limit)
+            } else {
+                profile::bevel(&outline, *depth, *bevel, limit)
+            }
+        }
+        Shape::VectorWire {
+            d,
+            scale,
+            tolerance,
+            radius,
+            end_radius,
+            segments,
+        } => {
+            let path = vector::flatten(d, *scale, *tolerance, 2048)?;
+            let points: Vec<_> = path.points.into_iter().map(|[x, y]| [x, y, 0.]).collect();
+            sweep::tube(
+                &points,
+                *radius,
+                *end_radius,
+                *segments,
+                1,
+                path.closed,
+                limit,
+            )
+        }
         Shape::Extrude { profile, depth } => profile::extrude(profile, *depth, limit),
         Shape::Lathe { profile, segments } => profile::lathe(profile, u32::from(*segments), limit),
         Shape::Sweep {

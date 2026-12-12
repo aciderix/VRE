@@ -64,7 +64,7 @@ target/debug/vre source garden.vre edited.json
 ```
 
 - A document is one named assembly. Part IDs use 1–80 ASCII letters, digits, underscores or hyphens. Groups omit `shape`. Use `parent` to attach descendants. Rotation uses local XYZ degrees. Scale components must be positive.
-- Numeric dimensions accept literals, `"$key"` and linear expressions such as `{"param":"rise","scale":2,"offset":0.001}`. Named recipes declare local defaults and a shape. Call one with `{"recipe":"leaf","args":{"depth":"$rise"}}`. Only declared arguments are accepted. See [shapes and modifiers](geometry.md) and [worked assemblies](benchmarks.md).
+- Numeric dimensions accept literals, `"$key"` and linear expressions such as `{"param":"rise","scale":2,"offset":0.001}`. Named recipes declare local defaults and a shape. Call one with `{"recipe":"leaf","args":{"depth":"$rise"}}`. Only declared arguments are accepted. See [shapes and modifiers](geometry.md), [vector relief](vector.md) and [worked assemblies](benchmarks.md).
 - `vre schema` emits JSON Schemas for VCL, concrete shapes, edits, capture data, cameras and other inputs. Validation resolves expressions before checking each concrete shape. Scene compilation checks references and geometry. An invalid edit leaves the current project intact.
 - `vre new FILE ID NAME` starts an empty assembly. An [edit](../examples/refine.json) carries the current revision, a label and 1–512 ordered operations. Use `define` for a new control, `set` for its value, `put` for a named node, `remove` for deletion, `material` or `recipe` for a definition and `brief` to revise the brief. Changes validate together, so descendants can be reparented in the same edit.
 - `vre history FILE` lists up to 32 states. Revision numbers increase on commit, undo and redo. An edit after undo replaces the abandoned future. Writes use a synced sibling file followed by rename. Inputs and saved history have a 32 MiB limit. `source` extracts the active VCL document. Unknown schema versions are rejected.
@@ -79,6 +79,9 @@ target/debug/vre source garden.vre edited.json
 | `pick PROJECT 384 344` | Visible part, triangle, world position and normal at a pixel. |
 | `stroke PROJECT 384 344 0.02 0.001` | Proposed edit displacing vertices near the hit along its normal. Redirect to JSON and preview before applying. |
 | `inlay PROJECT examples/inlay.json` | Propose an editable [raised trim](inlay.md) along a visible pixel path on the gate. |
+| `compare PROJECT REFERENCE.png SETTINGS.json [SHEET.png]` | [Compare a registered reference](refinement.md), test proposed changes and protect approved regions. |
+| `clearance PROJECT SETTINGS.json` | Measure the nearest surface points of two named mesh parts in metres. |
+| `assess PROJECT ASSESSMENT.json` | Check an agent or artist's five-criterion critique in two views. |
 | `fit PROJECT examples/fit.json` | A coarse-to-fine search for the jewel radius, with silhouette overlap before and after. Put the returned changes in a revisioned edit. |
 | `explore PROJECT examples/search.json` | Up to eight independent parameter variants at fixed cameras. Review the [comparison metrics](review.md) before selecting a candidate. |
 | `lod PROJECT light.vre 0.4` | A separate project with reduced tessellation. The ratio is a target. Explicit surfaces, controls and repetition counts remain intact. |

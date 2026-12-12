@@ -2,7 +2,7 @@
 //! original center raster for picking. No meshes, lights or backdrops are
 //! injected into the editable scene or its export.
 use super::{Camera, Raster, View, crystal::Crystal, rgb};
-use glam::{Vec2, Vec3};
+use glam::{Vec2, Vec3, Vec4};
 use vre_core::{Material, Scene};
 
 struct Finish<'a> {
@@ -59,8 +59,11 @@ impl<'a> Rig<'a> {
             let r = (i as f32 + 0.5) / 32.;
             Vec2::from_angle(i as f32 * 2.3999631) * (r * r)
         });
-        let ground =
-            (settings.ground_shadow && direction.y > 0.02 && view.eye.y > 0.005).then(|| {
+        let ground = (settings.ground_shadow
+            && !settings.transparent
+            && direction.y > 0.02
+            && view.eye.y > 0.005)
+            .then(|| {
                 scene
                     .parts
                     .iter()
@@ -311,17 +314,19 @@ pub(super) fn capture(
     settings: &Camera,
 ) -> Result<Vec<u8>, String> {
     let rig = Rig::new(scene, center.view, settings)?;
-    let mut sum = vec![Vec3::ZERO; center.hits.len()];
+    // Premultiplied linear radiance in xyz, total sample weight in w.
+    let mut sum = vec![Vec4::ZERO; center.hits.len()];
     let threads = std::thread::available_parallelism()
         .map_or(1, usize::from)
         .min(4);
     let size = sum.len().div_ceil(threads);
-    for (dx, dy) in [
+    const OFFSETS: [(f32, f32); 4] = [
         (-0.375, -0.125),
         (0.125, -0.375),
         (0.375, 0.125),
         (-0.125, 0.375),
-    ] {
+    ];
+    for (dx, dy) in OFFSETS {
         let mut v = center.view;
         v.center += (v.right * dx + v.up * dy) / v.scale;
         let raster = Raster::new(scene, v)?;
@@ -330,17 +335,26 @@ pub(super) fn capture(
                 let (rig, raster) = (&rig, &raster);
                 scope.spawn(move || {
                     for (j, pixel) in chunk.iter_mut().enumerate() {
-                        *pixel += rig.shade(raster, i * size + j);
+                        let index = i * size + j;
+                        if !settings.transparent || raster.hits[index].visible() {
+                            *pixel += rig.shade(raster, index).extend(1.);
+                        }
                     }
                 });
             }
         });
     }
     let mut rgba = Vec::with_capacity(sum.len() * 4);
-    let gain = 0.25 * settings.exposure_ev.exp2();
+    let exposure = settings.exposure_ev.exp2();
     for pixel in sum {
-        rgba.extend_from_slice(&display(pixel * gain));
-        rgba.push(255);
+        if pixel.w == 0. {
+            rgba.extend_from_slice(&[0; 4]);
+        } else {
+            // PNG stores straight color. Normalize before applying the nonlinear
+            // display curve to keep edge colors independent of the backdrop.
+            rgba.extend_from_slice(&display(pixel.truncate() * (exposure / pixel.w)));
+            rgba.push((255. * pixel.w / OFFSETS.len() as f32).round() as u8);
+        }
     }
     Ok(rgba)
 }

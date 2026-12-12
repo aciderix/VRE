@@ -1,5 +1,5 @@
 //! Exercise the full editable assets at delivery resolution. Kept out of the
-//! default debug test loop because the five scenes exceed a million triangles.
+//! default debug test loop because the six scenes exceed a million triangles.
 use std::path::Path;
 use vre::{
     delivery,
@@ -10,7 +10,14 @@ use vre_core::{Project, read_json};
 #[test]
 #[ignore = "run with cargo test --release --test artwork -- --ignored"]
 fn full_resolution_artwork_preserves_topology_identity_and_framing() {
-    for name in ["relic", "gate", "guardian", "automaton", "sanctuary"] {
+    for name in [
+        "relic",
+        "gate",
+        "guardian",
+        "automaton",
+        "sanctuary",
+        "plume",
+    ] {
         let project = Project::load(Path::new(&format!("examples/{name}.json"))).unwrap();
         let scene = project.scene().unwrap();
         let report = delivery::inspect(&scene);
@@ -58,4 +65,29 @@ fn full_resolution_artwork_preserves_topology_identity_and_framing() {
             "{name} changed on re-export"
         );
     }
+}
+
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn refinement_checks_contact_even_when_a_trial_reproduces_the_reference() {
+    let mut project = Project::load(Path::new("examples/plume.json")).unwrap();
+    let before = project.scene().unwrap();
+    project.set("jewel", 0.006).unwrap();
+    let review: vre::reference::Review =
+        read_json(Path::new("examples/plume.compare.json")).unwrap();
+    let target = std::fs::read("docs/artwork/plume-target.png").unwrap();
+    let result = vre::reference::compare(&project, &target, &review, true)
+        .unwrap()
+        .report;
+    let trials = &result["trials"];
+    assert_eq!(trials[0]["evaluation"]["blocked"][0], "contact(opal,bezel)");
+    assert_eq!(trials[3]["evaluation"]["blocked"][0], "heel");
+    assert_eq!(result["selected_trial"], 2);
+    assert_eq!(result["baseline"]["first_check"]["kind"], "contact");
+    let edit: vre::Edit = serde_json::from_value(result["proposed_edit"].clone()).unwrap();
+    assert_eq!(project.revision(), 1);
+    edit.commit(&mut project).unwrap();
+    assert!(project.scene().unwrap() == before);
+    project.undo().unwrap();
+    assert_eq!(project.document().parameters["jewel"], 0.006);
 }

@@ -39,6 +39,10 @@ To inspect the effect of lighting alone, save this camera as `light.json` and pa
 - `ground_shadow` defaults to false. With the eye and key above the object, it projects a shadow on an unpickable virtual plane at the lowest world Y coordinate. Leave it off for a hanging object.
 - Errors such as invalid framing, an empty scene or excessive overlapping triangle coverage abort the capture. Reduce the resolution or inspect overlapping geometry.
 
+## Transparent cutouts
+
+Set `"transparent":true` in a camera to omit the backdrop and ground shadow. The default is false. Beauty averages only the covered radiance samples and writes straight PNG alpha from coverage in four subpixel samples. Shaded and clay use binary coverage. A glass material still occupies the silhouette. Diagnostic modes ignore this option to preserve their native pixel encoding. Picks always refer to the pixel center, even at partially covered edges. Use the same camera and alpha threshold for [reference comparison](refinement.md).
+
 ## Choose a palette
 
 Use names in the document's `materials` map and refer to them by ID in each part. For example, the following map describes a curved gold rim and a faceted stone.

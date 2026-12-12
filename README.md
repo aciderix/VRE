@@ -12,6 +12,10 @@ VRE is a 3D workshop designed for AI agents and human artists. An agent should b
 
 [View the five models at full resolution](docs/benchmarks.md) · [Inspect material and lighting controls](docs/beauty.md) · [Project an editable border onto a folded banner](docs/inlay.md)
 
+### Try a local repair
+
+In the [reference-guided brooch study](docs/refinement.md), an agent compares four changes to a stone setting. The closest image match intersects the bezel. VRE checks the actual surfaces, rejects a change to protected filigree and returns a previewable edit. [See the comparison](docs/artwork/plume-comparison.png) and [inspect the editable vector paths](docs/vector.md).
+
 ## Run VRE
 
 From the repository root with stable Rust installed, open the editable Celestial Relic in [Studio](docs/studio.md).

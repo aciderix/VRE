@@ -21,6 +21,9 @@ const HELP: &str = r#"VRE — agent-native 3D workshop
   vre render PROJECT OUTPUT.png [CAMERA.json]
   vre pick PROJECT X Y [CAMERA.json]
   vre fit PROJECT GOAL.json
+  vre compare PROJECT REFERENCE.png SETTINGS.json [SHEET.png]
+  vre clearance PROJECT SETTINGS.json
+  vre assess PROJECT ASSESSMENT.json
   vre inlay PROJECT SETTINGS.json
   vre stroke PROJECT X Y RADIUS_M DISPLACEMENT_M [CAMERA.json]
   vre critique PROJECT | vre explore PROJECT SEARCH.json
@@ -109,6 +112,41 @@ fn run(args: &[String]) -> Result<Value, String> {
     let mut project = Project::load(path)?;
     match (cmd.as_str(), rest) {
         ("inspect", []) => vre::inspect(&project),
+        ("assess", [settings]) => {
+            vre::assessment::assess(&project, &read_json(Path::new(settings))?)
+        }
+        ("clearance", [settings]) => {
+            vre::clearance::measure(&project.scene()?, &read_json(Path::new(settings))?)
+        }
+        ("compare", [reference, settings, output @ ..]) if output.len() <= 1 => {
+            let mut png = Vec::new();
+            std::fs::File::open(reference)
+                .and_then(|f| {
+                    f.take(vre::reference::MAX_PNG_BYTES as u64 + 1)
+                        .read_to_end(&mut png)
+                })
+                .map_err(|e| format!("{reference}: {e}"))?;
+            let result = vre::reference::compare(
+                &project,
+                &png,
+                &read_json(Path::new(settings))?,
+                !output.is_empty(),
+            )?;
+            let mut report = result.report;
+            if let (Some(out), Some(bytes)) = (output.first(), result.sheet_png) {
+                let destination = Path::new(out);
+                if destination.exists()
+                    && [reference, settings].iter().any(|source| {
+                        std::fs::canonicalize(source).ok()
+                            == std::fs::canonicalize(destination).ok()
+                    })
+                {
+                    return Err("comparison output would overwrite an input".into());
+                }
+                report["sheet"] = artifact(path, out, bytes)?;
+            }
+            Ok(report)
+        }
         ("history", []) => Ok(
             json!({"revision":project.revision(),"states":project.history().map(|(number,label,active)|json!({"number":number,"label":label,"active":active})).collect::<Vec<_>>()}),
         ),

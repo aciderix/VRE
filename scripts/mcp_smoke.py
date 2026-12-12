@@ -25,7 +25,7 @@ async def exercise(session, export):
     check(handshake.serverInfo.name == "vre", "unexpected server")
     tools = {t.name for t in (await session.list_tools()).tools}
     required = {"create", "inspect", "summary", "preview", "render", "pick",
-                "apply", "undo", "redo", "export_glb", "inlay"}
+                "apply", "undo", "redo", "export_glb", "inlay", "compare", "clearance", "assess"}
     check(required <= tools, f"missing tools: {required - tools}")
     resources = {str(r.uri) for r in (await session.list_resources()).resources}
     check({"vre://schema", "vre://source"} <= resources, "missing resources")
@@ -50,7 +50,7 @@ async def exercise(session, export):
         return json.loads(block.text)
 
     schemas = await read("vre://schema")
-    check({"vcl", "shape", "edit", "inlay"} <= schemas.keys(), "missing VCL schemas")
+    check({"vcl", "shape", "edit", "inlay", "comparison", "clearance", "assessment"} <= schemas.keys(), "missing VCL schemas")
     source = json.loads((ROOT / "examples/relic.json").read_text(encoding="utf-8"))
     created = await call("create", source)
     await call("create", source, expect_error="already exists")
@@ -80,6 +80,28 @@ async def exercise(session, export):
     })
     check((await call("preview", trim))["changed"] == ["test_inlay"], "unexpected inlay targets")
     check(await read("vre://source") == baseline, "inlay modified the source")
+
+    cutout = {"width": 128, "height": 128, "transparent": True, "span": 0.34,
+              "target": [0, 0, 0]}
+    image = await session.call_tool("render", {"camera": cutout, "preview": edit})
+    proof = await session.call_tool("compare", {
+        "settings": {"reference_id": "trial-preview", "camera": cutout,
+                     "mask": {"kind": "alpha", "threshold": 128}, "preview": edit},
+        "png_base64": image.content[1].data, "include_sheet": True,
+    })
+    check(not proof.isError, proof.content[0].text)
+    check(isinstance(proof.content[1], ImageContent), "missing reference sheet")
+    comparison = json.loads(proof.content[0].text)
+    check(comparison["selected_trial"] == 0 and comparison["selected_loss"] == 0,
+          "reference trial did not reproduce the target")
+    gap = await call("clearance", {"a": "star", "b": "bezel", "tolerance_m": 0.001})
+    check(gap["distance_m"] >= 0 and gap["a"]["part_id"] == "star", "invalid witness")
+    rubric = await call("assess", {"reference_id": "trial-preview", "standard": "benchmark",
+        "revision": created["revision"], "cameras": [cutout, {**cutout, "yaw": 40}],
+        "features": [{"name": "Pendant", "parts": []}], "preview": edit})
+    check(rubric["status"] == "incomplete" and rubric["unreviewed"] == 5,
+          "unscored art passed review")
+    check(await read("vre://source") == baseline, "review modified the document")
 
     saved = await call("apply", edit)
     await call("apply", edit, expect_error="stale revision")

@@ -1,0 +1,5954 @@
+{
+  "version": 1,
+  "id": "plume",
+  "name": "Keeper's Quill",
+  "brief": "A detachable peacock feather brooch for the Night Clerk. Trace the quill from the carved heel to the opal at its eye.",
+  "provenance": {
+    "kind": "designed",
+    "authoring": "scripts/author/plume.py"
+  },
+  "parameters": {
+    "jewel": 0.0105,
+    "vein": 0.00047,
+    "ridge": 0.00105
+  },
+  "materials": {
+    "bronze": {
+      "color": [
+        0.5373,
+        0.2706,
+        0.1961
+      ],
+      "metallic": 0.81,
+      "roughness": 0.42,
+      "smooth": true,
+      "grain": 0.25
+    },
+    "gilt": {
+      "color": [
+        0.8706,
+        0.5176,
+        0.2078
+      ],
+      "metallic": 0.85,
+      "roughness": 0.32,
+      "smooth": true,
+      "grain": 0.25
+    },
+    "gold": {
+      "color": [
+        1.0,
+        0.7333,
+        0.3608
+      ],
+      "metallic": 0.81,
+      "roughness": 0.22,
+      "smooth": true,
+      "grain": 0.25
+    },
+    "bright": {
+      "color": [
+        1.0,
+        0.8784,
+        0.6471
+      ],
+      "metallic": 0.73,
+      "roughness": 0.2,
+      "smooth": true,
+      "grain": 0.25
+    },
+    "ink": {
+      "color": [
+        0.0431,
+        0.1098,
+        0.2039
+      ],
+      "metallic": 0.4,
+      "roughness": 0.34,
+      "smooth": true,
+      "grain": 0.25
+    },
+    "indigo": {
+      "color": [
+        0.0784,
+        0.2157,
+        0.4196
+      ],
+      "metallic": 0.42,
+      "roughness": 0.23,
+      "smooth": true,
+      "grain": 0.25
+    },
+    "sea": {
+      "color": [
+        0.0039,
+        0.4157,
+        0.502
+      ],
+      "metallic": 0.45,
+      "roughness": 0.24,
+      "smooth": true,
+      "grain": 0.25
+    },
+    "teal": {
+      "color": [
+        0.0745,
+        0.6549,
+        0.6745
+      ],
+      "metallic": 0.36,
+      "roughness": 0.24,
+      "smooth": true,
+      "grain": 0.25
+    },
+    "jade": {
+      "color": [
+        0.0314,
+        0.4275,
+        0.3804
+      ],
+      "metallic": 0.29,
+      "roughness": 0.25,
+      "smooth": true,
+      "grain": 0.25
+    },
+    "aqua": {
+      "color": [
+        0.3529,
+        0.8667,
+        0.7608
+      ],
+      "metallic": 0.33,
+      "roughness": 0.25,
+      "smooth": true,
+      "grain": 0.25
+    },
+    "opal": {
+      "color": [
+        0.1373,
+        0.8784,
+        0.851
+      ],
+      "metallic": 0.09,
+      "roughness": 0.104,
+      "transmission": 0.68
+    },
+    "sapphire": {
+      "color": [
+        0.2118,
+        0.451,
+        0.9922
+      ],
+      "metallic": 0.08,
+      "roughness": 0.12,
+      "transmission": 0.59
+    }
+  },
+  "parts": [
+    {
+      "id": "vane",
+      "name": "Vane"
+    },
+    {
+      "id": "west_1",
+      "name": "West 1",
+      "parent": "vane",
+      "position": [
+        0.001,
+        -0.009,
+        0.0047
+      ],
+      "rotation": [
+        0,
+        -3.8,
+        0
+      ]
+    },
+    {
+      "id": "west_1_base",
+      "name": "West 1 base",
+      "parent": "west_1",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C-11.55 -1.54 -21.6 -33.22 -15 -58 C-9.6 -37.54 -6.15 -13.54 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "west_1_leading_edge",
+      "name": "West 1 leading edge",
+      "parent": "west_1",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-11.55 -1.54 -21.6 -33.22 -15 -58",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "west_1_shadow_edge",
+      "name": "West 1 shadow edge",
+      "parent": "west_1",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-6.15 -13.54 -9.6 -37.54 -15 -58",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "west_1_field",
+      "name": "West 1 field",
+      "parent": "west_1",
+      "material": "jade",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-0.85 -1.798 C-11.312 -3.662 -20.344 -32.619 -14.695 -55.332 C-10.043 -36.327 -6.676 -13.963 -0.85 -1.798 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "west_1_glaze",
+      "name": "West 1 glaze",
+      "parent": "west_1",
+      "material": "sea",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-0.85 -1.798 C-11.137 -4.05 -19.956 -32.759 -14.695 -55.332 C-15.415 -34.393 -9.094 -8.591 -0.85 -1.798 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "west_1_rib",
+      "name": "West 1 rib",
+      "parent": "west_1",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-8.958 -7.3 -15.84 -35.294 -15 -58",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "west_1_silk",
+      "name": "West 1 silk",
+      "parent": "west_1",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-7.257 -11.08 -12.06 -36.654 -15 -58",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00029,
+        "segments": 10,
+        "end_radius": 7e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00168
+      ]
+    },
+    {
+      "id": "west_1_seed_0",
+      "name": "West 1 seed 0",
+      "parent": "west_1",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0002944
+          ],
+          [
+            0.000368,
+            -0.0002438
+          ],
+          [
+            0.00046,
+            0.0
+          ],
+          [
+            0.0003818,
+            0.0002714
+          ],
+          [
+            0.0001932,
+            0.0004094
+          ],
+          [
+            0.0,
+            0.00046
+          ]
+        ]
+      },
+      "position": [
+        -0.01154968,
+        0.01797602,
+        0.00176
+      ]
+    },
+    {
+      "id": "west_1_seed_1",
+      "name": "West 1 seed 1",
+      "parent": "west_1",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.00024
+          ],
+          [
+            0.0003,
+            -0.00019875
+          ],
+          [
+            0.000375,
+            0.0
+          ],
+          [
+            0.00031125,
+            0.00022125
+          ],
+          [
+            0.0001575,
+            0.00033375
+          ],
+          [
+            0.0,
+            0.000375
+          ]
+        ]
+      },
+      "position": [
+        -0.01276223,
+        0.02214481,
+        0.00176
+      ]
+    },
+    {
+      "id": "west_1_seed_2",
+      "name": "West 1 seed 2",
+      "parent": "west_1",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0001856
+          ],
+          [
+            0.000232,
+            -0.0001537
+          ],
+          [
+            0.00029,
+            0.0
+          ],
+          [
+            0.0002407,
+            0.0001711
+          ],
+          [
+            0.0001218,
+            0.0002581
+          ],
+          [
+            0.0,
+            0.00029
+          ]
+        ]
+      },
+      "position": [
+        -0.01379857,
+        0.0265525,
+        0.00176
+      ]
+    },
+    {
+      "id": "west_2",
+      "name": "West 2",
+      "parent": "vane",
+      "position": [
+        0.001,
+        -0.017,
+        0.00398
+      ],
+      "rotation": [
+        0,
+        -6.5,
+        0
+      ]
+    },
+    {
+      "id": "west_2_base",
+      "name": "West 2 base",
+      "parent": "west_2",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C-20.71 0.59 -38.16 -31.89 -29 -57 C-22.16 -37.65 -13.51 -15.41 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "west_2_leading_edge",
+      "name": "West 2 leading edge",
+      "parent": "west_2",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-20.71 0.59 -38.16 -31.89 -29 -57",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "west_2_shadow_edge",
+      "name": "West 2 shadow edge",
+      "parent": "west_2",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-13.51 -15.41 -22.16 -37.65 -29 -57",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "west_2_field",
+      "name": "West 2 field",
+      "parent": "west_2",
+      "material": "ink",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-1.644 -1.767 C-20.494 -1.813 -36.275 -31.414 -28.411 -54.378 C-22.541 -36.358 -14.313 -15.547 -1.644 -1.767 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "west_2_glaze",
+      "name": "West 2 glaze",
+      "parent": "west_2",
+      "material": "indigo",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-1.644 -1.767 C-20.261 -2.33 -35.758 -31.6 -28.411 -54.378 C-29.703 -33.78 -17.536 -8.384 -1.644 -1.767 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "west_2_rib",
+      "name": "West 2 rib",
+      "parent": "west_2",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-17.254 -7.09 -30.48 -34.655 -29 -57",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "west_3",
+      "name": "West 3",
+      "parent": "vane",
+      "position": [
+        0.0,
+        -0.026,
+        0.00326
+      ],
+      "rotation": [
+        0,
+        -9.2,
+        0
+      ]
+    },
+    {
+      "id": "west_3_base",
+      "name": "West 3 base",
+      "parent": "west_3",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C-26.61 0.98 -48.56 -30.06 -39 -54 C-32.56 -35.82 -19.41 -15.02 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "west_3_leading_edge",
+      "name": "West 3 leading edge",
+      "parent": "west_3",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-26.61 0.98 -48.56 -30.06 -39 -54",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "west_3_shadow_edge",
+      "name": "West 3 shadow edge",
+      "parent": "west_3",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-19.41 -15.02 -32.56 -35.82 -39 -54",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "west_3_field",
+      "name": "West 3 field",
+      "parent": "west_3",
+      "material": "sea",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-2.211 -1.674 C-26.506 -1.36 -46.441 -29.632 -38.208 -51.516 C-32.707 -34.576 -20.326 -15.094 -2.211 -1.674 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "west_3_glaze",
+      "name": "West 3 glaze",
+      "parent": "west_3",
+      "material": "teal",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-2.211 -1.674 C-26.274 -1.877 -45.924 -29.818 -38.208 -51.516 C-39.869 -31.997 -23.549 -7.932 -2.211 -1.674 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "west_3_rib",
+      "name": "West 3 rib",
+      "parent": "west_3",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-23.154 -6.7 -40.88 -32.825 -39 -54",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "west_3_silk",
+      "name": "West 3 silk",
+      "parent": "west_3",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-20.886 -11.74 -35.84 -34.639 -39 -54",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00029,
+        "segments": 10,
+        "end_radius": 7e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00168
+      ]
+    },
+    {
+      "id": "west_3_seed_0",
+      "name": "West 3 seed 0",
+      "parent": "west_3",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0002944
+          ],
+          [
+            0.000368,
+            -0.0002438
+          ],
+          [
+            0.00046,
+            0.0
+          ],
+          [
+            0.0003818,
+            0.0002714
+          ],
+          [
+            0.0001932,
+            0.0004094
+          ],
+          [
+            0.0,
+            0.00046
+          ]
+        ]
+      },
+      "position": [
+        -0.02808538,
+        0.01609538,
+        0.00176
+      ]
+    },
+    {
+      "id": "west_3_seed_1",
+      "name": "West 3 seed 1",
+      "parent": "west_3",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.00024
+          ],
+          [
+            0.0003,
+            -0.00019875
+          ],
+          [
+            0.000375,
+            0.0
+          ],
+          [
+            0.00031125,
+            0.00022125
+          ],
+          [
+            0.0001575,
+            0.00033375
+          ],
+          [
+            0.0,
+            0.000375
+          ]
+        ]
+      },
+      "position": [
+        -0.03110792,
+        0.02000503,
+        0.00176
+      ]
+    },
+    {
+      "id": "west_3_seed_2",
+      "name": "West 3 seed 2",
+      "parent": "west_3",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0001856
+          ],
+          [
+            0.000232,
+            -0.0001537
+          ],
+          [
+            0.00029,
+            0.0
+          ],
+          [
+            0.0002407,
+            0.0001711
+          ],
+          [
+            0.0001218,
+            0.0002581
+          ],
+          [
+            0.0,
+            0.00029
+          ]
+        ]
+      },
+      "position": [
+        -0.03374296,
+        0.02415759,
+        0.00176
+      ]
+    },
+    {
+      "id": "west_4",
+      "name": "West 4",
+      "parent": "vane",
+      "position": [
+        -0.001,
+        -0.036,
+        0.00254
+      ],
+      "rotation": [
+        0,
+        -3.8,
+        0
+      ]
+    },
+    {
+      "id": "west_4_base",
+      "name": "West 4 base",
+      "parent": "west_4",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C-27.79 2.15 -50.64 -24.57 -41 -45 C-34.64 -30.33 -20.59 -13.85 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "west_4_leading_edge",
+      "name": "West 4 leading edge",
+      "parent": "west_4",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-27.79 2.15 -50.64 -24.57 -41 -45",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "west_4_shadow_edge",
+      "name": "West 4 shadow edge",
+      "parent": "west_4",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-20.59 -13.85 -34.64 -30.33 -41 -45",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "west_4_field",
+      "name": "West 4 field",
+      "parent": "west_4",
+      "material": "jade",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-2.324 -1.395 C-27.709 -0.001 -48.474 -24.285 -40.167 -42.93 C-34.74 -29.23 -21.528 -13.735 -2.324 -1.395 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "west_4_glaze",
+      "name": "West 4 glaze",
+      "parent": "west_4",
+      "material": "sea",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-2.324 -1.395 C-27.476 -0.518 -47.957 -24.472 -40.167 -42.93 C-41.903 -26.651 -24.751 -6.573 -2.324 -1.395 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "west_4_rib",
+      "name": "West 4 rib",
+      "parent": "west_4",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-24.334 -5.53 -42.96 -27.335 -41 -45",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "west_5",
+      "name": "West 5",
+      "parent": "vane",
+      "position": [
+        -0.004,
+        -0.046,
+        0.00182
+      ],
+      "rotation": [
+        0,
+        -6.5,
+        0
+      ]
+    },
+    {
+      "id": "west_5_base",
+      "name": "West 5 base",
+      "parent": "west_5",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C-26.52 2.6 -48.36 -21.592 -39 -40 C-32.76 -27.208 -19.5 -13 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "west_5_leading_edge",
+      "name": "West 5 leading edge",
+      "parent": "west_5",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-26.52 2.6 -48.36 -21.592 -39 -40",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "west_5_shadow_edge",
+      "name": "West 5 shadow edge",
+      "parent": "west_5",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-19.5 -13 -32.76 -27.208 -39 -40",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "west_5_field",
+      "name": "West 5 field",
+      "parent": "west_5",
+      "material": "indigo",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-2.211 -1.24 C-26.43 0.584 -46.271 -21.376 -38.208 -38.16 C-32.88 -26.197 -20.404 -12.807 -2.211 -1.24 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "west_5_glaze",
+      "name": "West 5 glaze",
+      "parent": "west_5",
+      "material": "sea",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-2.211 -1.24 C-26.203 0.08 -45.767 -21.558 -38.208 -38.16 C-39.864 -23.683 -23.546 -5.823 -2.211 -1.24 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "west_5_rib",
+      "name": "West 5 rib",
+      "parent": "west_5",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-23.15 -4.888 -40.872 -24.288 -39 -40",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "west_5_silk",
+      "name": "West 5 silk",
+      "parent": "west_5",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-20.939 -9.802 -35.958 -26.057 -39 -40",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00029,
+        "segments": 10,
+        "end_radius": 7e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00168
+      ]
+    },
+    {
+      "id": "west_5_seed_0",
+      "name": "West 5 seed 0",
+      "parent": "west_5",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0002944
+          ],
+          [
+            0.000368,
+            -0.0002438
+          ],
+          [
+            0.00046,
+            0.0
+          ],
+          [
+            0.0003818,
+            0.0002714
+          ],
+          [
+            0.0001932,
+            0.0004094
+          ],
+          [
+            0.0,
+            0.00046
+          ]
+        ]
+      },
+      "position": [
+        -0.02803422,
+        0.0114249,
+        0.00176
+      ]
+    },
+    {
+      "id": "west_5_seed_1",
+      "name": "West 5 seed 1",
+      "parent": "west_5",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.00024
+          ],
+          [
+            0.0003,
+            -0.00019875
+          ],
+          [
+            0.000375,
+            0.0
+          ],
+          [
+            0.00031125,
+            0.00022125
+          ],
+          [
+            0.0001575,
+            0.00033375
+          ],
+          [
+            0.0,
+            0.000375
+          ]
+        ]
+      },
+      "position": [
+        -0.03105335,
+        0.01434295,
+        0.00176
+      ]
+    },
+    {
+      "id": "west_5_seed_2",
+      "name": "West 5 seed 2",
+      "parent": "west_5",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0001856
+          ],
+          [
+            0.000232,
+            -0.0001537
+          ],
+          [
+            0.00029,
+            0.0
+          ],
+          [
+            0.0002407,
+            0.0001711
+          ],
+          [
+            0.0001218,
+            0.0002581
+          ],
+          [
+            0.0,
+            0.00029
+          ]
+        ]
+      },
+      "position": [
+        -0.03368682,
+        0.01745686,
+        0.00176
+      ]
+    },
+    {
+      "id": "west_6",
+      "name": "West 6",
+      "parent": "vane",
+      "position": [
+        -0.009,
+        -0.056,
+        0.0011
+      ],
+      "rotation": [
+        0,
+        -9.2,
+        0
+      ]
+    },
+    {
+      "id": "west_6_base",
+      "name": "West 6 base",
+      "parent": "west_6",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C-22.62 1.54 -41.32 -23.1 -33 -42 C-27.32 -28.14 -16.32 -12.46 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "west_6_leading_edge",
+      "name": "West 6 leading edge",
+      "parent": "west_6",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-22.62 1.54 -41.32 -23.1 -33 -42",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "west_6_shadow_edge",
+      "name": "West 6 shadow edge",
+      "parent": "west_6",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-16.32 -12.46 -27.32 -28.14 -33 -42",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "west_6_field",
+      "name": "West 6 field",
+      "parent": "west_6",
+      "material": "sea",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-1.871 -1.302 C-22.516 -0.397 -39.492 -22.809 -32.33 -40.068 C-27.475 -27.135 -17.109 -12.415 -1.871 -1.302 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "west_6_glaze",
+      "name": "West 6 glaze",
+      "parent": "west_6",
+      "material": "teal",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-1.871 -1.302 C-22.313 -0.849 -39.04 -22.972 -32.33 -40.068 C-33.742 -24.879 -19.929 -6.147 -1.871 -1.302 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "west_6_rib",
+      "name": "West 6 rib",
+      "parent": "west_6",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-19.596 -5.18 -34.6 -25.519 -33 -42",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "west_7",
+      "name": "West 7",
+      "parent": "vane",
+      "position": [
+        -0.016,
+        -0.065,
+        0.00038
+      ],
+      "rotation": [
+        0,
+        -3.8,
+        0
+      ]
+    },
+    {
+      "id": "west_7_base",
+      "name": "West 7 base",
+      "parent": "west_7",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C-18.63 1.71 -34.08 -17.97 -27 -33 C-22.08 -22.29 -13.23 -10.29 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "west_7_leading_edge",
+      "name": "West 7 leading edge",
+      "parent": "west_7",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-18.63 1.71 -34.08 -17.97 -27 -33",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "west_7_shadow_edge",
+      "name": "West 7 shadow edge",
+      "parent": "west_7",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-13.23 -10.29 -22.08 -22.29 -27 -33",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "west_7_field",
+      "name": "West 7 field",
+      "parent": "west_7",
+      "material": "jade",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-1.531 -1.023 C-18.527 0.113 -32.543 -17.769 -26.452 -31.482 C-22.243 -21.477 -13.891 -10.188 -1.531 -1.023 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "west_7_glaze",
+      "name": "West 7 glaze",
+      "parent": "west_7",
+      "material": "sea",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-1.531 -1.023 C-18.352 -0.275 -32.156 -17.908 -26.452 -31.482 C-27.615 -19.543 -16.309 -4.816 -1.531 -1.023 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "west_7_rib",
+      "name": "West 7 rib",
+      "parent": "west_7",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-16.038 -4.05 -28.32 -20.044 -27 -33",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "west_7_silk",
+      "name": "West 7 silk",
+      "parent": "west_7",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-14.337 -7.83 -24.54 -21.404 -27 -33",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00029,
+        "segments": 10,
+        "end_radius": 7e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00168
+      ]
+    },
+    {
+      "id": "west_7_seed_0",
+      "name": "West 7 seed 0",
+      "parent": "west_7",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0002944
+          ],
+          [
+            0.000368,
+            -0.0002438
+          ],
+          [
+            0.00046,
+            0.0
+          ],
+          [
+            0.0003818,
+            0.0002714
+          ],
+          [
+            0.0001932,
+            0.0004094
+          ],
+          [
+            0.0,
+            0.00046
+          ]
+        ]
+      },
+      "position": [
+        -0.01956177,
+        0.00954104,
+        0.00176
+      ]
+    },
+    {
+      "id": "west_7_seed_1",
+      "name": "West 7 seed 1",
+      "parent": "west_7",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.00024
+          ],
+          [
+            0.0003,
+            -0.00019875
+          ],
+          [
+            0.000375,
+            0.0
+          ],
+          [
+            0.00031125,
+            0.00022125
+          ],
+          [
+            0.0001575,
+            0.00033375
+          ],
+          [
+            0.0,
+            0.000375
+          ]
+        ]
+      },
+      "position": [
+        -0.0216622,
+        0.01194332,
+        0.00176
+      ]
+    },
+    {
+      "id": "west_7_seed_2",
+      "name": "West 7 seed 2",
+      "parent": "west_7",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0001856
+          ],
+          [
+            0.000232,
+            -0.0001537
+          ],
+          [
+            0.00029,
+            0.0
+          ],
+          [
+            0.0002407,
+            0.0001711
+          ],
+          [
+            0.0001218,
+            0.0002581
+          ],
+          [
+            0.0,
+            0.00029
+          ]
+        ]
+      },
+      "position": [
+        -0.02349006,
+        0.01450349,
+        0.00176
+      ]
+    },
+    {
+      "id": "west_8",
+      "name": "West 8",
+      "parent": "vane",
+      "position": [
+        -0.024,
+        -0.072,
+        -0.00034
+      ],
+      "rotation": [
+        0,
+        -6.5,
+        0
+      ]
+    },
+    {
+      "id": "west_8_base",
+      "name": "West 8 base",
+      "parent": "west_8",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C-18.27 2.34 -33.28 -11.548 -27 -22 C-22.88 -15.292 -13.59 -8.06 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "west_8_leading_edge",
+      "name": "West 8 leading edge",
+      "parent": "west_8",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-18.27 2.34 -33.28 -11.548 -27 -22",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "west_8_shadow_edge",
+      "name": "West 8 shadow edge",
+      "parent": "west_8",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-13.59 -8.06 -22.88 -15.292 -27 -22",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "west_8_field",
+      "name": "West 8 field",
+      "parent": "west_8",
+      "material": "ink",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-1.531 -0.682 C-18.221 1.094 -31.864 -11.479 -26.452 -20.988 C-22.937 -14.693 -14.204 -7.833 -1.531 -0.682 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "west_8_glaze",
+      "name": "West 8 glaze",
+      "parent": "west_8",
+      "material": "indigo",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-1.531 -0.682 C-18.07 0.758 -31.528 -11.6 -26.452 -20.988 C-27.592 -13.017 -16.299 -3.178 -1.531 -0.682 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "west_8_rib",
+      "name": "West 8 rib",
+      "parent": "west_8",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C-16.024 -2.652 -28.288 -13.345 -27 -22",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "east_1",
+      "name": "East 1",
+      "parent": "vane",
+      "position": [
+        0.0,
+        -0.01,
+        0.0047
+      ],
+      "rotation": [
+        0,
+        3.8,
+        0
+      ]
+    },
+    {
+      "id": "east_1_base",
+      "name": "East 1 base",
+      "parent": "east_1",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C22.62 0.11 41.32 -29.81 33 -53 C27.32 -34.85 16.32 -13.89 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "east_1_leading_edge",
+      "name": "East 1 leading edge",
+      "parent": "east_1",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C22.62 0.11 41.32 -29.81 33 -53",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "east_1_shadow_edge",
+      "name": "East 1 shadow edge",
+      "parent": "east_1",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C16.32 -13.89 27.32 -34.85 33 -53",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "east_1_field",
+      "name": "East 1 field",
+      "parent": "east_1",
+      "material": "indigo",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M1.871 -1.643 C22.516 -2.058 39.492 -29.343 32.33 -50.562 C27.475 -33.67 17.109 -14.075 1.871 -1.643 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "east_1_glaze",
+      "name": "East 1 glaze",
+      "parent": "east_1",
+      "material": "sea",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M1.871 -1.643 C22.313 -2.51 39.04 -29.506 32.33 -50.562 C33.742 -31.413 19.929 -7.808 1.871 -1.643 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "east_1_rib",
+      "name": "East 1 rib",
+      "parent": "east_1",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C19.596 -6.61 34.6 -32.229 33 -53",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "east_1_silk",
+      "name": "East 1 silk",
+      "parent": "east_1",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C17.611 -11.02 30.19 -33.817 33 -53",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00029,
+        "segments": 10,
+        "end_radius": 7e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00168
+      ]
+    },
+    {
+      "id": "east_1_seed_0",
+      "name": "East 1 seed 0",
+      "parent": "east_1",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0002944
+          ],
+          [
+            0.000368,
+            -0.0002438
+          ],
+          [
+            0.00046,
+            0.0
+          ],
+          [
+            0.0003818,
+            0.0002714
+          ],
+          [
+            0.0001932,
+            0.0004094
+          ],
+          [
+            0.0,
+            0.00046
+          ]
+        ]
+      },
+      "position": [
+        0.02382357,
+        0.0160235,
+        0.00176
+      ]
+    },
+    {
+      "id": "east_1_seed_1",
+      "name": "East 1 seed 1",
+      "parent": "east_1",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.00024
+          ],
+          [
+            0.0003,
+            -0.00019875
+          ],
+          [
+            0.000375,
+            0.0
+          ],
+          [
+            0.00031125,
+            0.00022125
+          ],
+          [
+            0.0001575,
+            0.00033375
+          ],
+          [
+            0.0,
+            0.000375
+          ]
+        ]
+      },
+      "position": [
+        0.02638506,
+        0.01985074,
+        0.00176
+      ]
+    },
+    {
+      "id": "east_1_seed_2",
+      "name": "East 1 seed 2",
+      "parent": "east_1",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0001856
+          ],
+          [
+            0.000232,
+            -0.0001537
+          ],
+          [
+            0.00029,
+            0.0
+          ],
+          [
+            0.0002407,
+            0.0001711
+          ],
+          [
+            0.0001218,
+            0.0002581
+          ],
+          [
+            0.0,
+            0.00029
+          ]
+        ]
+      },
+      "position": [
+        0.02861651,
+        0.02390917,
+        0.00176
+      ]
+    },
+    {
+      "id": "east_2",
+      "name": "East 2",
+      "parent": "vane",
+      "position": [
+        0.001,
+        -0.019,
+        0.00398
+      ],
+      "rotation": [
+        0,
+        6.5,
+        0
+      ]
+    },
+    {
+      "id": "east_2_base",
+      "name": "East 2 base",
+      "parent": "east_2",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C29.56 0.85 53.76 -30.67 44 -55 C37.76 -36.43 22.36 -15.15 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "east_2_leading_edge",
+      "name": "East 2 leading edge",
+      "parent": "east_2",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C29.56 0.85 53.76 -30.67 44 -55",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "east_2_shadow_edge",
+      "name": "East 2 shadow edge",
+      "parent": "east_2",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C22.36 -15.15 37.76 -36.43 44 -55",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "east_2_field",
+      "name": "East 2 field",
+      "parent": "east_2",
+      "material": "sea",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M2.494 -1.705 C29.512 -1.511 51.524 -30.226 43.106 -52.47 C37.79 -35.17 23.332 -15.245 2.494 -1.705 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "east_2_glaze",
+      "name": "East 2 glaze",
+      "parent": "east_2",
+      "material": "teal",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M2.494 -1.705 C29.28 -2.028 51.007 -30.412 43.106 -52.47 C44.952 -32.591 26.555 -8.083 2.494 -1.705 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "east_2_rib",
+      "name": "East 2 rib",
+      "parent": "east_2",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C26.104 -6.83 46.08 -33.435 44 -55",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "east_3",
+      "name": "East 3",
+      "parent": "vane",
+      "position": [
+        0.001,
+        -0.027,
+        0.00326
+      ],
+      "rotation": [
+        0,
+        9.2,
+        0
+      ]
+    },
+    {
+      "id": "east_3_base",
+      "name": "East 3 base",
+      "parent": "east_3",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C28.97 2.28 52.72 -23.96 43 -44 C36.72 -29.72 21.77 -13.72 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "east_3_leading_edge",
+      "name": "East 3 leading edge",
+      "parent": "east_3",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C28.97 2.28 52.72 -23.96 43 -44",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "east_3_shadow_edge",
+      "name": "East 3 shadow edge",
+      "parent": "east_3",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C21.77 -13.72 36.72 -29.72 43 -44",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "east_3_field",
+      "name": "East 3 field",
+      "parent": "east_3",
+      "material": "jade",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M2.438 -1.364 C28.911 0.15 50.508 -23.691 42.127 -41.976 C36.773 -28.636 22.731 -13.584 2.438 -1.364 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "east_3_glaze",
+      "name": "East 3 glaze",
+      "parent": "east_3",
+      "material": "sea",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M2.438 -1.364 C28.679 -0.367 49.991 -23.877 42.127 -41.976 C43.936 -26.057 25.954 -6.422 2.438 -1.364 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "east_3_rib",
+      "name": "East 3 rib",
+      "parent": "east_3",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C25.514 -5.4 45.04 -26.725 43 -44",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "east_3_silk",
+      "name": "East 3 silk",
+      "parent": "east_3",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C23.246 -10.44 40 -28.539 43 -44",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00029,
+        "segments": 10,
+        "end_radius": 7e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00168
+      ]
+    },
+    {
+      "id": "east_3_seed_0",
+      "name": "East 3 seed 0",
+      "parent": "east_3",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0002944
+          ],
+          [
+            0.000368,
+            -0.0002438
+          ],
+          [
+            0.00046,
+            0.0
+          ],
+          [
+            0.0003818,
+            0.0002714
+          ],
+          [
+            0.0001932,
+            0.0004094
+          ],
+          [
+            0.0,
+            0.00046
+          ]
+        ]
+      },
+      "position": [
+        0.03075607,
+        0.01272139,
+        0.00176
+      ]
+    },
+    {
+      "id": "east_3_seed_1",
+      "name": "East 3 seed 1",
+      "parent": "east_3",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.00024
+          ],
+          [
+            0.0003,
+            -0.00019875
+          ],
+          [
+            0.000375,
+            0.0
+          ],
+          [
+            0.00031125,
+            0.00022125
+          ],
+          [
+            0.0001575,
+            0.00033375
+          ],
+          [
+            0.0,
+            0.000375
+          ]
+        ]
+      },
+      "position": [
+        0.03407458,
+        0.01592443,
+        0.00176
+      ]
+    },
+    {
+      "id": "east_3_seed_2",
+      "name": "East 3 seed 2",
+      "parent": "east_3",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0001856
+          ],
+          [
+            0.000232,
+            -0.0001537
+          ],
+          [
+            0.00029,
+            0.0
+          ],
+          [
+            0.0002407,
+            0.0001711
+          ],
+          [
+            0.0001218,
+            0.0002581
+          ],
+          [
+            0.0,
+            0.00029
+          ]
+        ]
+      },
+      "position": [
+        0.03697346,
+        0.01933799,
+        0.00176
+      ]
+    },
+    {
+      "id": "east_4",
+      "name": "East 4",
+      "parent": "vane",
+      "position": [
+        0.0,
+        -0.038,
+        0.00254
+      ],
+      "rotation": [
+        0,
+        3.8,
+        0
+      ]
+    },
+    {
+      "id": "east_4_base",
+      "name": "East 4 base",
+      "parent": "east_4",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C30.74 1.89 55.84 -25.79 46 -47 C39.84 -31.55 23.54 -14.11 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "east_4_leading_edge",
+      "name": "East 4 leading edge",
+      "parent": "east_4",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C30.74 1.89 55.84 -25.79 46 -47",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "east_4_shadow_edge",
+      "name": "East 4 shadow edge",
+      "parent": "east_4",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C23.54 -14.11 39.84 -31.55 46 -47",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "east_4_field",
+      "name": "East 4 field",
+      "parent": "east_4",
+      "material": "indigo",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M2.608 -1.457 C30.715 -0.303 53.557 -25.473 45.066 -44.838 C39.823 -30.418 24.535 -14.037 2.608 -1.457 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "east_4_glaze",
+      "name": "East 4 glaze",
+      "parent": "east_4",
+      "material": "sea",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M2.608 -1.457 C30.482 -0.82 53.041 -25.66 45.066 -44.838 C46.986 -27.839 27.758 -6.875 2.608 -1.457 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "east_4_rib",
+      "name": "East 4 rib",
+      "parent": "east_4",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C27.284 -5.79 48.16 -28.555 46 -47",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "east_5",
+      "name": "East 5",
+      "parent": "vane",
+      "position": [
+        -0.004,
+        -0.047,
+        0.00182
+      ],
+      "rotation": [
+        0,
+        6.5,
+        0
+      ]
+    },
+    {
+      "id": "east_5_base",
+      "name": "East 5 base",
+      "parent": "east_5",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C30.29 2.32 54.84 -19.44 46 -36 C40.84 -24.48 23.99 -11.68 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "east_5_leading_edge",
+      "name": "East 5 leading edge",
+      "parent": "east_5",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C30.29 2.32 54.84 -19.44 46 -36",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "east_5_shadow_edge",
+      "name": "East 5 shadow edge",
+      "parent": "east_5",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C23.99 -11.68 40.84 -24.48 46 -36",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "east_5_field",
+      "name": "East 5 field",
+      "parent": "east_5",
+      "material": "jade",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M2.608 -1.116 C30.333 0.509 52.708 -19.245 45.066 -34.344 C40.691 -23.571 24.925 -11.509 2.608 -1.116 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "east_5_glaze",
+      "name": "East 5 glaze",
+      "parent": "east_5",
+      "material": "teal",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M2.608 -1.116 C30.129 0.056 52.256 -19.408 45.066 -34.344 C46.958 -21.315 27.745 -5.242 2.608 -1.116 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "east_5_rib",
+      "name": "East 5 rib",
+      "parent": "east_5",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C27.266 -4.4 48.12 -21.859 46 -36",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "east_5_silk",
+      "name": "East 5 silk",
+      "parent": "east_5",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C25.281 -8.81 43.71 -23.447 46 -36",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00029,
+        "segments": 10,
+        "end_radius": 7e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00168
+      ]
+    },
+    {
+      "id": "east_5_seed_0",
+      "name": "East 5 seed 0",
+      "parent": "east_5",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0002944
+          ],
+          [
+            0.000368,
+            -0.0002438
+          ],
+          [
+            0.00046,
+            0.0
+          ],
+          [
+            0.0003818,
+            0.0002714
+          ],
+          [
+            0.0001932,
+            0.0004094
+          ],
+          [
+            0.0,
+            0.00046
+          ]
+        ]
+      },
+      "position": [
+        0.03250333,
+        0.01028772,
+        0.00176
+      ]
+    },
+    {
+      "id": "east_5_seed_1",
+      "name": "East 5 seed 1",
+      "parent": "east_5",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.00024
+          ],
+          [
+            0.0003,
+            -0.00019875
+          ],
+          [
+            0.000375,
+            0.0
+          ],
+          [
+            0.00031125,
+            0.00022125
+          ],
+          [
+            0.0001575,
+            0.00033375
+          ],
+          [
+            0.0,
+            0.000375
+          ]
+        ]
+      },
+      "position": [
+        0.03602669,
+        0.01291373,
+        0.00176
+      ]
+    },
+    {
+      "id": "east_5_seed_2",
+      "name": "East 5 seed 2",
+      "parent": "east_5",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0001856
+          ],
+          [
+            0.000232,
+            -0.0001537
+          ],
+          [
+            0.00029,
+            0.0
+          ],
+          [
+            0.0002407,
+            0.0001711
+          ],
+          [
+            0.0001218,
+            0.0002581
+          ],
+          [
+            0.0,
+            0.00029
+          ]
+        ]
+      },
+      "position": [
+        0.03911563,
+        0.01571584,
+        0.00176
+      ]
+    },
+    {
+      "id": "east_6",
+      "name": "East 6",
+      "parent": "vane",
+      "position": [
+        -0.009,
+        -0.056,
+        0.0011
+      ],
+      "rotation": [
+        0,
+        9.2,
+        0
+      ]
+    },
+    {
+      "id": "east_6_base",
+      "name": "East 6 base",
+      "parent": "east_6",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C26.75 3.1 48.6 -15.78 40 -30 C34.6 -20.82 20.45 -10.9 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "east_6_leading_edge",
+      "name": "East 6 leading edge",
+      "parent": "east_6",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C26.75 3.1 48.6 -15.78 40 -30",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "east_6_shadow_edge",
+      "name": "East 6 shadow edge",
+      "parent": "east_6",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C20.45 -10.9 34.6 -20.82 40 -30",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "east_6_field",
+      "name": "East 6 field",
+      "parent": "east_6",
+      "material": "sea",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M2.268 -0.93 C26.725 1.415 46.609 -15.681 39.188 -28.62 C34.591 -20.007 21.317 -10.603 2.268 -0.93 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "east_6_glaze",
+      "name": "East 6 glaze",
+      "parent": "east_6",
+      "material": "teal",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M2.268 -0.93 C26.522 0.962 46.156 -15.844 39.188 -28.62 C40.858 -17.751 24.138 -4.336 2.268 -0.93 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "east_6_rib",
+      "name": "East 6 rib",
+      "parent": "east_6",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C23.726 -3.62 41.88 -18.199 40 -30",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "east_7",
+      "name": "East 7",
+      "parent": "vane",
+      "position": [
+        -0.015,
+        -0.064,
+        0.00038
+      ],
+      "rotation": [
+        0,
+        3.8,
+        0
+      ]
+    },
+    {
+      "id": "east_7_base",
+      "name": "East 7 base",
+      "parent": "east_7",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C25.12 2.88 45.52 -12.48 38 -24 C33.52 -16.8 19.72 -9.12 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "east_7_leading_edge",
+      "name": "East 7 leading edge",
+      "parent": "east_7",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C25.12 2.88 45.52 -12.48 38 -24",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "east_7_shadow_edge",
+      "name": "East 7 shadow edge",
+      "parent": "east_7",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C19.72 -9.12 33.52 -16.8 38 -24",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "east_7_field",
+      "name": "East 7 field",
+      "parent": "east_7",
+      "material": "ink",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M2.154 -0.744 C25.141 1.471 43.726 -12.422 37.228 -22.896 C33.426 -16.131 20.505 -8.829 2.154 -0.744 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "east_7_glaze",
+      "name": "East 7 glaze",
+      "parent": "east_7",
+      "material": "indigo",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M2.154 -0.744 C24.966 1.084 43.339 -12.562 37.228 -22.896 C38.797 -14.197 22.923 -3.457 2.154 -0.744 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "east_7_rib",
+      "name": "East 7 rib",
+      "parent": "east_7",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C22.528 -2.88 39.76 -14.554 38 -24",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "east_7_silk",
+      "name": "East 7 silk",
+      "parent": "east_7",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C20.827 -6.66 35.98 -15.914 38 -24",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00029,
+        "segments": 10,
+        "end_radius": 7e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00168
+      ]
+    },
+    {
+      "id": "east_7_seed_0",
+      "name": "East 7 seed 0",
+      "parent": "east_7",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0002944
+          ],
+          [
+            0.000368,
+            -0.0002438
+          ],
+          [
+            0.00046,
+            0.0
+          ],
+          [
+            0.0003818,
+            0.0002714
+          ],
+          [
+            0.0001932,
+            0.0004094
+          ],
+          [
+            0.0,
+            0.00046
+          ]
+        ]
+      },
+      "position": [
+        0.02690618,
+        0.00650445,
+        0.00176
+      ]
+    },
+    {
+      "id": "east_7_seed_1",
+      "name": "East 7 seed 1",
+      "parent": "east_7",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.00024
+          ],
+          [
+            0.0003,
+            -0.00019875
+          ],
+          [
+            0.000375,
+            0.0
+          ],
+          [
+            0.00031125,
+            0.00022125
+          ],
+          [
+            0.0001575,
+            0.00033375
+          ],
+          [
+            0.0,
+            0.000375
+          ]
+        ]
+      },
+      "position": [
+        0.0298205,
+        0.00827078,
+        0.00176
+      ]
+    },
+    {
+      "id": "east_7_seed_2",
+      "name": "East 7 seed 2",
+      "parent": "east_7",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0001856
+          ],
+          [
+            0.000232,
+            -0.0001537
+          ],
+          [
+            0.00029,
+            0.0
+          ],
+          [
+            0.0002407,
+            0.0001711
+          ],
+          [
+            0.0001218,
+            0.0002581
+          ],
+          [
+            0.0,
+            0.00029
+          ]
+        ]
+      },
+      "position": [
+        0.03237393,
+        0.01016585,
+        0.00176
+      ]
+    },
+    {
+      "id": "east_8",
+      "name": "East 8",
+      "parent": "vane",
+      "position": [
+        -0.024,
+        -0.073,
+        -0.00034
+      ],
+      "rotation": [
+        0,
+        6.5,
+        0
+      ]
+    },
+    {
+      "id": "east_8_base",
+      "name": "East 8 base",
+      "parent": "east_8",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 0 C22.035 2.97 40.02 -10.758 33 -21 C28.62 -14.862 16.905 -8.43 0 0 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      }
+    },
+    {
+      "id": "east_8_leading_edge",
+      "name": "East 8 leading edge",
+      "parent": "east_8",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C22.035 2.97 40.02 -10.758 33 -21",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00086,
+        "segments": 10,
+        "end_radius": 0.00027
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00131
+      ]
+    },
+    {
+      "id": "east_8_shadow_edge",
+      "name": "East 8 shadow edge",
+      "parent": "east_8",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C16.905 -8.43 28.62 -14.862 33 -21",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0006,
+        "segments": 10,
+        "end_radius": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00128
+      ]
+    },
+    {
+      "id": "east_8_field",
+      "name": "East 8 field",
+      "parent": "east_8",
+      "material": "indigo",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M1.871 -0.651 C22.02 1.67 38.388 -10.732 32.33 -20.034 C28.603 -14.255 17.616 -8.116 1.871 -0.651 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00036
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00125
+      ]
+    },
+    {
+      "id": "east_8_glaze",
+      "name": "East 8 glaze",
+      "parent": "east_8",
+      "material": "sea",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M1.871 -0.651 C21.854 1.301 38.02 -10.865 32.33 -20.034 C33.706 -12.418 19.913 -3.013 1.871 -0.651 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.00018
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00159
+      ]
+    },
+    {
+      "id": "east_8_rib",
+      "name": "East 8 rib",
+      "parent": "east_8",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 0 C19.573 -2.502 34.548 -12.728 33 -21",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$vein",
+        "segments": 10,
+        "end_radius": 9.2e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00178
+      ]
+    },
+    {
+      "id": "rachis",
+      "name": "Rachis"
+    },
+    {
+      "id": "quill",
+      "name": "Quill",
+      "parent": "rachis",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M-3 15 C4 65 -40 65 -48 104 C-33 74 9 67 5 16 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.004
+      }
+    },
+    {
+      "id": "stem_face",
+      "name": "Stem face",
+      "parent": "rachis",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 16 C6 66 -37 68 -48 104",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.0038,
+        "segments": 10,
+        "end_radius": 0.00026
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.004
+      ]
+    },
+    {
+      "id": "stem_flute",
+      "name": "Stem flute",
+      "parent": "rachis",
+      "material": "ink",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 16 C6 66 -37 68 -47.7 103",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.002,
+        "segments": 10,
+        "end_radius": 0.00012
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00575
+      ]
+    },
+    {
+      "id": "stem_rail",
+      "name": "Stem rail",
+      "parent": "rachis",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 16 C6 66 -37 68 -47 102",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": "$ridge",
+        "segments": 10,
+        "end_radius": 8e-05
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00682
+      ]
+    },
+    {
+      "id": "heel_scroll",
+      "name": "Heel scroll",
+      "parent": "rachis",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-39 89 C-27 71 1 77 -1 61 C-2 53 -11 56 -10 61 C-10 65 -6 65 -6 62",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00112,
+        "segments": 10,
+        "end_radius": 0.00033
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.0046
+      ]
+    },
+    {
+      "id": "toe_scroll",
+      "name": "Toe scroll",
+      "parent": "rachis",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-40 90 C-29 75 -43 73 -46 65 Q-48 59 -42 58 C-39 58 -38 62 -41 62",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.001,
+        "segments": 10,
+        "end_radius": 0.00028
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.0048
+      ]
+    },
+    {
+      "id": "eye",
+      "name": "Eye"
+    },
+    {
+      "id": "iris_0",
+      "name": "Iris 0",
+      "parent": "eye",
+      "material": "bronze",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 37 C-37 5 -22 -21 16 -49 C11 -29 47 -6 0 37 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.0053
+      ]
+    },
+    {
+      "id": "iris_0_lip",
+      "name": "Iris 0 lip",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 37 C-37 5 -22 -21 16 -49 C11 -29 47 -6 0 37 Z",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00077,
+        "segments": 10
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.0066
+      ]
+    },
+    {
+      "id": "iris_1",
+      "name": "Iris 1",
+      "parent": "eye",
+      "material": "sea",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 34.41 C-34.41 4.65 -20.46 -19.53 14.88 -45.57 C10.23 -26.97 43.71 -5.58 0 34.41 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.0065
+      ]
+    },
+    {
+      "id": "iris_1_lip",
+      "name": "Iris 1 lip",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 34.41 C-34.41 4.65 -20.46 -19.53 14.88 -45.57 C10.23 -26.97 43.71 -5.58 0 34.41 Z",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00044,
+        "segments": 10
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.0078
+      ]
+    },
+    {
+      "id": "iris_2",
+      "name": "Iris 2",
+      "parent": "eye",
+      "material": "indigo",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 29.23 C-29.23 3.95 -17.38 -16.59 12.64 -38.71 C8.69 -22.91 37.13 -4.74 0 29.23 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.0074
+      ]
+    },
+    {
+      "id": "iris_2_lip",
+      "name": "Iris 2 lip",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 29.23 C-29.23 3.95 -17.38 -16.59 12.64 -38.71 C8.69 -22.91 37.13 -4.74 0 29.23 Z",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00077,
+        "segments": 10
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.0087
+      ]
+    },
+    {
+      "id": "iris_3",
+      "name": "Iris 3",
+      "parent": "eye",
+      "material": "ink",
+      "shape": {
+        "kind": "vector_relief",
+        "d": "M0 25.9 C-25.9 3.5 -15.4 -14.7 11.2 -34.3 C7.7 -20.3 32.9 -4.2 0 25.9 Z",
+        "scale": 0.001,
+        "tolerance": 4.5e-05,
+        "depth": 0.0013
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.0084
+      ]
+    },
+    {
+      "id": "iris_3_lip",
+      "name": "Iris 3 lip",
+      "parent": "eye",
+      "material": "gilt",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M0 25.9 C-25.9 3.5 -15.4 -14.7 11.2 -34.3 C7.7 -20.3 32.9 -4.2 0 25.9 Z",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00044,
+        "segments": 10
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.0097
+      ]
+    },
+    {
+      "id": "cloison_0_0",
+      "name": "Cloison 0 0",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-10.969 17.434 L-12.913 20.523",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_0_1",
+      "name": "Seed 0 1",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        -0.01378968,
+        -0.01610384,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_0_2",
+      "name": "Cloison 0 2",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-14.065 12.181 L-16.557 14.34",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_0_3",
+      "name": "Seed 0 3",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        -0.01651318,
+        -0.01044618,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_0_4",
+      "name": "Cloison 0 4",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-15.987 7.036 L-18.82 8.282",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_0_5",
+      "name": "Seed 0 5",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        -0.01798943,
+        -0.00489679,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_0_6",
+      "name": "Cloison 0 6",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-16.791 1.982 L-19.767 2.333",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_0_7",
+      "name": "Seed 0 7",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        -0.01827906,
+        0.00056105,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_0_8",
+      "name": "Cloison 0 8",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-16.533 -2.995 L-19.463 -3.526",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_0_9",
+      "name": "Seed 0 9",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        -0.01744272,
+        0.00594406,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_0_10",
+      "name": "Cloison 0 10",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-15.268 -7.912 L-17.974 -9.314",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_0_11",
+      "name": "Seed 0 11",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        -0.01554103,
+        0.01126899,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_0_12",
+      "name": "Cloison 0 12",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-13.053 -12.782 L-15.366 -15.047",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_0_13",
+      "name": "Seed 0 13",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        -0.01263463,
+        0.01655254,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_0_14",
+      "name": "Cloison 0 14",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-9.943 -17.623 L-11.705 -20.746",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_0_15",
+      "name": "Seed 0 15",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        -0.00878417,
+        0.02181146,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_0_16",
+      "name": "Cloison 0 16",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-5.993 -22.448 L-7.055 -26.426",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "cloison_1_0",
+      "name": "Cloison 1 0",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M13.188 14.083 L15.525 16.579",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_1_1",
+      "name": "Seed 1 1",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        0.01639296,
+        -0.01185559,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_1_2",
+      "name": "Cloison 1 2",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M16.549 7.806 L19.482 9.19",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_1_3",
+      "name": "Seed 1 3",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        0.01925721,
+        -0.00525384,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_1_4",
+      "name": "Cloison 1 4",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M18.51 1.946 L21.79 2.291",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_1_5",
+      "name": "Seed 1 5",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        0.02072571,
+        0.00091296,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_1_6",
+      "name": "Cloison 1 6",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M19.307 -3.531 L22.728 -4.157",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_1_7",
+      "name": "Seed 1 7",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        0.02105775,
+        0.00668036,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_1_8",
+      "name": "Cloison 1 8",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M19.179 -8.658 L22.578 -10.193",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_1_9",
+      "name": "Seed 1 9",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        0.02051261,
+        0.01208391,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_1_10",
+      "name": "Cloison 1 10",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M18.365 -13.467 L21.619 -15.854",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_1_11",
+      "name": "Seed 1 11",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        0.01934956,
+        0.01715914,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_1_12",
+      "name": "Cloison 1 12",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M17.102 -17.991 L20.133 -21.179",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_1_13",
+      "name": "Seed 1 13",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        0.01782788,
+        0.02194162,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_1_14",
+      "name": "Cloison 1 14",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M15.629 -22.262 L18.398 -26.207",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "seed_1_15",
+      "name": "Seed 1 15",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.000352
+          ],
+          [
+            0.00044,
+            -0.0002915
+          ],
+          [
+            0.00055,
+            0.0
+          ],
+          [
+            0.0004565,
+            0.0003245
+          ],
+          [
+            0.000231,
+            0.0004895
+          ],
+          [
+            0.0,
+            0.00055
+          ]
+        ]
+      },
+      "position": [
+        0.01620686,
+        0.02646688,
+        0.00784
+      ]
+    },
+    {
+      "id": "cloison_1_16",
+      "name": "Cloison 1 16",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M14.183 -26.313 L16.697 -30.976",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00034,
+        "segments": 10,
+        "end_radius": 0.00017
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00804
+      ]
+    },
+    {
+      "id": "eye_tail",
+      "name": "Eye tail",
+      "parent": "eye",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-9 12 Q-1 24 0 30 Q2 21 9 13",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00053,
+        "segments": 10,
+        "end_radius": 0.00023
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00976
+      ]
+    },
+    {
+      "id": "eye_curl",
+      "name": "Eye curl",
+      "parent": "eye",
+      "material": "bright",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-12 -7 C-6 -19 8 -20 8 -29 C6 -22 14 -14 11 -10",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00052,
+        "segments": 10,
+        "end_radius": 0.00021
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00978
+      ]
+    },
+    {
+      "id": "iris_star",
+      "name": "Iris star",
+      "parent": "eye",
+      "material": "opal",
+      "shape": {
+        "kind": "gem",
+        "radius": 0.0024,
+        "depth": 0.0032,
+        "sides": 8
+      },
+      "position": [
+        0.006,
+        0.02,
+        0.0099
+      ]
+    },
+    {
+      "id": "iris_drop",
+      "name": "Iris drop",
+      "parent": "eye",
+      "material": "opal",
+      "shape": {
+        "kind": "gem",
+        "radius": 0.0022,
+        "depth": 0.0032,
+        "sides": 8
+      },
+      "position": [
+        0.0,
+        -0.02,
+        0.0099
+      ]
+    },
+    {
+      "id": "mount",
+      "name": "Mount",
+      "parent": "eye"
+    },
+    {
+      "id": "bezel",
+      "name": "Bezel",
+      "parent": "mount",
+      "material": "gold",
+      "shape": {
+        "kind": "lathe",
+        "segments": 72,
+        "profile": [
+          [
+            0.01,
+            -0.002
+          ],
+          [
+            0.014,
+            -0.001
+          ],
+          [
+            0.015,
+            0.0
+          ],
+          [
+            0.015,
+            0.001
+          ],
+          [
+            0.0146,
+            0.0015
+          ],
+          [
+            0.012,
+            0.0015
+          ],
+          [
+            0.0115,
+            0.0025
+          ],
+          [
+            0.011,
+            0.0026
+          ],
+          [
+            0.0105,
+            0.0018
+          ]
+        ]
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.00945
+      ]
+    },
+    {
+      "id": "bezel_recess",
+      "name": "Bezel recess",
+      "parent": "mount",
+      "material": "ink",
+      "shape": {
+        "kind": "lathe",
+        "segments": 72,
+        "profile": [
+          [
+            0.0126,
+            0.0
+          ],
+          [
+            0.0143,
+            0.0
+          ],
+          [
+            0.014,
+            0.00035
+          ],
+          [
+            0.0128,
+            0.00035
+          ]
+        ]
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.01085
+      ]
+    },
+    {
+      "id": "sapphire_0",
+      "name": "Sapphire 0",
+      "parent": "mount",
+      "material": "sapphire",
+      "shape": {
+        "kind": "gem",
+        "radius": 0.00118,
+        "depth": 0.0018,
+        "sides": 12
+      },
+      "position": [
+        0.01345,
+        -0.0,
+        0.01125
+      ]
+    },
+    {
+      "id": "claw_0",
+      "name": "Claw 0",
+      "parent": "mount",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M12.239 0 L9.886 0",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00096,
+        "segments": 10,
+        "end_radius": 0.00042
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.01235
+      ]
+    },
+    {
+      "id": "curl_1",
+      "name": "Curl 1",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        0.01315609,
+        -0.00279641,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_2",
+      "name": "Curl 2",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        0.01228719,
+        -0.00547061,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_3",
+      "name": "Curl 3",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        0.01088128,
+        -0.00790571,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_4",
+      "name": "Curl 4",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        0.00899981,
+        -0.0099953,
+        0.0112
+      ]
+    },
+    {
+      "id": "sapphire_5",
+      "name": "Sapphire 5",
+      "parent": "mount",
+      "material": "sapphire",
+      "shape": {
+        "kind": "gem",
+        "radius": 0.00118,
+        "depth": 0.0018,
+        "sides": 12
+      },
+      "position": [
+        0.006725,
+        -0.01164804,
+        0.01125
+      ]
+    },
+    {
+      "id": "claw_5",
+      "name": "Claw 5",
+      "parent": "mount",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M6.12 10.6 L4.943 8.561",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00096,
+        "segments": 10,
+        "end_radius": 0.00042
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.01235
+      ]
+    },
+    {
+      "id": "curl_6",
+      "name": "Curl 6",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        0.00415628,
+        -0.01279171,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_7",
+      "name": "Curl 7",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        0.00140591,
+        -0.01337632,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_8",
+      "name": "Curl 8",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        -0.00140591,
+        -0.01337632,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_9",
+      "name": "Curl 9",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        -0.00415628,
+        -0.01279171,
+        0.0112
+      ]
+    },
+    {
+      "id": "sapphire_10",
+      "name": "Sapphire 10",
+      "parent": "mount",
+      "material": "sapphire",
+      "shape": {
+        "kind": "gem",
+        "radius": 0.00118,
+        "depth": 0.0018,
+        "sides": 12
+      },
+      "position": [
+        -0.006725,
+        -0.01164804,
+        0.01125
+      ]
+    },
+    {
+      "id": "claw_10",
+      "name": "Claw 10",
+      "parent": "mount",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-6.12 10.6 L-4.943 8.561",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00096,
+        "segments": 10,
+        "end_radius": 0.00042
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.01235
+      ]
+    },
+    {
+      "id": "curl_11",
+      "name": "Curl 11",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        -0.00899981,
+        -0.0099953,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_12",
+      "name": "Curl 12",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        -0.01088128,
+        -0.00790571,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_13",
+      "name": "Curl 13",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        -0.01228719,
+        -0.00547061,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_14",
+      "name": "Curl 14",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        -0.01315609,
+        -0.00279641,
+        0.0112
+      ]
+    },
+    {
+      "id": "sapphire_15",
+      "name": "Sapphire 15",
+      "parent": "mount",
+      "material": "sapphire",
+      "shape": {
+        "kind": "gem",
+        "radius": 0.00118,
+        "depth": 0.0018,
+        "sides": 12
+      },
+      "position": [
+        -0.01345,
+        -0.0,
+        0.01125
+      ]
+    },
+    {
+      "id": "claw_15",
+      "name": "Claw 15",
+      "parent": "mount",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-12.239 0 L-9.886 0",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00096,
+        "segments": 10,
+        "end_radius": 0.00042
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.01235
+      ]
+    },
+    {
+      "id": "curl_16",
+      "name": "Curl 16",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        -0.01315609,
+        0.00279641,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_17",
+      "name": "Curl 17",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        -0.01228719,
+        0.00547061,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_18",
+      "name": "Curl 18",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        -0.01088128,
+        0.00790571,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_19",
+      "name": "Curl 19",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        -0.00899981,
+        0.0099953,
+        0.0112
+      ]
+    },
+    {
+      "id": "sapphire_20",
+      "name": "Sapphire 20",
+      "parent": "mount",
+      "material": "sapphire",
+      "shape": {
+        "kind": "gem",
+        "radius": 0.00118,
+        "depth": 0.0018,
+        "sides": 12
+      },
+      "position": [
+        -0.006725,
+        0.01164804,
+        0.01125
+      ]
+    },
+    {
+      "id": "claw_20",
+      "name": "Claw 20",
+      "parent": "mount",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M-6.12 -10.6 L-4.943 -8.561",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00096,
+        "segments": 10,
+        "end_radius": 0.00042
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.01235
+      ]
+    },
+    {
+      "id": "curl_21",
+      "name": "Curl 21",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        -0.00415628,
+        0.01279171,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_22",
+      "name": "Curl 22",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        -0.00140591,
+        0.01337632,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_23",
+      "name": "Curl 23",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        0.00140591,
+        0.01337632,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_24",
+      "name": "Curl 24",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        0.00415628,
+        0.01279171,
+        0.0112
+      ]
+    },
+    {
+      "id": "sapphire_25",
+      "name": "Sapphire 25",
+      "parent": "mount",
+      "material": "sapphire",
+      "shape": {
+        "kind": "gem",
+        "radius": 0.00118,
+        "depth": 0.0018,
+        "sides": 12
+      },
+      "position": [
+        0.006725,
+        0.01164804,
+        0.01125
+      ]
+    },
+    {
+      "id": "claw_25",
+      "name": "Claw 25",
+      "parent": "mount",
+      "material": "gold",
+      "shape": {
+        "kind": "vector_wire",
+        "d": "M6.12 -10.6 L4.943 -8.561",
+        "scale": 0.001,
+        "tolerance": 3.6e-05,
+        "radius": 0.00096,
+        "segments": 10,
+        "end_radius": 0.00042
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.01235
+      ]
+    },
+    {
+      "id": "curl_26",
+      "name": "Curl 26",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        0.00899981,
+        0.0099953,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_27",
+      "name": "Curl 27",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        0.01088128,
+        0.00790571,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_28",
+      "name": "Curl 28",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        0.01228719,
+        0.00547061,
+        0.0112
+      ]
+    },
+    {
+      "id": "curl_29",
+      "name": "Curl 29",
+      "parent": "mount",
+      "material": "bright",
+      "shape": {
+        "kind": "lathe",
+        "segments": 12,
+        "profile": [
+          [
+            0.0,
+            -0.0003264
+          ],
+          [
+            0.000408,
+            -0.0002703
+          ],
+          [
+            0.00051,
+            0.0
+          ],
+          [
+            0.0004233,
+            0.0003009
+          ],
+          [
+            0.0002142,
+            0.0004539
+          ],
+          [
+            0.0,
+            0.00051
+          ]
+        ]
+      },
+      "position": [
+        0.01315609,
+        0.00279641,
+        0.0112
+      ]
+    },
+    {
+      "id": "opal",
+      "name": "Opal",
+      "parent": "mount",
+      "material": "opal",
+      "shape": {
+        "kind": "gem",
+        "radius": "$jewel",
+        "depth": 0.012,
+        "sides": 16
+      },
+      "position": [
+        0.0,
+        0.0,
+        0.01188
+      ]
+    }
+  ]
+}

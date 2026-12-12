@@ -75,6 +75,10 @@ fn reduce(shape: &mut Value, ratio: f32) {
         Some("lathe") => {
             scale_count(shape, "segments", 3, 3, ratio);
         }
+        Some("vector_wire") => {
+            // Preserve the artist's curve tolerance in metres.
+            scale_count(shape, "segments", 8, 3, ratio);
+        }
         Some("sweep") => {
             // Share the reduction between the path and its cross section.
             let along = scale_count(shape, "subdivisions", 1, 1, ratio.sqrt());

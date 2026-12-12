@@ -39,7 +39,9 @@ The [Rust and inference decision](decisions/0001-rust-first-core-and-replaceable
 
 **Current implementation.** [Curved patches, oriented profiles, bevels and repeated motifs](geometry.md) extend VCL. An agent can [project, preview and undo a border](inlay.md) on the gate. [Studio lighting and material controls](beauty.md) support close inspection. The [five example assemblies](benchmarks.md) test authored assets, editing and static delivery. [ADR 0003](decisions/0003-editable-ornament-and-surface-review.md) records the distinction between editable geometry, picks and lighting.
 
-**Next checks.** Keep projected marks attached through shape changes, preserve local detail during coarse sculpting and test intersections at joints. Extend material work toward transferable texture maps and review hidden surfaces, contact shadows and finish under several light directions. The visual targets remain subject to artistic review.
+[Editable vector paths](vector.md) add tapered filigree and curved relief to the construction tools. A [pairwise measurement](refinement.md#measure-a-contact) locates the nearest points of actual triangle surfaces.
+
+**Next checks.** Keep projected marks attached through shape changes, preserve local detail during coarse sculpting and extend pairwise surface tests to whole-assembly joint and containment checks. Extend material work toward transferable texture maps and review hidden surfaces, contact shadows and finish under several light directions. The visual targets remain subject to artistic review.
 
 - **M2.1 Hybrid geometry.** Combine polygon and subdivision meshes, curves and profiles, parametric features and sculptable volumes or signed distance fields. Test bevels, creases, booleans, symmetry and deformation. Recompute affected dependencies, preserve originals and report conversion settings and approximation errors.
 - **M2.2 Agent-created tools.** Compose existing operations into named, versioned VCL recipes. Declare inputs, capabilities and budgets. Validate and test a recipe on a fixture before reuse. Enforce permissions and quotas during execution.
@@ -50,6 +52,10 @@ The [Rust and inference decision](decisions/0001-rust-first-core-and-replaceable
 **Exit test.** Edit and remove a projected border on the **Observatory Gate** without touching the occluded side. Change the **Stone Guardian** at coarse scale while retaining a protected carving. Check two coexisting representations, a volume-to-mesh conversion, dependency updates and a recipe that fails safely when over budget.
 
 ## M3 Agent workflows
+
+**Implemented first loop.** [Reference-guided refinement](refinement.md) locks the camera, measures discrepancies in named regions, compares proposed edits with protected crops and contact constraints, and enforces a reviewer-supplied rubric in two views. [ADR 0004](decisions/0004-reference-review.md) records the boundaries of that evidence.
+
+**Next checks.** Register real reference sets across cameras with explicit assumptions. Track accepted views, grades and rejected changes by revision. Recheck each correction against neighboring features, occluded geometry and alternative lighting. Test on independent briefs and compare whether the revisions improve artist evaluations.
 
 - **M3.1 Shared API.** Stabilize capability discovery, version negotiation, compact summaries, resource handles, plans, previews, transactions, diffs, checkpoints and task progress. Exercise cancellation, retry and recovery through two distinct agent clients or model families.
 - **M3.2 Autonomous critique.** Separate reviews of composition, construction, materials and technical quality. Require localized evidence, a proposed correction, a comparison and a stopping condition. Keep disagreements available for human judgment.

@@ -26,6 +26,8 @@ Use the `kind` discriminator in each shape. Run `vre schema` for JSON types. Flo
 | Kind | Inputs | How it builds |
 |---|---|---|
 | `surface` | `positions` of XYZ triples, `indices` of zero-based vertex triples | Explicit indexed triangles, counterclockwise from the outward side. Open edges are allowed. |
+| [`vector_relief`](vector.md) | Single closed SVG path `d`, `scale`, `tolerance`, `depth`, optional `bevel` | Adaptive curve subdivision, then a capped extrusion or convex bevel. |
+| [`vector_wire`](vector.md) | Single SVG path `d`, `scale`, `tolerance`, `radius`, optional `end_radius` and `segments` | Round filigree with optional taper along open contours. |
 | `bezier_patch` | `control_points` of 16 XYZ triples, integers `u_segments` and `v_segments` from 2 to 128 | Open bicubic Bézier surface with U running across each row. Two triangles per cell. |
 | `bevel` | Convex XY `profile`, positive `depth` and `width` | Extrudes along +Z from 0 to depth, chamfering both caps at 45°. Width is at most half the depth. |
 | `profile_sweep` | XY `profile`, XYZ `path`, direction `up`, optional `subdivisions` and `closed` | Carries an oriented polygon along a path. Caps open paths. Subdivisions per span range from 1 (default) to 64. |

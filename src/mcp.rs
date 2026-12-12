@@ -48,6 +48,16 @@ struct Stroke {
     displacement_m: f32,
 }
 
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Compare {
+    settings: vre::reference::Review,
+    /// Base64-encoded PNG, without data URI prefix. No file paths.
+    png_base64: String,
+    #[serde(default)]
+    include_sheet: bool,
+}
+
 fn tools(export: bool) -> Value {
     macro_rules! tool {
         ($name:literal,$ty:ty,$help:literal)=>{json!({"name":$name,"description":$help,"inputSchema":schemars::schema_for!($ty)})}
@@ -87,6 +97,21 @@ fn tools(export: bool) -> Value {
             "pick",
             Pick,
             "Identify the nearest visible part and world point at a pixel. Origin is upper left."
+        ),
+        tool!(
+            "assess",
+            vre::assessment::Assessment,
+            "Check an evidence-based five-criterion critique and regressions per feature in two distinct views. Missing grades remain pending."
+        ),
+        tool!(
+            "compare",
+            Compare,
+            "Measure a registered reference PNG and rank local edits without modifying the project. Optional four-panel image."
+        ),
+        tool!(
+            "clearance",
+            vre::clearance::Clearance,
+            "Measure minimum unsigned surface separation and locate witnesses on two named mesh parts in metres."
         ),
         tool!(
             "inlay",
@@ -198,6 +223,24 @@ impl Host<'_> {
                         pixel: [x, y],
                     } = decode(args)?;
                     render::render(&project.scene()?, &camera)?.inspect(x, y)?
+                }
+                "assess" => vre::assessment::assess(&project, &decode(args)?)?,
+                "clearance" => vre::clearance::measure(&project.scene()?, &decode(args)?)?,
+                "compare" => {
+                    let Compare {
+                        settings,
+                        png_base64,
+                        include_sheet,
+                    } = decode(args)?;
+                    let png = STANDARD
+                        .decode(png_base64)
+                        .map_err(|_| "invalid base64 reference PNG")?;
+                    let comparison =
+                        vre::reference::compare(&project, &png, &settings, include_sheet)?;
+                    if let Some(sheet) = comparison.sheet_png {
+                        blocks.push(json!({"type":"image","mimeType":"image/png","data":STANDARD.encode(sheet)}));
+                    }
+                    comparison.report
                 }
                 "inlay" => json!(vre::annotation::inlay(&project, &decode(args)?)?),
                 "stroke" => {
