@@ -38,6 +38,8 @@ VRE must not silently convert missing information into false certainty.
 
 ## 3. Input analysis
 
+The current [registration prototype](registration.md) pairs a PNG with a VCL study using explicit 2D and 3D correspondences. Reuse its estimated camera for image comparison. Reconstructing geometry from prepared depth observations is a [separate operation](quickstart.md#reconstruct-from-measured-or-estimated-depth).
+
 Every reference should be registered as a project resource with:
 - source URI or stored asset reference;
 - image/video dimensions and format;

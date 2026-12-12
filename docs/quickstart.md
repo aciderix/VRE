@@ -79,6 +79,9 @@ target/debug/vre source garden.vre edited.json
 | `pick PROJECT 384 344` | Visible part, triangle, world position and normal at a pixel. |
 | `stroke PROJECT 384 344 0.02 0.001` | Proposed edit displacing vertices near the hit along its normal. Redirect to JSON and preview before applying. |
 | `inlay PROJECT examples/inlay.json` | Propose an editable [raised trim](inlay.md) along a visible pixel path on the gate. |
+| `register PROJECT REFERENCE.png REGISTRATION.json [SHEET.png]` | [Estimate framing](registration.md) and report errors on withheld landmarks. |
+| `checkpoint PROJECT PNG REGISTRATION.json DECISION.json NEW_DIRECTORY` | [Preserve the editable revision](registration.md#save-and-reopen-a-review), reviewer decision, source and camera views. |
+| `restore DIRECTORY NEW.vre` | Check the stored evidence and recover the project in a new file. |
 | `compare PROJECT REFERENCE.png SETTINGS.json [SHEET.png]` | [Compare a registered reference](refinement.md), test proposed changes and protect approved regions. |
 | `clearance PROJECT SETTINGS.json` | Measure the nearest surface points of two named mesh parts in metres. |
 | `assess PROJECT ASSESSMENT.json` | Check an agent or artist's five-criterion critique in two views. |
@@ -98,7 +101,7 @@ target/debug/vre render capture.vre capture.png
 target/debug/vre set capture.vre offset_rim 0.02
 ```
 
-The [fixture](../examples/reconstruction.json) supplies labeled masks, optical-axis depths, intrinsics and camera poses. VRE triangulates supported rays from the first camera and fuses consistent observations from overlapping views. It retains the capture, per-vertex support, unknown areas and suggestions for the next view. Each region becomes a named surface with a world-Z adjustment control. Relative depth accepts one view and requires an arbitrary display scale. It cannot establish physical size. Metric input requires a scale reference. The adapter accepts up to eight views of 16,384 pixels each. The current CLI consumes prepared observations. Raw photo and video inference, automated camera recovery and unseen-side completion are [future work](reconstruction.md).
+The [fixture](../examples/reconstruction.json) supplies labeled masks, optical-axis depths, intrinsics and camera poses. VRE triangulates supported rays from the first camera and fuses consistent observations from overlapping views. It retains the capture, per-vertex support, unknown areas and suggestions for the next view. Each region becomes a named surface with a world-Z adjustment control. Relative depth accepts one view and requires an arbitrary display scale. It cannot establish physical size. Metric input requires a scale reference. The adapter accepts up to eight views of 16,384 pixels each. The current CLI consumes prepared observations. Raw photo and video inference, camera recovery without annotations and unseen-side completion are [future work](reconstruction.md).
 
 ## Connect an agent
 

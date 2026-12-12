@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "source": "objectifs.zip / Astrolabe mystique doré aux gemmes turquoise-1.png",
+  "rights": "User-supplied VRE project reference. No separate reuse license specified.",
+  "intent": "Preserve the openings between the gold orbits and the hierarchy of the compass stones. Inspect the suspension in profile.",
+  "review": {
+    "reference_id": "objectifs-relic",
+    "asset": "relic",
+    "sha256": "f0bef8e33ba0fdce060384c6fb56c18032270d9cb941c678afb5b4cb07fe9355",
+    "camera": {
+      "width": 1254,
+      "height": 1254,
+      "yaw": -25,
+      "pitch": -7,
+      "zoom": 1.055,
+      "mode": "beauty"
+    },
+    "mask": {
+      "kind": "frame"
+    },
+    "regions": [
+      {
+        "name": "opal and bezel",
+        "bounds_px": [
+          606,
+          372,
+          838,
+          624
+        ],
+        "weight": 3.0
+      },
+      {
+        "name": "pendant",
+        "bounds_px": [
+          581,
+          920,
+          750,
+          1231
+        ],
+        "weight": 3.0
+      }
+    ]
+  },
+  "padding_px": 8,
+  "search_deg": [
+    22,
+    15
+  ],
+  "landmarks": [
+    {
+      "name": "loop",
+      "part": "loop",
+      "pixel": [
+        627,
+        66
+      ]
+    },
+    {
+      "name": "cardinals:west",
+      "part": "cardinals",
+      "pixel": [
+        400,
+        477
+      ],
+      "fraction": [
+        0.042,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "cardinals:east",
+      "part": "cardinals",
+      "pixel": [
+        925,
+        523
+      ],
+      "fraction": [
+        0.958,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "name": "cardinals:north",
+      "part": "cardinals",
+      "pixel": [
+        662,
+        227
+      ],
+      "fraction": [
+        0.5,
+        0.958,
+        0.5
+      ]
+    },
+    {
+      "name": "cardinals:south",
+      "part": "cardinals",
+      "pixel": [
+        703,
+        795
+      ],
+      "fraction": [
+        0.5,
+        0.042,
+        0.5
+      ]
+    },
+    {
+      "name": "drop",
+      "part": "drop",
+      "pixel": [
+        664,
+        1105
+      ]
+    },
+    {
+      "name": "star",
+      "part": "star",
+      "pixel": [
+        724,
+        496
+      ],
+      "check_only": true
+    },
+    {
+      "name": "cap_gem",
+      "part": "cap_gem",
+      "pixel": [
+        684,
+        1001
+      ],
+      "check_only": true
+    }
+  ]
+}

@@ -2,6 +2,10 @@
 //! Measurements are camera dependent. The editable source and history stay intact.
 mod image;
 mod metrics;
+mod registration;
+pub use registration::{
+    Alignment, Diagnostic, Landmark, Registration, Residual, diagnose, register,
+};
 mod spaces;
 #[cfg(test)]
 mod tests;
@@ -17,6 +21,16 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use vre_core::{Change, Project, Scene};
+
+pub(crate) fn sha256(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write;
+    let mut hash = String::with_capacity(64);
+    for byte in Sha256::digest(bytes) {
+        write!(hash, "{byte:02x}").expect("writing to a String");
+    }
+    hash
+}
 
 pub const MAX_PNG_BYTES: usize = 16 * 1024 * 1024;
 
@@ -61,6 +75,12 @@ pub enum Objective {
 pub struct Review {
     /// Caller-provided source identity, retained in the report.
     pub reference_id: String,
+    /// Expected SHA-256 of the original PNG bytes. Required for registration.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
+    /// Optional identity guard for replaying a registered comparison on later revisions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asset: Option<String>,
     /// Pixel dimensions must match the PNG. The current framing is locked for trials.
     pub camera: Camera,
     pub mask: Mask,
@@ -90,6 +110,29 @@ fn minimum() -> usize {
 }
 
 impl Review {
+    fn verify(&self, project: &Project, png: &[u8]) -> Result<String, String> {
+        self.validate()?;
+        if self
+            .asset
+            .as_ref()
+            .is_some_and(|id| id != &project.document().id)
+        {
+            return Err("reference asset does not match the project".into());
+        }
+        if png.len() > MAX_PNG_BYTES {
+            return Err("reference PNG exceeds 16 MiB".into());
+        }
+        let hash = sha256(png);
+        if self
+            .sha256
+            .as_ref()
+            .is_some_and(|expected| expected != &hash)
+        {
+            return Err("reference SHA-256 mismatch, check the original PNG".into());
+        }
+        Ok(hash)
+    }
+
     fn validate(&self) -> Result<(), String> {
         let w = self.camera.width as usize;
         let h = self.camera.height as usize;
@@ -369,7 +412,7 @@ pub fn compare(
     spec: &Review,
     sheet: bool,
 ) -> Result<Comparison, String> {
-    spec.validate()?;
+    let hash = spec.verify(project, png)?;
     let target = Target::read(png, spec)?;
     let scene = project.scene()?;
     let mut camera = spec.camera.clone();
@@ -450,7 +493,7 @@ pub fn compare(
         )
     };
     let report = json!({
-        "reference_id":spec.reference_id,"asset":scene.id,"revision":project.revision(),
+        "reference_id":spec.reference_id,"sha256":hash,"asset":scene.id,"revision":project.revision(),
         "camera":camera,"mask":spec.mask,"objective":spec.objective,
         "baseline":initial,"baseline_spaces":spaces(&baseline),"trials":trials,
         "selected_trial":chosen,"selected_loss":best_loss,

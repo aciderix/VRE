@@ -182,3 +182,76 @@ pub(super) fn sheet(
     }
     render::png_rgba(camera.width * 2, camera.height * 2, &pixels)
 }
+
+/// Matching crops at the same scale. Rings mark annotated pixels, crosses
+/// mark mesh anchors. Draw at full resolution so even small offsets survive.
+pub(super) fn landmarks(
+    target: &Target,
+    frame: &render::Frame,
+    alignment: &super::Alignment,
+) -> Result<Vec<u8>, String> {
+    let (w, h) = (frame.width as usize, frame.height as usize);
+    let mut rgba = vec![255; 8 * w * h];
+    for (i, pixel) in frame.rgba.as_chunks::<4>().0.iter().enumerate() {
+        let start = 4 * ((i / w) * w * 2 + i % w);
+        let source = if target.mask[i] {
+            target.rgb[i]
+        } else {
+            [26, 32, 44]
+        };
+        rgba[start..start + 3].copy_from_slice(&source);
+        let at = start + 4 * w;
+        for (c, bg) in [26u32, 32, 44].into_iter().enumerate() {
+            let alpha = u32::from(pixel[3]);
+            rgba[at + c] = ((u32::from(pixel[c]) * alpha + bg * (255 - alpha) + 127) / 255) as u8;
+        }
+    }
+    let radius = (w.min(h) as f64 / 104.).clamp(4., 15.);
+    for mark in &alignment.landmarks {
+        let color = if mark.check_only {
+            [255, 182, 43]
+        } else {
+            [70, 250, 242]
+        };
+        let p = glam::DVec2::from(mark.observed_px);
+        let q = glam::DVec2::from(mark.projected_px);
+        let mut dot = |v: glam::DVec2, right: bool, rgb: [u8; 3]| {
+            if !(0.0..w as f64).contains(&v.x) || !(0.0..h as f64).contains(&v.y) {
+                return;
+            }
+            let i = 4 * (v.y as usize * w * 2 + v.x as usize + usize::from(right) * w);
+            rgba[i..i + 3].copy_from_slice(&rgb);
+        };
+        let limit = radius.ceil() as i32 + 3;
+        let delta = q - p;
+        let steps = delta.length().ceil().min((w + h) as f64) as usize;
+        let visible = (0.0..w as f64).contains(&q.x) && (0.0..h as f64).contains(&q.y);
+        for (thickness, tint) in [(2.5, [9, 15, 28]), (1.3, color)] {
+            if visible && steps > 0 {
+                for step in (radius as usize)..steps {
+                    let at = p + delta * (step as f64 / steps as f64);
+                    for i in -(thickness as i32)..=(thickness as i32) {
+                        dot(at + glam::DVec2::new(i as f64, 0.), true, tint);
+                        dot(at + glam::DVec2::new(0., i as f64), true, tint);
+                    }
+                }
+            }
+            for y in -limit..=limit {
+                for x in -limit..=limit {
+                    let offset = glam::DVec2::new(x as f64, y as f64);
+                    if (offset.length() - radius).abs() < thickness {
+                        dot(p + offset, false, tint);
+                        dot(p + offset, true, tint);
+                    }
+                    if visible
+                        && offset.abs().min_element() < thickness
+                        && offset.length() < radius * 0.68
+                    {
+                        dot(q + offset, true, tint);
+                    }
+                }
+            }
+        }
+    }
+    render::png_rgba(frame.width * 2, frame.height, &rgba)
+}

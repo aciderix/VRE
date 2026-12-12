@@ -21,6 +21,9 @@ const HELP: &str = r#"VRE — agent-native 3D workshop
   vre render PROJECT OUTPUT.png [CAMERA.json]
   vre pick PROJECT X Y [CAMERA.json]
   vre fit PROJECT GOAL.json
+  vre checkpoint PROJECT REFERENCE.png REGISTRATION.json DECISION.json NEW_DIRECTORY
+  vre restore DIRECTORY NEW.vre
+  vre register PROJECT REFERENCE.png REGISTRATION.json [SHEET.png]
   vre compare PROJECT REFERENCE.png SETTINGS.json [SHEET.png]
   vre clearance PROJECT SETTINGS.json
   vre assess PROJECT ASSESSMENT.json
@@ -71,11 +74,26 @@ fn camera(args: &[String]) -> Result<render::Camera, String> {
     }
 }
 
+fn reference_png(reference: &str) -> Result<Vec<u8>, String> {
+    let mut png = Vec::new();
+    std::fs::File::open(reference)
+        .and_then(|f| {
+            f.take(vre::reference::MAX_PNG_BYTES as u64 + 1)
+                .read_to_end(&mut png)
+        })
+        .map_err(|e| format!("{reference}: {e}"))?;
+    Ok(png)
+}
+
 fn run(args: &[String]) -> Result<Value, String> {
     match args {
         [cmd] if cmd == "schema" => return Ok(vre::schemas()),
         [cmd, path, query] if cmd == "recall" => {
             return vre::library::recall(&read_json(Path::new(path))?, query);
+        }
+        [cmd, dir, out] if cmd == "restore" => {
+            let (project, manifest) = vre::checkpoint::verify(Path::new(dir))?;
+            return Ok(json!({"checkpoint":manifest, "restored":initial(project, out)?}));
         }
         [cmd, out, id, name] if cmd == "new" => {
             let document: Document = serde_json::from_value(
@@ -118,22 +136,41 @@ fn run(args: &[String]) -> Result<Value, String> {
         ("clearance", [settings]) => {
             vre::clearance::measure(&project.scene()?, &read_json(Path::new(settings))?)
         }
-        ("compare", [reference, settings, output @ ..]) if output.len() <= 1 => {
-            let mut png = Vec::new();
-            std::fs::File::open(reference)
-                .and_then(|f| {
-                    f.take(vre::reference::MAX_PNG_BYTES as u64 + 1)
-                        .read_to_end(&mut png)
-                })
-                .map_err(|e| format!("{reference}: {e}"))?;
-            let result = vre::reference::compare(
+        ("checkpoint", [reference, settings, decision, dir]) => {
+            let manifest = vre::checkpoint::save(
                 &project,
-                &png,
+                &reference_png(reference)?,
                 &read_json(Path::new(settings))?,
-                !output.is_empty(),
+                &read_json(Path::new(decision))?,
+                Path::new(dir),
             )?;
-            let mut report = result.report;
-            if let (Some(out), Some(bytes)) = (output.first(), result.sheet_png) {
+            Ok(json!(manifest))
+        }
+        ("compare" | "register", [reference, settings, output @ ..]) if output.len() <= 1 => {
+            let png = reference_png(reference)?;
+            let settings_path = Path::new(settings);
+            let want_sheet = !output.is_empty();
+            let (mut report, sheet) = if cmd == "register" {
+                let spec = read_json(settings_path)?;
+                if want_sheet {
+                    let result = vre::reference::diagnose(&project, &png, &spec)?;
+                    (json!(result.alignment), Some(result.sheet))
+                } else {
+                    (
+                        json!(vre::reference::register(&project, &png, &spec)?),
+                        None,
+                    )
+                }
+            } else {
+                let result = vre::reference::compare(
+                    &project,
+                    &png,
+                    &read_json(settings_path)?,
+                    want_sheet,
+                )?;
+                (result.report, result.sheet_png)
+            };
+            if let (Some(out), Some(bytes)) = (output.first(), sheet) {
                 let destination = Path::new(out);
                 if destination.exists()
                     && [reference, settings].iter().any(|source| {

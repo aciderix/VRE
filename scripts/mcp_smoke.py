@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import hashlib
 import json
 from pathlib import Path
 import struct
@@ -25,7 +26,7 @@ async def exercise(session, export):
     check(handshake.serverInfo.name == "vre", "unexpected server")
     tools = {t.name for t in (await session.list_tools()).tools}
     required = {"create", "inspect", "summary", "preview", "render", "pick",
-                "apply", "undo", "redo", "export_glb", "inlay", "compare", "clearance", "assess"}
+                "apply", "undo", "redo", "export_glb", "inlay", "register", "compare", "clearance", "assess"}
     check(required <= tools, f"missing tools: {required - tools}")
     resources = {str(r.uri) for r in (await session.list_resources()).resources}
     check({"vre://schema", "vre://source"} <= resources, "missing resources")
@@ -58,6 +59,17 @@ async def exercise(session, export):
     stats = await call("inspect")
     check(stats["valid"] and stats["triangles"] > 0, "missing geometry")
     check(baseline["id"] == stats["id"] == source["id"], "asset identity changed")
+
+    record = json.loads((ROOT / "references/relic.json").read_text(encoding="utf-8"))
+    data = (ROOT / "references/relic.png").read_bytes()
+    registration = {"settings": record, "png_base64": base64.b64encode(data).decode()}
+    aligned = await call("register", registration)
+    check(aligned["comparison"]["sha256"] == hashlib.sha256(data).hexdigest(),
+          "registered a different source")
+    check(aligned["fit_rms_px"] < aligned["seed_rms_px"], "camera fit failed")
+    record["review"]["sha256"] = "0" * 64
+    await call("register", registration, expect_error="SHA-256")
+    check(await call("summary") == created, "registration changed the project")
 
     edit = {
         "revision": created["revision"],

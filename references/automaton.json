@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "source": "objectifs.zip / Hibou mécanique steampunk aux gemmes turquoise-4.png",
+  "rights": "User-supplied VRE project reference. No separate reuse license specified.",
+  "intent": "Preserve the alert gaze and the relationship between the face, chest mechanism and feet. Inspect the shoulder overlaps separately.",
+  "review": {
+    "reference_id": "objectifs-automaton",
+    "asset": "automaton",
+    "sha256": "9a5c2c2e399551d7a94614bfbe6e8123fe2f6300a8ea26a25847bcd0046db245",
+    "camera": {
+      "yaw": -32,
+      "pitch": 3,
+      "width": 1254,
+      "height": 1254,
+      "zoom": 1.045,
+      "mode": "beauty",
+      "ground_shadow": true
+    },
+    "mask": {
+      "kind": "frame"
+    },
+    "regions": [
+      {
+        "name": "eyes and beak",
+        "bounds_px": [
+          570,
+          165,
+          989,
+          423
+        ],
+        "weight": 3.0
+      },
+      {
+        "name": "chest movement",
+        "bounds_px": [
+          686,
+          431,
+          972,
+          797
+        ],
+        "weight": 3.0
+      }
+    ]
+  },
+  "padding_px": 8,
+  "search_deg": [
+    22,
+    15
+  ],
+  "landmarks": [
+    {
+      "name": "left_pupil",
+      "part": "left_pupil",
+      "pixel": [
+        704,
+        269
+      ]
+    },
+    {
+      "name": "right_pupil",
+      "part": "right_pupil",
+      "pixel": [
+        907,
+        289
+      ]
+    },
+    {
+      "name": "left_port",
+      "part": "left_port",
+      "pixel": [
+        504,
+        256
+      ]
+    },
+    {
+      "name": "gear_minute_boss",
+      "part": "gear_minute_boss",
+      "pixel": [
+        809,
+        605
+      ]
+    },
+    {
+      "name": "left_foot_cuff",
+      "part": "left_foot_cuff",
+      "pixel": [
+        544,
+        914
+      ]
+    },
+    {
+      "name": "right_foot_cuff",
+      "part": "right_foot_cuff",
+      "pixel": [
+        740,
+        909
+      ]
+    },
+    {
+      "name": "winder_boss",
+      "part": "winder_boss",
+      "pixel": [
+        796,
+        1119
+      ]
+    },
+    {
+      "name": "garnet",
+      "part": "garnet",
+      "pixel": [
+        812,
+        164
+      ],
+      "check_only": true
+    },
+    {
+      "name": "bob",
+      "part": "bob",
+      "pixel": [
+        783,
+        726
+      ],
+      "check_only": true
+    },
+    {
+      "name": "gear_second_boss",
+      "part": "gear_second_boss",
+      "pixel": [
+        872,
+        669
+      ],
+      "check_only": true
+    }
+  ]
+}

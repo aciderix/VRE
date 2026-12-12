@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "source": "objectifs.zip / Buste de Bastet aux ornements turquoise et dorés-2.png",
+  "rights": "User-supplied VRE project reference. No separate reuse license specified.",
+  "intent": "Preserve the tapered feline gaze, sculpted muzzle and collar tiers while keeping the jewelry attached.",
+  "review": {
+    "reference_id": "objectifs-guardian",
+    "asset": "guardian",
+    "sha256": "0d23432613bd46c5f71415bfa55b0ae2d1c2cc02de7a7546ddcc00aab0100064",
+    "camera": {
+      "width": 1199,
+      "height": 1312,
+      "yaw": -38,
+      "pitch": 5,
+      "zoom": 1.035,
+      "mode": "beauty",
+      "ground_shadow": true
+    },
+    "mask": {
+      "kind": "frame"
+    },
+    "regions": [
+      {
+        "name": "eyes and lids",
+        "bounds_px": [
+          548,
+          325,
+          913,
+          490
+        ],
+        "weight": 3.0
+      },
+      {
+        "name": "collar jewel",
+        "bounds_px": [
+          606,
+          750,
+          890,
+          1040
+        ],
+        "weight": 3.0
+      }
+    ]
+  },
+  "padding_px": 8,
+  "search_deg": [
+    22,
+    15
+  ],
+  "landmarks": [
+    {
+      "name": "east_pupil",
+      "part": "east_pupil",
+      "pixel": [
+        673,
+        402
+      ]
+    },
+    {
+      "name": "west_pupil",
+      "part": "west_pupil",
+      "pixel": [
+        854,
+        430
+      ]
+    },
+    {
+      "name": "east_hoop",
+      "part": "east_hoop",
+      "pixel": [
+        309,
+        161
+      ]
+    },
+    {
+      "name": "west_hoop",
+      "part": "west_hoop",
+      "pixel": [
+        946,
+        214
+      ]
+    },
+    {
+      "name": "heart",
+      "part": "heart",
+      "pixel": [
+        743,
+        916
+      ]
+    },
+    {
+      "name": "base",
+      "part": "base",
+      "pixel": [
+        588,
+        1249
+      ],
+      "fraction": [
+        0.5,
+        0.08,
+        0.5
+      ]
+    },
+    {
+      "name": "nose",
+      "part": "nose",
+      "pixel": [
+        828,
+        521
+      ],
+      "check_only": true
+    },
+    {
+      "name": "bindi",
+      "part": "bindi",
+      "pixel": [
+        779,
+        300
+      ],
+      "check_only": true
+    },
+    {
+      "name": "ankh",
+      "part": "ankh",
+      "pixel": [
+        702,
+        799
+      ],
+      "check_only": true
+    }
+  ]
+}

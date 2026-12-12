@@ -67,7 +67,7 @@ pub struct Assessment {
     pub preview: Option<Edit>,
 }
 
-fn direction(camera: &Camera) -> Vec3 {
+pub(crate) fn direction(camera: &Camera) -> Vec3 {
     let (s, c) = camera.yaw.to_radians().sin_cos();
     let (sp, cp) = camera.pitch.to_radians().sin_cos();
     Vec3::new(s * cp, sp, c * cp)

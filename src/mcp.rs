@@ -50,6 +50,16 @@ struct Stroke {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct Register {
+    settings: vre::reference::Registration,
+    /// Base64-encoded PNG, without data URI prefix. No file paths.
+    png_base64: String,
+    #[serde(default)]
+    include_sheet: bool,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct Compare {
     settings: vre::reference::Review,
     /// Base64-encoded PNG, without data URI prefix. No file paths.
@@ -102,6 +112,11 @@ fn tools(export: bool) -> Value {
             "assess",
             vre::assessment::Assessment,
             "Check an evidence-based five-criterion critique and regressions per feature in two distinct views. Missing grades remain pending."
+        ),
+        tool!(
+            "register",
+            Register,
+            "Verify an original PNG by SHA-256, fit an orthographic camera from named part landmarks and return settings for compare. Read-only."
         ),
         tool!(
             "compare",
@@ -226,6 +241,23 @@ impl Host<'_> {
                 }
                 "assess" => vre::assessment::assess(&project, &decode(args)?)?,
                 "clearance" => vre::clearance::measure(&project.scene()?, &decode(args)?)?,
+                "register" => {
+                    let Register {
+                        settings,
+                        png_base64,
+                        include_sheet,
+                    } = decode(args)?;
+                    let png = STANDARD
+                        .decode(png_base64)
+                        .map_err(|_| "invalid base64 reference PNG")?;
+                    if include_sheet {
+                        let result = vre::reference::diagnose(&project, &png, &settings)?;
+                        blocks.push(json!({"type":"image","mimeType":"image/png","data":STANDARD.encode(result.sheet)}));
+                        json!(result.alignment)
+                    } else {
+                        json!(vre::reference::register(&project, &png, &settings)?)
+                    }
+                }
                 "compare" => {
                     let Compare {
                         settings,

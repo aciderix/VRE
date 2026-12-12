@@ -6,7 +6,7 @@ use vre_core::Scene;
 use super::Camera;
 
 #[derive(Clone, Copy)]
-pub(super) struct View {
+pub(crate) struct View {
     pub width: u32,
     pub height: u32,
     pub center: Vec3,

@@ -2,6 +2,7 @@
 pub mod aging;
 pub mod annotation;
 pub mod assessment;
+pub mod checkpoint;
 pub mod clearance;
 pub mod delivery;
 pub mod fit;
@@ -78,6 +79,8 @@ pub fn schemas() -> Value {
         "camera":schemars::schema_for!(render::Camera),
         "clearance":schemars::schema_for!(clearance::Clearance),
         "assessment":schemars::schema_for!(assessment::Assessment),
+        "checkpoint_decision":schemars::schema_for!(checkpoint::Decision),
+        "registration":schemars::schema_for!(reference::Registration),
         "comparison":schemars::schema_for!(reference::Review),
         "inlay":schemars::schema_for!(annotation::Inlay),
         "aging":schemars::schema_for!(aging::Aging),

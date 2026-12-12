@@ -14,6 +14,10 @@ VRE is a 3D workshop designed for AI agents and human artists. An agent should b
 
 VRE rendered this gallery from the editable examples. The [reference inventory](docs/reference-targets.md) distinguishes these images from the five external art targets, records the lessons from SVG & 3D Design and lists what to inspect next on each model.
 
+### Fit the camera to an original image
+
+[Compare the owl and its reference](docs/artwork/automaton-landmarks.png) or [repeat the five registration trials](docs/registration.md). VRE uses named landmarks to estimate an orthographic camera. Withheld points expose a regression on the sanctuary. A review checkpoint preserves the original PNG, editable project, decision and both camera views.
+
 ### Try a local repair
 
 In the [reference-guided brooch study](docs/refinement.md), an agent compares four changes to a stone setting. The closest image match intersects the bezel. VRE checks the actual surfaces, rejects a change to protected filigree and returns a previewable edit. [See the comparison](docs/artwork/plume-comparison.png) and [inspect the editable vector paths](docs/vector.md).
@@ -98,6 +102,7 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [ADR 0002](docs/decisions/0002-vcl-and-inspection.md) — how VCL compiles to shared operations and supports headless inspection.
 - [ADR 0003](docs/decisions/0003-editable-ornament-and-surface-review.md) — editable ornament, lighting and surface selection.
 - [ADR 0004](docs/decisions/0004-reference-review.md) — image comparison, geometry checks and artistic judgments.
+- [ADR 0005](docs/decisions/0005-registered-references.md) — reference identity, camera estimates and portable review checkpoints.
 
 ## Roadmap at a glance
 

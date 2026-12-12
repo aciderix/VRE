@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "source": "objectifs.zip / Arche céleste fantastique ornée de joyaux-3.png",
+  "rights": "User-supplied VRE project reference. No separate reuse license specified.",
+  "intent": "Keep a clear negative space below the sun and the suspended crystal. Inspect the banner ornaments on both piers.",
+  "review": {
+    "reference_id": "objectifs-gate",
+    "asset": "gate",
+    "sha256": "2bfce3cb23b319a1546ecb1de16f0dc593399c6d3517534cbdc8859fced075b7",
+    "camera": {
+      "yaw": -21,
+      "pitch": 5.5,
+      "target": [
+        0.11,
+        4.37,
+        0
+      ],
+      "width": 1254,
+      "height": 1254,
+      "span": 10.63,
+      "mode": "beauty",
+      "ground_shadow": true
+    },
+    "mask": {
+      "kind": "frame"
+    },
+    "regions": [
+      {
+        "name": "dial and suspension",
+        "bounds_px": [
+          532,
+          69,
+          845,
+          542
+        ],
+        "weight": 3.0
+      },
+      {
+        "name": "western relief",
+        "bounds_px": [
+          282,
+          405,
+          488,
+          1026
+        ],
+        "weight": 3.0
+      }
+    ]
+  },
+  "padding_px": 8,
+  "search_deg": [
+    22,
+    15
+  ],
+  "landmarks": [
+    {
+      "name": "west_high_tip",
+      "part": "west_high_tip",
+      "pixel": [
+        313,
+        80
+      ]
+    },
+    {
+      "name": "east_high_tip",
+      "part": "east_high_tip",
+      "pixel": [
+        949,
+        149
+      ]
+    },
+    {
+      "name": "west_wing_lantern",
+      "part": "west_wing_lantern",
+      "pixel": [
+        205,
+        623
+      ]
+    },
+    {
+      "name": "east_wing_lantern",
+      "part": "east_wing_lantern",
+      "pixel": [
+        1060,
+        646
+      ]
+    },
+    {
+      "name": "west_lynx",
+      "part": "west_lynx",
+      "pixel": [
+        414,
+        794
+      ]
+    },
+    {
+      "name": "east_lynx",
+      "part": "east_lynx",
+      "pixel": [
+        938,
+        791
+      ]
+    },
+    {
+      "name": "sun",
+      "part": "sun",
+      "pixel": [
+        698,
+        250
+      ]
+    },
+    {
+      "name": "weight",
+      "part": "weight",
+      "pixel": [
+        689,
+        493
+      ],
+      "check_only": true
+    },
+    {
+      "name": "west_sunburst",
+      "part": "west_sunburst",
+      "pixel": [
+        421,
+        644
+      ],
+      "check_only": true
+    },
+    {
+      "name": "east_sunburst",
+      "part": "east_sunburst",
+      "pixel": [
+        938,
+        655
+      ],
+      "check_only": true
+    }
+  ]
+}

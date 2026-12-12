@@ -9,7 +9,8 @@ mod raster;
 mod tests;
 
 use glam::Vec3;
-use raster::{Raster, View};
+use raster::Raster;
+pub(crate) use raster::View;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -257,7 +258,7 @@ fn diagnostic(raster: &Raster, mode: Mode, index: usize) -> [u8; 3] {
     }
 }
 
-pub fn render(scene: &Scene, camera: &Camera) -> Result<Frame, String> {
+pub(crate) fn validate_camera(camera: &Camera) -> Result<(), String> {
     let Camera { width, height, .. } = *camera;
     if !(1..=2048).contains(&width) || !(1..=2048).contains(&height) {
         return Err("camera width and height must be 1..=2048".into());
@@ -277,6 +278,12 @@ pub fn render(scene: &Scene, camera: &Camera) -> Result<Frame, String> {
     {
         return Err("expected exposure_ev in [-4,4] and a finite nonzero key_light".into());
     }
+    Ok(())
+}
+
+pub fn render(scene: &Scene, camera: &Camera) -> Result<Frame, String> {
+    validate_camera(camera)?;
+    let Camera { width, height, .. } = *camera;
     let raster = Raster::new(scene, View::new(scene, camera)?)?;
     let rgba = if camera.mode == Mode::Beauty {
         beauty::capture(scene, &raster, camera)?

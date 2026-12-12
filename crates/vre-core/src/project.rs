@@ -220,7 +220,18 @@ impl Project {
 
     /// Accept a plain VCL program as an initial project, or a full snapshot.
     pub fn load(path: &Path) -> Result<Self, String> {
-        let value: serde_json::Value = read_json(path)?;
+        Self::from_value(read_json(path)?)
+    }
+
+    /// Parse the same bytes whose digest was verified by a storage adapter.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
+        if bytes.len() > MAX_BYTES {
+            return Err("input exceeds 32 MiB".into());
+        }
+        Self::from_value(serde_json::from_slice(bytes).map_err(|e| e.to_string())?)
+    }
+
+    fn from_value(value: serde_json::Value) -> Result<Self, String> {
         if value.get("format_version").is_none() {
             return Self::new(serde_json::from_value(value).map_err(|e| e.to_string())?);
         }

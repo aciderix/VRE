@@ -219,3 +219,82 @@ fn review_tools_do_not_overwrite_project_or_reference() {
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn cli_registration_and_restore_preserve_existing_inputs() {
+    let dir = temp("register");
+    let file = dir.join("work.vre");
+    let src = file.to_str().unwrap();
+    cli(&["demo", src], true);
+    let png = dir.join("relic.png");
+    let config = dir.join("settings.json");
+    let camera = dir.join("camera.json");
+    std::fs::write(&camera, r#"{"width":128,"height":128,"mode":"clay"}"#).unwrap();
+    cli(
+        &[
+            "render",
+            src,
+            png.to_str().unwrap(),
+            camera.to_str().unwrap(),
+        ],
+        true,
+    );
+    let bytes = std::fs::read(&png).unwrap();
+    let mut spec: Value =
+        serde_json::from_slice(&std::fs::read("references/relic.json").unwrap()).unwrap();
+    let mut settings = spec["review"].take();
+    settings["camera"] = json!({"width":128,"height":128,"mode":"clay"});
+    settings["regions"] = json!([]);
+    settings.as_object_mut().unwrap().remove("sha256");
+    std::fs::write(&config, settings.to_string()).unwrap();
+    let (image, path) = (png.to_str().unwrap(), config.to_str().unwrap());
+    settings["sha256"] = cli(&["compare", src, image, path], true)["sha256"].clone();
+    spec["review"] = settings;
+    for pt in spec["landmarks"].as_array_mut().unwrap() {
+        for coord in pt["pixel"].as_array_mut().unwrap() {
+            *coord = json!(coord.as_f64().unwrap() * 128. / 1254.);
+        }
+    }
+    std::fs::write(&config, spec.to_string()).unwrap();
+    let result = cli(&["register", src, image, path], true);
+    assert_eq!(result["revision"], 0);
+    for dest in [src, image, path] {
+        assert!(
+            cli(&["register", src, image, path, dest], false)["error"]
+                .as_str()
+                .unwrap()
+                .contains("overwrite")
+        );
+    }
+    let folder = dir.join("saved");
+    let dest = folder.to_str().unwrap();
+    let decision = dir.join("decision.json");
+    std::fs::write(&decision,json!({"revision":0,"status":"baseline","note":"Compare again","secondary":{"width":128,"height":128,"yaw":70}}).to_string()).unwrap();
+    let args = [
+        "checkpoint",
+        src,
+        image,
+        path,
+        decision.to_str().unwrap(),
+        dest,
+    ];
+    cli(&args, true);
+    cli(&args, false);
+    let backup = dir.join("restored.vre");
+    let restored = backup.to_str().unwrap();
+    let result = cli(&["restore", dest, restored], true);
+    assert_eq!(result["restored"]["id"], "relic");
+    cli(&["restore", dest, src], false);
+    assert_eq!(std::fs::read(src).unwrap(), std::fs::read(&backup).unwrap());
+    assert_eq!(std::fs::read(image).unwrap(), bytes);
+    std::fs::remove_file(&backup).unwrap();
+    std::fs::write(folder.join("reference.png"), b"corrupt").unwrap();
+    assert!(
+        cli(&["restore", dest, restored], false)["error"]
+            .as_str()
+            .unwrap()
+            .contains("SHA-256")
+    );
+    assert!(!backup.exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}

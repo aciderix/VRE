@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "source": "objectifs.zip / Sanctuaire flottant au lotus et à la cloche bronze-5.png",
+  "rights": "User-supplied VRE project reference. No separate reuse license specified.",
+  "intent": "Keep the opening around the suspended bell and the maple framing the pavilion. Inspect the lanterns and the water edge in depth.",
+  "review": {
+    "reference_id": "objectifs-sanctuary",
+    "asset": "sanctuary",
+    "sha256": "1ecc1349a02fe6dfdb86ef77ce2ee18b577f994a7519077b7f21e5d38a121d96",
+    "camera": {
+      "width": 1254,
+      "height": 1254,
+      "pitch": 14,
+      "yaw": 15,
+      "mode": "beauty"
+    },
+    "mask": {
+      "kind": "frame"
+    },
+    "regions": [
+      {
+        "name": "bronze bell",
+        "bounds_px": [
+          602,
+          391,
+          892,
+          691
+        ],
+        "weight": 3.0
+      },
+      {
+        "name": "pool and falls",
+        "bounds_px": [
+          75,
+          769,
+          543,
+          1086
+        ],
+        "weight": 3.0
+      }
+    ]
+  },
+  "padding_px": 8,
+  "search_deg": [
+    22,
+    15
+  ],
+  "landmarks": [
+    {
+      "name": "west_finial",
+      "part": "west_finial",
+      "pixel": [
+        581,
+        192
+      ]
+    },
+    {
+      "name": "east_finial",
+      "part": "east_finial",
+      "pixel": [
+        980,
+        183
+      ]
+    },
+    {
+      "name": "eaves_light-2_lamp",
+      "part": "eaves_light-2_lamp",
+      "pixel": [
+        451,
+        455
+      ]
+    },
+    {
+      "name": "eaves_light2_lamp",
+      "part": "eaves_light2_lamp",
+      "pixel": [
+        1075,
+        453
+      ]
+    },
+    {
+      "name": "west_plinth",
+      "part": "west_plinth",
+      "pixel": [
+        524,
+        702
+      ]
+    },
+    {
+      "name": "east_plinth",
+      "part": "east_plinth",
+      "pixel": [
+        955,
+        704
+      ]
+    },
+    {
+      "name": "seal0_seal0",
+      "part": "seal0_seal0",
+      "pixel": [
+        682,
+        1078
+      ]
+    },
+    {
+      "name": "bell",
+      "part": "bell",
+      "pixel": [
+        743,
+        542
+      ],
+      "check_only": true
+    },
+    {
+      "name": "western_cage",
+      "part": "western_cage",
+      "pixel": [
+        411,
+        715
+      ],
+      "check_only": true
+    },
+    {
+      "name": "eastern_cage",
+      "part": "eastern_cage",
+      "pixel": [
+        1013,
+        750
+      ],
+      "check_only": true
+    }
+  ]
+}
