@@ -1,0 +1,4 @@
+# Keep LF line endings on every platform: tests and digests read these files.
+* text=auto eol=lf
+*.png binary
+*.glb binary
