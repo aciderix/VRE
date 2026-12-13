@@ -227,13 +227,15 @@ impl ProjectFile {
 
     /// Read, change and save under one lock, so concurrent writers queue
     /// instead of overwriting each other. Nothing is written when `edit`
-    /// fails or leaves the revision unchanged.
+    /// fails or records no journal event. Reviews and rejected repair passes
+    /// are recorded without a new revision, so the journal decides.
     pub fn update<T>(path: &Path, edit: impl FnOnce(&mut Project) -> Result<T>) -> Result<T> {
         let _lock = lock(path)?;
         let mut project = Project::from_bytes(&read_bytes(path)?)?;
         let before = project.revision();
+        let events = project.event_count();
         let result = edit(&mut project)?;
-        if project.revision() != before {
+        if project.event_count() != events {
             write_atomic(path, &project.to_bytes()?)?;
             tracing::info!(target: "vre::storage", path = %path.display(),
                 from = before, to = project.revision(), "project updated");
@@ -290,6 +292,43 @@ mod tests {
         assert_eq!(conflict.code, ErrorCode::Conflict);
         let (_, stored) = ProjectFile::open(&path).unwrap();
         assert_eq!(stored.document().parameters["height"].value, 0.4);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn updates_are_saved_when_they_record_an_event_even_without_a_new_revision() {
+        use crate::review::{Feature, Standard, Submission};
+        let dir = temp("events");
+        let path = dir.join("p.vre");
+        ProjectFile::create(&path, &project()).unwrap();
+        let bytes = std::fs::read(&path).unwrap();
+        // Nothing recorded, nothing written.
+        ProjectFile::update(&path, |_| Ok(())).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        let camera = crate::Camera::default();
+        ProjectFile::update(&path, |p| {
+            p.record_review(Submission {
+                revision: 0,
+                reference_id: "sketch".into(),
+                standard: Standard::Delivery,
+                cameras: [camera.clone(), crate::Camera { yaw: 90., ..camera }],
+                features: vec![Feature {
+                    name: "lantern".into(),
+                    parts: vec![],
+                    defining_detail: false,
+                    ratings: Default::default(),
+                }],
+                unseen: vec![],
+                accept: true,
+                passes: 1,
+            })
+            .map(|_| ())
+        })
+        .unwrap();
+        let (_, stored) = ProjectFile::open(&path).unwrap();
+        assert_eq!(stored.revision(), 0);
+        assert_eq!(stored.reviews().len(), 1);
+        assert!(stored.baseline().is_some());
         std::fs::remove_dir_all(dir).unwrap();
     }
 

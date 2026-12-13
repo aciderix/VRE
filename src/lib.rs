@@ -14,6 +14,7 @@ mod normals;
 pub mod reconstruction;
 pub mod reference;
 pub mod render;
+pub mod repair;
 pub mod review;
 pub mod tools;
 
@@ -99,6 +100,8 @@ pub fn schemas() -> Value {
         "camera":schemars::schema_for!(render::Camera),
         "clearance":schemars::schema_for!(clearance::Clearance),
         "assessment":schemars::schema_for!(assessment::Assessment),
+        "review":schemars::schema_for!(assessment::Record),
+        "repair":schemars::schema_for!(repair::Repair),
         "checkpoint_decision":schemars::schema_for!(checkpoint::Decision),
         "registration":schemars::schema_for!(reference::Registration),
         "comparison":schemars::schema_for!(reference::Review),

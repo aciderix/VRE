@@ -15,6 +15,7 @@ pub use import::import_glb;
 // Position (3), normal (3), UV (2) and source vertex ID (1), all float32.
 const STRIDE: usize = 9 * 4;
 pub use inspection::inspect;
+pub(crate) use inspection::topology;
 
 #[cfg(test)]
 mod tests;

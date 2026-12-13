@@ -31,8 +31,13 @@ async def exercise(session, export):
     check(hints["summary"].readOnlyHint and not hints["apply"].readOnlyHint, "wrong tool hints")
     check(hints["apply"].destructiveHint, "apply must be marked destructive")
     required = {"create", "inspect", "summary", "preview", "render", "pick",
-                "apply", "undo", "redo", "export_glb", "inlay", "register", "compare", "clearance", "assess"}
+                "apply", "undo", "redo", "export_glb", "inlay", "register", "compare", "clearance", "assess",
+                "review", "reviews", "repair", "revert"}
     check(required <= tools, f"missing tools: {required - tools}")
+    check(hints["reviews"].readOnlyHint and not hints["review"].readOnlyHint, "wrong review hints")
+    check(not hints["review"].destructiveHint, "recording a review destroys nothing")
+    check(hints["repair"].destructiveHint and hints["revert"].destructiveHint,
+          "repair and revert replace the document")
     resources = {str(r.uri) for r in (await session.list_resources()).resources}
     check({"vre://schema", "vre://source", "vre://history"} <= resources, "missing resources")
     templates = {t.uriTemplate for t in (await session.list_resource_templates()).resourceTemplates}

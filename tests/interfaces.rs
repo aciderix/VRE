@@ -452,3 +452,177 @@ fn cli_registration_and_restore_preserve_existing_inputs() {
     assert!(!backup.exists());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// Send requests in order to one MCP session and return each tool result:
+/// the parsed text content and whether it was an error.
+fn mcp_session(path: &str, requests: &[(&str, Value)]) -> Vec<(Value, bool)> {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_vre"))
+        .args(["mcp", path])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    for (i, (name, args)) in requests.iter().enumerate() {
+        writeln!(stdin, "{}", call(i as u32 + 1, name, args.clone())).unwrap();
+    }
+    drop(stdin);
+    let output = child.wait_with_output().unwrap();
+    std::str::from_utf8(&output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| {
+            let reply: Value = serde_json::from_str(line).unwrap();
+            let result = &reply["result"];
+            let text = result["content"][0]["text"].as_str().unwrap();
+            (
+                serde_json::from_str(text).unwrap(),
+                result["isError"] == true,
+            )
+        })
+        .collect()
+}
+
+/// Remove who and when, which differ between interfaces.
+fn anonymous(mut value: Value) -> Value {
+    match &mut value {
+        Value::Object(map) => {
+            map.remove("actor");
+            map.remove("time");
+            for v in map.values_mut() {
+                *v = anonymous(v.take());
+            }
+        }
+        Value::Array(items) => {
+            for v in items.iter_mut() {
+                *v = anonymous(v.take());
+            }
+        }
+        _ => {}
+    }
+    value
+}
+
+#[test]
+fn the_review_loop_behaves_the_same_through_cli_and_mcp() {
+    let dir = temp("loop");
+    let (a, b) = (dir.join("cli.vre"), dir.join("mcp.vre"));
+    let (by_cli, by_mcp) = (a.to_str().unwrap(), b.to_str().unwrap());
+    cli(&["open", "examples/portal.json", by_cli], true);
+    cli(&["open", "examples/portal.json", by_mcp], true);
+    let read = |name: &str| -> Value {
+        serde_json::from_str(&std::fs::read_to_string(name).unwrap()).unwrap()
+    };
+    let first = read("examples/portal.review.json");
+    let repair = read("examples/portal.repair.json");
+    let mut narrow = repair.clone();
+    narrow["edit"]["label"] = json!("Narrow the opening");
+    narrow["edit"]["changes"] = json!([{"op":"set","key":"opening","value":1.0}]);
+    narrow["hypothesis"] = json!("A narrower passage gives the keystone more weight.");
+
+    // Store the first review, then try two passes on its located critique.
+    let call = |name: &str, args: &Value, success: bool| -> Value {
+        let out = cli(&["call", by_cli, name, &args.to_string()], success);
+        if success { out["data"].clone() } else { out }
+    };
+    let stored = call("review", &first, true);
+    assert_eq!(stored["review"], 1);
+    assert_eq!(stored["status"], "needs_work");
+    assert_eq!(stored["accepted"], true);
+    assert_eq!(stored["first_repair"]["feature"], "Keystone");
+    assert_eq!(stored["first_repair"]["located"], true);
+    assert_eq!(stored["first_repair"]["parts_in_region"][1][0], "keystone");
+    let rejected = call("repair", &narrow, true);
+    assert_eq!(rejected["status"], "rejected");
+    assert_eq!(rejected["revision"], 0);
+    assert_eq!(
+        rejected["checks"][0]["changed_protected_parts"],
+        json!(["east_pier", "west_pier"])
+    );
+    let applied = call("repair", &repair, true);
+    assert_eq!(applied["status"], "applied");
+    assert_eq!(applied["changed"], json!(["keystone", "lintel"]));
+    assert_eq!(applied["revision"], 1);
+    let targets = &applied["views"][0]["target_pixels"];
+    assert!(targets[1].as_u64() > targets[0].as_u64(), "{targets}");
+
+    // Later reviews reuse the fixed cameras of the first one.
+    let cameras = call("reviews", &json!({"number":1}), true)["review"]["cameras"].clone();
+    assert!(cameras[0]["span"].is_number() && cameras[1]["target"].is_array());
+    let mut second = first.clone();
+    second["assessment"]["revision"] = json!(1);
+    second["assessment"]["cameras"] = cameras;
+    second["assessment"]["features"][1]["ratings"]["identity"] =
+        json!({"grade":2,"observation":"The keystone now reads as the lintel's central stone."});
+    let improved = call("review", &second, true);
+    assert_eq!(improved["comparison"]["verdict"], "improved");
+    assert_eq!(improved["status"], "meets_rubric");
+    let thin = json!({"revision":1,"label":"Thin the wall",
+        "changes":[{"op":"set","key":"depth","value":0.3}]});
+    call("apply", &thin, true);
+    let mut third = second.clone();
+    third["assessment"]["revision"] = json!(2);
+    third["assessment"]["features"][0]["ratings"]["volume"] = json!({"grade":1,
+        "observation":"The thinner wall reads as a screen in the three-quarter view.",
+        "region":{"view":1,"bounds_px":[250,100,300,360]},
+        "reference":"The brief describes a doorway through a stone wall.",
+        "edit":"Restore the wall depth to 0.4 m."});
+    let refused = call("review", &third, false);
+    assert_eq!(refused["error"]["code"], "precondition");
+    assert_eq!(
+        refused["error"]["details"]["regressions"][0]["feature"],
+        "Portal"
+    );
+    let mut noted = third.clone();
+    noted["accept"] = json!(false);
+    let regressed = call("review", &noted, true);
+    assert_eq!(regressed["comparison"]["verdict"], "regressed");
+    let reverted = call("revert", &json!({"revision":2}), true);
+    assert_eq!(reverted["revision"], 3);
+    assert_eq!(reverted["parameters"]["depth"]["value"], 0.4);
+    assert_eq!(reverted["parameters"]["lintel"]["value"], 0.44);
+    let listing = call("reviews", &json!({}), true);
+    assert_eq!(
+        listing["baseline"],
+        json!({"review":2,"revision":1,"current":true})
+    );
+    assert_eq!(listing["passes"][0]["failed"], json!(["protected"]));
+    for response in [&stored, &applied, &listing] {
+        assert!(response.to_string().len() < 16 * 1024);
+    }
+
+    // The same requests through one MCP session give the same answers.
+    let requests = [
+        ("review", first),
+        ("repair", narrow),
+        ("repair", repair),
+        ("review", second),
+        ("apply", thin),
+        ("review", third),
+        ("review", noted),
+        ("revert", json!({"revision":2})),
+        ("reviews", json!({})),
+    ];
+    let replies = mcp_session(by_mcp, &requests);
+    assert_eq!(replies.len(), requests.len());
+    let expected = [
+        (stored, false),
+        (rejected, false),
+        (applied, false),
+        (improved, false),
+        (json!(null), false),
+        (refused, true),
+        (regressed, false),
+        (reverted, false),
+        (listing, false),
+    ];
+    for ((name, _), ((reply, error), (want, failed))) in
+        requests.iter().zip(replies.into_iter().zip(expected))
+    {
+        assert_eq!(error, failed, "{name}: {reply}");
+        if !want.is_null() {
+            assert_eq!(anonymous(reply), anonymous(want), "{name}");
+        }
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}

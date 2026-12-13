@@ -18,7 +18,10 @@ Start with summary, then read only what you need: inspect and critique return bo
 selected VCL nodes. Plan an edit at the current revision, preview it, render it with the edit as \
 preview, then apply. Parameters declare unit and range; out-of-range values fail. Every error has a \
 code: re-read the summary after stale_revision, retry after busy or conflict. Undo reverses a commit; \
-history shows who changed what. Grades in assess come from you; VRE measures but never judges art.";
+history shows who changed what. Grades in assess come from you; VRE measures but never judges art. \
+To close the review loop: review stores your located critique (accept sets the baseline), repair \
+runs one hypothesis with at most two changes and commits only if its checks pass, and revert \
+restores the accepted state after a regression.";
 
 fn text(value: &Value) -> Value {
     json!({"type":"text","text":value.to_string()})

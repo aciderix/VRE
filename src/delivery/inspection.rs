@@ -20,7 +20,7 @@ impl Bounds {
     }
 }
 
-fn topology(mesh: &Mesh) -> Value {
+pub(crate) fn topology(mesh: &Mesh) -> Value {
     // Use source indices, never weld by position. This exposes split seams.
     let mut edges = HashMap::<_, (u32, i32)>::new();
     let mut area = 0.0;

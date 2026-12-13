@@ -20,6 +20,8 @@ VRE rendered this gallery from the editable examples. The [reference inventory](
 
 ### Try a local repair
 
+An agent can [close the review loop](docs/review-loop.md): it stores a located critique with the project, tries a correction of at most two changes that VRE refuses if it touches a protected neighbour, and restores the accepted state when a later review regresses.
+
 In the [reference-guided brooch study](docs/refinement.md), an agent compares four changes to a stone setting. The closest image match intersects the bezel. VRE checks the actual surfaces, rejects a change to protected filigree and returns a previewable edit. [See the comparison](docs/artwork/plume-comparison.png) and [inspect the editable vector paths](docs/vector.md).
 
 ## Run VRE
@@ -106,6 +108,7 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [ADR 0006](docs/decisions/0006-reliable-foundations-for-agents.md) — structured errors, serialized writers, the journal, declared controls and bounded agent responses.
 - [ADR 0007](docs/decisions/0007-reference-to-asset-loop.md) — the reference-to-asset review loop adapted from SVG & 3D Design.
 - [ADR 0008](docs/decisions/0008-vcl-expressions-and-derived-quantities.md) — VCL version 2: expressions, derived quantities and the dependency graph.
+- [ADR 0009](docs/decisions/0009-stored-reviews-and-repair-passes.md) — stored reviews, the accepted baseline and bounded repair passes.
 - [December 2026 audit](docs/audits/2026-12-12-audit.md) — independent verification of the prototype and the plan that followed, in French.
 
 ## Roadmap at a glance

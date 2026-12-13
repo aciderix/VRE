@@ -1,7 +1,6 @@
 //! Portable review evidence. Only the host chooses a destination. Captures are
 //! immutable through this API and are never consulted during ordinary edits.
 use crate::{
-    assessment::direction,
     reference::{self, Registration, sha256},
     render::{self, Camera},
 };
@@ -89,7 +88,7 @@ pub fn save(
         sheet,
     } = reference::diagnose(project, png, spec)?;
     let primary = &alignment.comparison.camera;
-    if direction(primary).dot(direction(&decision.secondary)) > 15f32.to_radians().cos() + 1e-6 {
+    if !primary.apart_from(&decision.secondary, 15.) {
         return Err("checkpoint needs a second view at least 15 degrees away".into());
     }
     let scene = project.scene()?;

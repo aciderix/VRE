@@ -138,6 +138,65 @@ fn default_agent_responses_stay_small_on_the_largest_scene() {
     }
     let full = vre::tools::call(&host, "inspect", serde_json::json!({"detail":"full"})).unwrap();
     assert!(full.data.to_string().len() > 100 * 1024);
+
+    // The review loop stays bounded when a pass changes 159 parts.
+    let camera = serde_json::json!({"width":256,"height":256,"pitch":30});
+    let frame = vre::tools::call(
+        &host,
+        "render",
+        serde_json::json!({"camera":camera,"detail":"full"}),
+    )
+    .unwrap();
+    let water = frame.data["parts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "water")
+        .unwrap()["bounds_px"]
+        .clone();
+    let [left, top, right, bottom] = serde_json::from_value::<[u32; 4]>(water).unwrap();
+    let grade = |g: u8| serde_json::json!({"grade":g,"observation":"Evidence in both views."});
+    let review = serde_json::json!({"accept":true,"assessment":{
+    "revision":0,"reference_id":"shrine-brief","standard":"delivery",
+    "cameras":[camera,{"width":256,"height":256,"yaw":40,"pitch":35}],
+    "features":[
+        {"name":"Shrine","parts":[],"ratings":{"composition":grade(2)}},
+        {"name":"Pool","parts":["water"],"ratings":{"volume":{"grade":1,
+            "observation":"The pool reads as a thin film around the rock.",
+            "region":{"view":0,"bounds_px":[left,top,right + 1,bottom + 1]},
+            "reference":"The brief floods the court.","edit":"Raise the tide."}}},
+        {"name":"Bell","parts":["bell"],"ratings":{"identity":grade(3)}}
+    ]}});
+    let stored = vre::tools::call(&host, "review", review).unwrap();
+    assert_eq!(stored.data["review"], 1, "{}", stored.data);
+    let pass = vre::tools::call(
+        &host,
+        "repair",
+        serde_json::json!({"edit":{"revision":0,"label":"Raise the tide",
+            "changes":[{"op":"set","key":"tide","value":0.2}]},
+            "feature":"Pool","criterion":"volume",
+            "hypothesis":"A higher tide floods the court and thickens the pool."}),
+    )
+    .unwrap();
+    assert!(
+        pass.data["changed_total"].as_u64().unwrap() > 32,
+        "{}",
+        pass.data
+    );
+    assert_eq!(pass.data["changed"].as_array().unwrap().len(), 32);
+    for (name, output) in [
+        ("review", stored.data),
+        ("repair", pass.data),
+        (
+            "reviews",
+            vre::tools::call(&host, "reviews", serde_json::json!({}))
+                .unwrap()
+                .data,
+        ),
+    ] {
+        let size = output.to_string().len();
+        assert!(size < 16 * 1024, "{name}: {size} bytes");
+    }
     std::fs::remove_dir_all(dir).unwrap();
 }
 

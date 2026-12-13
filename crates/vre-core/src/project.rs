@@ -1,3 +1,4 @@
+use crate::review::{self, Attempt, Baseline, Criterion, Pass, Review, Submission, text_ok};
 use crate::storage::{MAX_BYTES, read_bytes};
 use crate::{Derived, Document, Error, Material, Node, Parameter, Recipe, Result, Scene, Unit};
 use schemars::JsonSchema;
@@ -7,11 +8,15 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 /// Version written by this build. Older versions are migrated on load.
-pub const FORMAT_VERSION: u32 = 2;
+pub const FORMAT_VERSION: u32 = 3;
 /// Undo window. Older states are dropped and counted in `dropped_states`.
 const MAX_STATES: usize = 32;
 /// Journal window. Older events are dropped and counted in `dropped_events`.
 const MAX_EVENTS: usize = 256;
+/// Stored reviews. The oldest ones are dropped, except the accepted baseline.
+const MAX_REVIEWS: usize = 32;
+/// Stored repair passes.
+const MAX_PASSES: usize = 128;
 const MAX_LABEL: usize = 256;
 const MAX_ACTOR: usize = 128;
 
@@ -255,6 +260,13 @@ pub enum EventKind {
     Redo,
     /// The stored format was upgraded.
     Migrate,
+    /// A review was recorded. The document is unchanged.
+    Review,
+    /// A repair pass was applied as a new state, or recorded as rejected
+    /// with the document unchanged.
+    Repair,
+    /// The accepted review's state was restored as a new state.
+    Revert,
 }
 
 /// One change of a commit, as the journal records it.
@@ -310,6 +322,16 @@ pub struct Project {
     dropped_states: u64,
     #[serde(skip_serializing_if = "is_zero")]
     dropped_events: u64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    reviews: Vec<Review>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    passes: Vec<Pass>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    baseline: Option<Baseline>,
+    #[serde(skip_serializing_if = "is_zero")]
+    dropped_reviews: u64,
+    #[serde(skip_serializing_if = "is_zero")]
+    dropped_passes: u64,
     #[serde(skip)]
     actor: Option<String>,
     /// The compiled active state, filled when it is first built.
@@ -330,6 +352,16 @@ struct Saved {
     dropped_states: u64,
     #[serde(default)]
     dropped_events: u64,
+    #[serde(default)]
+    reviews: Vec<Review>,
+    #[serde(default)]
+    passes: Vec<Pass>,
+    #[serde(default)]
+    baseline: Option<Baseline>,
+    #[serde(default)]
+    dropped_reviews: u64,
+    #[serde(default)]
+    dropped_passes: u64,
 }
 
 fn now() -> Option<u64> {
@@ -345,6 +377,7 @@ fn migrate(mut value: Value, mut version: u64) -> Result<Value> {
     while version < u64::from(FORMAT_VERSION) {
         value = match version {
             1 => from_format_1(value)?,
+            2 => from_format_2(value)?,
             _ => {
                 return Err(Error::internal(format!(
                     "no migration from format {version}"
@@ -374,8 +407,37 @@ fn from_format_1(mut value: Value) -> Result<Value> {
     Ok(value)
 }
 
-fn text_ok(text: &str, max: usize) -> bool {
-    !text.trim().is_empty() && text.len() <= max
+/// Format 3 adds stored reviews, repair passes and the accepted baseline,
+/// all empty after migration, and three journal event kinds.
+fn from_format_2(mut value: Value) -> Result<Value> {
+    let object = value
+        .as_object_mut()
+        .ok_or_else(|| Error::document("expected a project object"))?;
+    let revision = object
+        .get("revision")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| Error::document("format 2 project without a revision"))?;
+    object.insert("format_version".into(), json!(3));
+    let mut dropped = object
+        .get("dropped_events")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let journal = object
+        .entry("journal")
+        .or_insert_with(|| json!([]))
+        .as_array_mut()
+        .ok_or_else(|| Error::document("format 2 journal must be a list"))?;
+    journal.push(json!({"revision":revision,"base":revision,"kind":"migrate",
+        "label":"upgraded the project format from 2 to 3"}));
+    if journal.len() > MAX_EVENTS {
+        let excess = journal.len() - MAX_EVENTS;
+        journal.drain(..excess);
+        dropped += excess as u64;
+    }
+    if dropped > 0 {
+        object.insert("dropped_events".into(), json!(dropped));
+    }
+    Ok(value)
 }
 
 impl Project {
@@ -393,6 +455,11 @@ impl Project {
             journal: Vec::new(),
             dropped_states: 0,
             dropped_events: 0,
+            reviews: Vec::new(),
+            passes: Vec::new(),
+            baseline: None,
+            dropped_reviews: 0,
+            dropped_passes: 0,
             actor: None,
             scene,
         })
@@ -448,6 +515,254 @@ impl Project {
     pub fn dropped_events(&self) -> u64 {
         self.dropped_events
     }
+    /// Journal entries ever recorded, including dropped ones. Every change
+    /// to the project, with or without a new revision, adds one.
+    pub fn event_count(&self) -> u64 {
+        self.journal.len() as u64 + self.dropped_events
+    }
+    /// Stored reviews, oldest first.
+    pub fn reviews(&self) -> &[Review] {
+        &self.reviews
+    }
+    /// Stored repair passes, oldest first.
+    pub fn passes(&self) -> &[Pass] {
+        &self.passes
+    }
+    /// The last accepted review's state.
+    pub fn baseline(&self) -> Option<&Baseline> {
+        self.baseline.as_ref()
+    }
+    /// The last accepted review, which later reviews are compared with.
+    pub fn baseline_review(&self) -> Option<&Review> {
+        let number = self.baseline.as_ref()?.review;
+        self.reviews.iter().find(|r| r.number == number)
+    }
+    /// Reviews removed from the review window.
+    pub fn dropped_reviews(&self) -> u64 {
+        self.dropped_reviews
+    }
+    /// Repair passes removed from the pass window.
+    pub fn dropped_passes(&self) -> u64 {
+        self.dropped_passes
+    }
+    /// Passes recorded since the latest review, and the number it allowed.
+    pub fn pass_budget(&self) -> Option<(usize, u8)> {
+        let latest = self.reviews.last()?;
+        let used = self
+            .passes
+            .iter()
+            .filter(|p| p.review == latest.number)
+            .count();
+        Some((used, latest.passes))
+    }
+
+    /// Number a review, fill previous grades from the baseline and derive
+    /// its status, without recording anything. `document` is the state under
+    /// review: the active one or a preview of an edit.
+    pub fn evaluate_review(&self, submission: &Submission, document: &Document) -> Result<Review> {
+        submission.validate()?;
+        let mut features = submission.features.clone();
+        let same = self
+            .baseline
+            .as_ref()
+            .is_some_and(|b| b.document == *document);
+        let comparison = review::compare(self.baseline_review(), same, &mut features)?;
+        let status = review::status(submission.standard, &features, &submission.unseen);
+        Ok(Review {
+            number: self
+                .reviews
+                .last()
+                .map_or(self.dropped_reviews, |r| r.number)
+                + 1,
+            revision: submission.revision,
+            reference_id: submission.reference_id.clone(),
+            standard: submission.standard,
+            cameras: submission.cameras.clone(),
+            features,
+            unseen: submission.unseen.clone(),
+            status,
+            comparison,
+            accepted: false,
+            passes: submission.passes,
+            actor: self.actor.clone(),
+            time: None,
+        })
+    }
+
+    /// Store a review of the active revision. Every cell below the standard
+    /// or its previous grade must be a located critique. Acceptance makes the
+    /// review the baseline; it is refused when a grade regressed.
+    pub fn record_review(&mut self, submission: Submission) -> Result<&Review> {
+        if submission.revision != self.revision {
+            return Err(Error::stale(submission.revision, self.revision));
+        }
+        let mut review = self.evaluate_review(&submission, self.document())?;
+        let missing = review.unlocated();
+        if let Some(first) = missing.first() {
+            return Err(Error::invalid(
+                "each grade below the standard or its previous grade needs a region, a reference fact and a next edit",
+            )
+            .with_target(first)
+            .with_details(json!({"unlocated": missing}))
+            .with_hint("add region {view, bounds_px}, reference and edit to these judgments"));
+        }
+        if submission.accept && !review.comparison.regressions.is_empty() {
+            return Err(Error::precondition(format!(
+                "the review regresses against accepted review {} and cannot replace it",
+                review.comparison.baseline.unwrap_or_default()
+            ))
+            .with_details(json!({"regressions": review.comparison.regressions}))
+            .with_hint("revert to the accepted state, or record the review without accept"));
+        }
+        review.accepted = submission.accept;
+        review.time = now();
+        let number = review.number;
+        let label = format!(
+            "review {number}: {}{}",
+            serde_json::to_value(review.status)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_owned))
+                .unwrap_or_default(),
+            if review.accepted { ", accepted" } else { "" }
+        );
+        if review.accepted {
+            self.baseline = Some(Baseline {
+                review: number,
+                revision: self.revision,
+                document: self.document().clone(),
+            });
+        }
+        self.reviews.push(review);
+        while self.reviews.len() > MAX_REVIEWS {
+            let keep = self.baseline.as_ref().map(|b| b.review);
+            let index = self
+                .reviews
+                .iter()
+                .position(|r| Some(r.number) != keep)
+                .unwrap_or(0);
+            self.reviews.remove(index);
+            self.dropped_reviews += 1;
+        }
+        self.record(EventKind::Review, self.revision, label, Vec::new());
+        Ok(self.reviews.last().expect("a review was just recorded"))
+    }
+
+    /// The latest review, when a repair pass on one of its blocked cells may
+    /// run at `expected` now: its pass budget has room and the cell is graded
+    /// below the standard or its previous grade.
+    pub fn check_pass(
+        &self,
+        expected: u64,
+        feature: &str,
+        criterion: Criterion,
+    ) -> Result<&Review> {
+        if expected != self.revision {
+            return Err(Error::stale(expected, self.revision));
+        }
+        let latest = self.reviews.last().ok_or_else(|| {
+            Error::precondition("record a review before a repair pass")
+                .with_hint("a pass answers a located critique of the latest review")
+        })?;
+        let (used, allowed) = self.pass_budget().unwrap_or_default();
+        if used >= allowed as usize {
+            return Err(Error::limit(format!(
+                "review {} allowed {allowed} repair passes and all were used",
+                latest.number
+            ))
+            .with_hint("record a review of the current revision: accept it, or revert to the accepted state"));
+        }
+        let target = format!("{feature}/{}", criterion.name());
+        match latest
+            .feature(feature)?
+            .shortfall(latest.standard, criterion)
+        {
+            Some(gap) if gap > 0 => Ok(latest),
+            _ => Err(Error::precondition(format!(
+                "{target} is not a blocked cell of review {}",
+                latest.number
+            ))
+            .with_target(target)
+            .with_hint(
+                "choose a cell graded below the standard, such as the review's first repair",
+            )),
+        }
+    }
+
+    /// Record a repair pass on the latest review. With no failed check its
+    /// changes become one new state; otherwise only the record changes.
+    pub fn record_pass(&mut self, attempt: Attempt) -> Result<&Pass> {
+        attempt.validate()?;
+        self.check(attempt.expected, &attempt.label)?;
+        let review = self
+            .check_pass(attempt.expected, &attempt.feature, attempt.criterion)?
+            .number;
+        let number = self.passes.last().map_or(self.dropped_passes, |p| p.number) + 1;
+        let operations: Vec<Operation> = attempt.changes.iter().map(Change::operation).collect();
+        let base = self.revision;
+        let revision = if attempt.failed.is_empty() {
+            let (document, scene) = self.evaluate(&attempt.changes)?;
+            self.push(
+                &attempt.label,
+                document,
+                scene,
+                EventKind::Repair,
+                operations.clone(),
+            )?;
+            Some(self.revision)
+        } else {
+            self.record(
+                EventKind::Repair,
+                base,
+                format!("rejected repair pass {number}"),
+                operations.clone(),
+            );
+            None
+        };
+        self.passes.push(Pass {
+            number,
+            review,
+            feature: attempt.feature,
+            criterion: attempt.criterion,
+            hypothesis: attempt.hypothesis,
+            operations,
+            base,
+            revision,
+            failed: attempt.failed,
+            actor: self.actor.clone(),
+            time: now(),
+        });
+        if self.passes.len() > MAX_PASSES {
+            self.passes.remove(0);
+            self.dropped_passes += 1;
+        }
+        Ok(self.passes.last().expect("a pass was just recorded"))
+    }
+
+    /// Restore the last accepted review's document as a new state.
+    pub fn revert(&mut self, expected: u64) -> Result<()> {
+        if expected != self.revision {
+            return Err(Error::stale(expected, self.revision));
+        }
+        let baseline = self.baseline.as_ref().ok_or_else(|| {
+            Error::precondition("no accepted review to revert to")
+                .with_hint("record a review with accept to set the baseline")
+        })?;
+        if baseline.document == *self.document() {
+            return Err(Error::precondition(format!(
+                "the project is already in the state of accepted review {}",
+                baseline.review
+            )));
+        }
+        let document = baseline.document.clone();
+        let label = format!("revert to review {}", baseline.review);
+        let operations = vec![Operation {
+            op: "revert".into(),
+            target: Some(format!("review {}", baseline.review)),
+            value: None,
+        }];
+        let scene = document.compile()?;
+        self.push(&label, document, scene, EventKind::Revert, operations)
+    }
 
     /// Apply `changes` to a copy of the active document and compile it,
     /// without recording anything.
@@ -484,6 +799,19 @@ impl Project {
     pub fn commit(&mut self, expected: u64, label: &str, changes: &[Change]) -> Result<()> {
         self.check(expected, label)?;
         let (document, scene) = self.evaluate(changes)?;
+        let operations = changes.iter().map(Change::operation).collect();
+        self.push(label, document, scene, EventKind::Commit, operations)
+    }
+
+    /// Make `document` the active state after the current one, discarding any redo branch.
+    fn push(
+        &mut self,
+        label: &str,
+        document: Document,
+        scene: Scene,
+        kind: EventKind,
+        operations: Vec<Operation>,
+    ) -> Result<()> {
         let number = self.next()?;
         self.states.truncate(self.cursor + 1);
         self.states.push(State {
@@ -499,8 +827,7 @@ impl Project {
         self.scene = OnceLock::from(scene);
         let base = self.revision;
         self.revision = number;
-        let operations = changes.iter().map(Change::operation).collect();
-        self.record(EventKind::Commit, base, label.to_owned(), operations);
+        self.record(kind, base, label.to_owned(), operations);
         Ok(())
     }
 
@@ -599,6 +926,11 @@ impl Project {
             journal,
             dropped_states,
             dropped_events,
+            reviews,
+            passes,
+            baseline,
+            dropped_reviews,
+            dropped_passes,
         } = serde_json::from_value(migrate(value, version)?)
             .map_err(|e| Error::document(e.to_string()))?;
         if states.is_empty()
@@ -625,6 +957,28 @@ impl Project {
         {
             return Err(Error::document("invalid project journal"));
         }
+        if reviews.len() > MAX_REVIEWS
+            || reviews.windows(2).any(|r| r[0].number >= r[1].number)
+            || passes.len() > MAX_PASSES
+            || passes.windows(2).any(|p| p[0].number >= p[1].number)
+        {
+            return Err(Error::document("invalid project reviews"));
+        }
+        for r in &reviews {
+            r.validate(revision)
+                .map_err(|e| Error::document(format!("review {}: {}", r.number, e.message)))?;
+        }
+        for p in &passes {
+            p.validate(revision)?;
+        }
+        if let Some(b) = &baseline
+            && (!reviews.iter().any(|r| r.number == b.review && r.accepted)
+                || b.revision > revision
+                || b.document.id != states[0].document.id
+                || !(1..=crate::VCL_VERSION).contains(&b.document.version))
+        {
+            return Err(Error::document("invalid review baseline"));
+        }
         // Validate inactive states on activation to bound load cost.
         let scene = OnceLock::from(states[cursor].document.compile()?);
         Ok(Self {
@@ -635,6 +989,11 @@ impl Project {
             journal,
             dropped_states,
             dropped_events,
+            reviews,
+            passes,
+            baseline,
+            dropped_reviews,
+            dropped_passes,
             actor: None,
             scene,
         })
@@ -657,6 +1016,7 @@ mod tests {
     use super::*;
 
     const V1: &str = include_str!("../../../tests/fixtures/project-v1.vre");
+    const V2: &str = include_str!("../../../tests/fixtures/project-v2.vre");
 
     #[test]
     fn format_1_projects_migrate_with_their_history_and_a_journal_entry() {
@@ -664,16 +1024,40 @@ mod tests {
         assert_eq!(project.revision(), 3);
         assert!(project.can_undo() && project.can_redo());
         assert_eq!(project.history().count(), 3);
-        let [event] = project.journal() else {
-            panic!("expected one migration event")
+        let [first, second] = project.journal() else {
+            panic!("expected one migration event per format step")
         };
-        assert_eq!(event.kind, EventKind::Migrate);
-        assert_eq!((event.revision, event.base), (3, 3));
+        assert!([first, second].iter().all(|e| e.kind == EventKind::Migrate));
+        assert_eq!((first.revision, first.base), (3, 3));
+        assert!(second.label.contains("from 2 to 3"));
         let saved: Value = serde_json::from_slice(&project.to_bytes().unwrap()).unwrap();
-        assert_eq!(saved["format_version"], 2);
+        assert_eq!(saved["format_version"], FORMAT_VERSION);
         // A migrated project reads back unchanged.
         let again = Project::from_bytes(&project.to_bytes().unwrap()).unwrap();
         assert_eq!(again.to_bytes().unwrap(), project.to_bytes().unwrap());
+    }
+
+    #[test]
+    fn format_2_projects_keep_their_journal_and_gain_an_empty_review_log() {
+        let project = Project::from_bytes(V2.as_bytes()).unwrap();
+        assert_eq!(project.revision(), 5);
+        assert!(project.can_undo() && project.can_redo());
+        let kinds: Vec<_> = project.journal().iter().map(|e| e.kind).collect();
+        use EventKind::*;
+        assert_eq!(kinds, [Migrate, Commit, Undo, Migrate]);
+        assert_eq!(project.journal()[1].actor.as_deref(), Some("fixture"));
+        assert!(project.reviews().is_empty() && project.baseline().is_none());
+        let saved: Value = serde_json::from_slice(&project.to_bytes().unwrap()).unwrap();
+        assert_eq!(saved["format_version"], 3);
+        // Empty review records are not written.
+        assert!(saved.get("reviews").is_none() && saved.get("baseline").is_none());
+        // A full journal stays within its window across the migration.
+        let mut full: Value = serde_json::from_str(V2).unwrap();
+        let event = full["journal"][1].clone();
+        full["journal"] = json!(vec![event; MAX_EVENTS]);
+        let migrated = Project::from_value(full).unwrap();
+        assert_eq!(migrated.journal().len(), MAX_EVENTS);
+        assert_eq!(migrated.dropped_events(), 1);
     }
 
     #[test]
@@ -721,7 +1105,7 @@ mod tests {
 
     #[test]
     fn unknown_or_future_formats_are_rejected_with_a_clear_code() {
-        for version in [0, 3, 99] {
+        for version in [0, 4, 99] {
             let mut value: Value = serde_json::from_str(V1).unwrap();
             value["format_version"] = json!(version);
             let error = Project::from_value(value).unwrap_err();
@@ -736,8 +1120,9 @@ mod tests {
         project.set("height", 0.3).unwrap();
         project.undo().unwrap();
         project.redo().unwrap();
-        let events = project.journal();
-        let commit = &events[1];
+        // Two migration events (format 1 to 2, then 2 to 3) precede the edits.
+        let events = &project.journal()[2..];
+        let commit = &events[0];
         assert_eq!(commit.kind, EventKind::Commit);
         assert_eq!(commit.actor.as_deref(), Some("mcp:test-client"));
         assert_eq!(commit.operations[0].op, "set");
@@ -745,9 +1130,9 @@ mod tests {
         assert_eq!(commit.operations[0].value, Some(0.3));
         assert_eq!(commit.base, 3);
         assert!(commit.time.is_some());
-        assert_eq!(events[2].kind, EventKind::Undo);
-        assert_eq!(events[2].label, "undo set height");
-        assert_eq!(events[3].kind, EventKind::Redo);
+        assert_eq!(events[1].kind, EventKind::Undo);
+        assert_eq!(events[1].label, "undo set height");
+        assert_eq!(events[2].kind, EventKind::Redo);
         // The undo window keeps 32 states and counts what it drops.
         for i in 0..40 {
             project.set("height", 0.2 + i as f32 * 0.001).unwrap();
@@ -763,5 +1148,326 @@ mod tests {
         let reread = Project::from_bytes(&project.to_bytes().unwrap()).unwrap();
         assert_eq!(reread.dropped_events(), project.dropped_events());
         assert_eq!(reread.journal(), project.journal());
+    }
+
+    mod reviews {
+        use super::*;
+        use crate::review::{
+            Criterion, Feature, Judgment, Ratings, Region, Standard, Status, Verdict,
+        };
+
+        fn judgment(grade: u8) -> Option<Judgment> {
+            Some(Judgment {
+                grade,
+                observation: format!("grade {grade} evidence"),
+                previous: None,
+                region: (grade < 3).then_some(Region {
+                    view: 0,
+                    bounds_px: [10, 10, 60, 60],
+                }),
+                reference: (grade < 3).then(|| "the reference shows a taller cap".into()),
+                edit: (grade < 3).then(|| "raise the cap".into()),
+            })
+        }
+
+        fn features(cap: u8) -> Vec<Feature> {
+            let all = |g: u8| Ratings {
+                composition: judgment(g),
+                identity: judgment(g),
+                color: judgment(g),
+                volume: judgment(g),
+                detail: judgment(g),
+            };
+            vec![
+                Feature {
+                    name: "lantern".into(),
+                    parts: vec![],
+                    defining_detail: false,
+                    ratings: all(3),
+                },
+                Feature {
+                    name: "cap".into(),
+                    parts: vec!["cap".into()],
+                    defining_detail: false,
+                    ratings: Ratings {
+                        composition: judgment(cap),
+                        ..all(3)
+                    },
+                },
+            ]
+        }
+
+        fn submission(project: &Project, cap: u8, accept: bool) -> Submission {
+            let camera = Camera {
+                width: 128,
+                height: 128,
+                ..Camera::default()
+            };
+            Submission {
+                revision: project.revision(),
+                reference_id: "lantern-sketch".into(),
+                standard: Standard::Benchmark,
+                cameras: [camera.clone(), Camera { yaw: 40., ..camera }],
+                features: features(cap),
+                unseen: vec![],
+                accept,
+                passes: 2,
+            }
+        }
+
+        fn attempt(project: &Project, value: f32, failed: &[&str]) -> Attempt {
+            Attempt {
+                expected: project.revision(),
+                label: "raise the cap".into(),
+                feature: "cap".into(),
+                criterion: Criterion::Composition,
+                hypothesis: "a taller body lifts the cap into the reference outline".into(),
+                changes: vec![Change::Set {
+                    key: "height".into(),
+                    value,
+                }],
+                failed: failed.iter().map(|f| f.to_string()).collect(),
+            }
+        }
+
+        use crate::Camera;
+
+        #[test]
+        fn accepted_reviews_set_the_baseline_and_later_ones_compare_with_it() {
+            let mut project = Project::from_bytes(V2.as_bytes()).unwrap();
+            project.set_actor("reviewer");
+            let first = project
+                .record_review(submission(&project, 2, true))
+                .unwrap()
+                .clone();
+            assert_eq!(first.number, 1);
+            assert_eq!(first.status, Status::NeedsWork);
+            assert_eq!(first.comparison.verdict, Verdict::First);
+            assert_eq!(first.actor.as_deref(), Some("reviewer"));
+            assert_eq!(project.baseline().unwrap().revision, 5);
+            assert_eq!(project.journal().last().unwrap().kind, EventKind::Review);
+            // Recording a review leaves the document and revision alone.
+            assert_eq!(project.revision(), 5);
+
+            // A pass on the blocked cell commits one state.
+            let pass = project.record_pass(attempt(&project, 0.3, &[])).unwrap();
+            assert_eq!((pass.number, pass.review, pass.revision), (1, 1, Some(6)));
+            assert_eq!(project.journal().last().unwrap().kind, EventKind::Repair);
+
+            // The next review fills previous grades from the baseline.
+            let second = project
+                .record_review(submission(&project, 3, true))
+                .unwrap()
+                .clone();
+            assert_eq!(second.comparison.verdict, Verdict::Improved);
+            assert_eq!(second.comparison.baseline, Some(1));
+            let cell = second.features[1].ratings.composition.as_ref().unwrap();
+            assert_eq!(cell.previous, Some(2));
+            assert_eq!(second.status, Status::MeetsRubric);
+            assert_eq!(project.baseline().unwrap().review, 2);
+
+            // A lower grade on a changed document regresses and blocks acceptance.
+            project.set("height", 0.32).unwrap();
+            let error = project
+                .record_review(submission(&project, 2, true))
+                .unwrap_err();
+            assert_eq!(error.code, crate::ErrorCode::Precondition);
+            assert!(error.details.unwrap()["regressions"][0]["criterion"] == "composition");
+            let third = project
+                .record_review(submission(&project, 2, false))
+                .unwrap()
+                .clone();
+            assert_eq!(third.comparison.verdict, Verdict::Regressed);
+            assert_eq!(third.status, Status::NeedsWork);
+
+            // Revert restores the accepted state as a new revision.
+            let before = project.revision();
+            project.revert(before).unwrap();
+            assert_eq!(project.revision(), before + 1);
+            assert_eq!(*project.document(), project.baseline().unwrap().document);
+            assert_eq!(project.journal().last().unwrap().kind, EventKind::Revert);
+            assert_eq!(
+                project.revert(project.revision()).unwrap_err().code,
+                crate::ErrorCode::Precondition
+            );
+            // Undo reverses the revert like any other state.
+            project.undo().unwrap();
+            assert_eq!(project.document().parameters["height"].value, 0.32);
+
+            // Everything survives a round trip.
+            let bytes = project.to_bytes().unwrap();
+            let again = Project::from_bytes(&bytes).unwrap();
+            assert_eq!(again.reviews(), project.reviews());
+            assert_eq!(again.passes(), project.passes());
+            assert_eq!(again.baseline(), project.baseline());
+            assert_eq!(again.to_bytes().unwrap(), bytes);
+        }
+
+        #[test]
+        fn rereviewing_the_accepted_document_revises_grades_without_regressing() {
+            let mut project = Project::from_bytes(V2.as_bytes()).unwrap();
+            project
+                .record_review(submission(&project, 3, true))
+                .unwrap();
+            let revised = project
+                .record_review(submission(&project, 1, true))
+                .unwrap();
+            assert_eq!(revised.comparison.verdict, Verdict::Revised);
+            assert!(revised.comparison.regressions.is_empty());
+            assert_eq!(project.baseline().unwrap().review, 2);
+        }
+
+        #[test]
+        fn low_grades_must_be_located_and_explicit_previous_grades_must_agree() {
+            let mut project = Project::from_bytes(V2.as_bytes()).unwrap();
+            let mut unlocated = submission(&project, 1, false);
+            unlocated.features[1]
+                .ratings
+                .composition
+                .as_mut()
+                .unwrap()
+                .edit = None;
+            let error = project.record_review(unlocated).unwrap_err();
+            assert_eq!(error.code, crate::ErrorCode::InvalidInput);
+            assert_eq!(error.target.as_deref(), Some("cap/composition"));
+            assert!(project.reviews().is_empty());
+
+            let mut outside = submission(&project, 1, false);
+            outside.features[1]
+                .ratings
+                .composition
+                .as_mut()
+                .unwrap()
+                .region = Some(Region {
+                view: 1,
+                bounds_px: [0, 0, 129, 10],
+            });
+            assert_eq!(
+                project.record_review(outside).unwrap_err().code,
+                crate::ErrorCode::OutOfRange
+            );
+
+            project
+                .record_review(submission(&project, 2, true))
+                .unwrap();
+            project.set("height", 0.3).unwrap();
+            let mut wrong = submission(&project, 2, false);
+            wrong.features[1]
+                .ratings
+                .composition
+                .as_mut()
+                .unwrap()
+                .previous = Some(3);
+            let error = project.record_review(wrong).unwrap_err();
+            assert_eq!(error.target.as_deref(), Some("cap/composition"));
+            let stale = submission(&project, 2, false);
+            project.set("height", 0.31).unwrap();
+            assert_eq!(
+                project.record_review(stale).unwrap_err().code,
+                crate::ErrorCode::StaleRevision
+            );
+        }
+
+        #[test]
+        fn passes_answer_blocked_cells_within_the_budget_of_the_latest_review() {
+            let mut project = Project::from_bytes(V2.as_bytes()).unwrap();
+            assert_eq!(
+                project
+                    .record_pass(attempt(&project, 0.3, &[]))
+                    .unwrap_err()
+                    .code,
+                crate::ErrorCode::Precondition
+            );
+            project
+                .record_review(submission(&project, 2, true))
+                .unwrap();
+            // Only blocked cells can be addressed.
+            let mut passing = attempt(&project, 0.3, &[]);
+            passing.criterion = Criterion::Color;
+            assert_eq!(
+                project.record_pass(passing).unwrap_err().code,
+                crate::ErrorCode::Precondition
+            );
+            // At most two changes.
+            let mut large = attempt(&project, 0.3, &[]);
+            large.changes = vec![large.changes[0].clone(); 3];
+            assert_eq!(
+                project.record_pass(large).unwrap_err().code,
+                crate::ErrorCode::OutOfRange
+            );
+            // A failed check records the attempt and changes nothing.
+            let revision = project.revision();
+            let document = project.document().clone();
+            let rejected = project
+                .record_pass(attempt(&project, 0.3, &["protected"]))
+                .unwrap()
+                .clone();
+            assert_eq!(rejected.revision, None);
+            assert_eq!(rejected.failed, ["protected"]);
+            assert_eq!(project.revision(), revision);
+            assert_eq!(*project.document(), document);
+            assert_eq!(
+                project.journal().last().unwrap().label,
+                "rejected repair pass 1"
+            );
+            project.record_pass(attempt(&project, 0.3, &[])).unwrap();
+            assert_eq!(project.pass_budget(), Some((2, 2)));
+            let error = project
+                .record_pass(attempt(&project, 0.31, &[]))
+                .unwrap_err();
+            assert_eq!(error.code, crate::ErrorCode::LimitExceeded);
+            // A new review opens a new budget.
+            project
+                .record_review(submission(&project, 2, false))
+                .unwrap();
+            assert_eq!(project.pass_budget(), Some((0, 2)));
+        }
+
+        #[test]
+        fn the_review_window_keeps_the_baseline() {
+            let mut project = Project::from_bytes(V2.as_bytes()).unwrap();
+            project
+                .record_review(submission(&project, 2, true))
+                .unwrap();
+            for _ in 0..MAX_REVIEWS + 3 {
+                project
+                    .record_review(submission(&project, 2, false))
+                    .unwrap();
+            }
+            assert_eq!(project.reviews().len(), MAX_REVIEWS);
+            assert_eq!(project.reviews()[0].number, 1);
+            assert_eq!(project.baseline_review().unwrap().number, 1);
+            assert_eq!(project.dropped_reviews(), 4);
+            assert_eq!(
+                project.reviews().last().unwrap().number,
+                MAX_REVIEWS as u64 + 4
+            );
+            let again = Project::from_bytes(&project.to_bytes().unwrap()).unwrap();
+            assert_eq!(again.reviews().len(), MAX_REVIEWS);
+        }
+
+        #[test]
+        fn corrupt_review_records_are_rejected_on_load() {
+            let mut project = Project::from_bytes(V2.as_bytes()).unwrap();
+            project
+                .record_review(submission(&project, 2, true))
+                .unwrap();
+            let saved: Value = serde_json::from_slice(&project.to_bytes().unwrap()).unwrap();
+            let mut bad = saved.clone();
+            bad["reviews"][0]["features"][1]["ratings"]["composition"]["grade"] = json!(7);
+            assert_eq!(
+                Project::from_value(bad).unwrap_err().code,
+                crate::ErrorCode::InvalidDocument
+            );
+            let mut orphan = saved.clone();
+            orphan["baseline"]["review"] = json!(9);
+            assert_eq!(
+                Project::from_value(orphan).unwrap_err().code,
+                crate::ErrorCode::InvalidDocument
+            );
+            let mut future = saved;
+            future["reviews"][0]["revision"] = json!(99);
+            assert!(Project::from_value(future).is_err());
+        }
     }
 }

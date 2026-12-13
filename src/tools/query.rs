@@ -170,6 +170,32 @@ fn twenty() -> usize {
     20
 }
 
+/// Arguments of `reviews`.
+#[derive(Clone, Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReviewsQuery {
+    /// Return this stored review in full, with its fixed cameras, grades and
+    /// located critiques, and the passes that answered it.
+    #[serde(default)]
+    pub number: Option<u64>,
+    /// Number of latest reviews and passes to list, 1..=32. Default 8.
+    #[serde(default = "eight")]
+    pub limit: usize,
+}
+
+fn eight() -> usize {
+    8
+}
+
+impl Default for ReviewsQuery {
+    fn default() -> Self {
+        Self {
+            number: None,
+            limit: eight(),
+        }
+    }
+}
+
 impl Default for HistoryQuery {
     fn default() -> Self {
         Self { limit: twenty() }
@@ -483,6 +509,73 @@ pub fn history(project: &Project, query: &HistoryQuery) -> Result<Value> {
         "journal": shown,
         "journal_total": journal.len(),
         "dropped_events": project.dropped_events(),
+    }))
+}
+
+/// Stored reviews, repair passes and the accepted baseline.
+pub fn reviews(project: &Project, query: &ReviewsQuery) -> Result<Value> {
+    if !(1..=32).contains(&query.limit) {
+        return Err(Error::range("limit must be 1..=32").with_target("limit"));
+    }
+    let pass = |p: &vre_core::review::Pass| {
+        json!({"number":p.number,"review":p.review,"feature":p.feature,"criterion":p.criterion,
+            "hypothesis":p.hypothesis,"operations":p.operations,"base":p.base,
+            "revision":p.revision,"failed":p.failed,"actor":p.actor,"time":p.time})
+    };
+    if let Some(number) = query.number {
+        let review = project
+            .reviews()
+            .iter()
+            .find(|r| r.number == number)
+            .ok_or_else(|| Error::not_found("review", &number.to_string()))?;
+        let passes: Vec<_> = project
+            .passes()
+            .iter()
+            .filter(|p| p.review == number)
+            .map(pass)
+            .collect();
+        return Ok(json!({"review": review, "passes": passes}));
+    }
+    let latest = |n: usize| n.saturating_sub(query.limit);
+    let reviews: Vec<_> = project.reviews()[latest(project.reviews().len())..]
+        .iter()
+        .map(|r| {
+            let blocked = r
+                .features
+                .iter()
+                .flat_map(|f| {
+                    vre_core::review::Criterion::ALL
+                        .iter()
+                        .filter(|&&c| f.shortfall(r.standard, c).is_some_and(|gap| gap > 0))
+                })
+                .count();
+            json!({"number":r.number,"revision":r.revision,"reference_id":r.reference_id,
+                "status":r.status,"verdict":r.comparison.verdict,"accepted":r.accepted,
+                "blocked_cells":blocked,"unseen":r.unseen,
+                "regressions":r.comparison.regressions.len(),
+                "improvements":r.comparison.improvements.len(),
+                "passes_allowed":r.passes,"actor":r.actor,"time":r.time})
+        })
+        .collect();
+    let passes: Vec<_> = project.passes()[latest(project.passes().len())..]
+        .iter()
+        .map(pass)
+        .collect();
+    Ok(json!({
+        "revision": project.revision(),
+        "baseline": project.baseline().map(|b| json!({
+            "review": b.review, "revision": b.revision,
+            "current": b.document == *project.document()
+        })),
+        "budget": project.reviews().last().zip(project.pass_budget()).map(|(r, (used, allowed))| {
+            json!({"review": r.number, "used": used, "allowed": allowed})
+        }),
+        "reviews": reviews,
+        "reviews_total": project.reviews().len(),
+        "dropped_reviews": project.dropped_reviews(),
+        "passes": passes,
+        "passes_total": project.passes().len(),
+        "dropped_passes": project.dropped_passes(),
     }))
 }
 

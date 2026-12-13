@@ -1,0 +1,10 @@
+{
+  "edit": {
+    "revision": 0,
+    "label": "Raise the lintel",
+    "changes": [{"op": "set", "key": "lintel", "value": 0.44}]
+  },
+  "feature": "Keystone",
+  "criterion": "identity",
+  "hypothesis": "The keystone is sized from the lintel height, so a taller lintel enlarges it without moving the piers."
+}

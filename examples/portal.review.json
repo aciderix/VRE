@@ -1,0 +1,55 @@
+{
+  "accept": true,
+  "passes": 3,
+  "assessment": {
+    "revision": 0,
+    "reference_id": "portal-brief",
+    "standard": "delivery",
+    "cameras": [
+      {"width": 384, "height": 384, "mode": "shaded"},
+      {"width": 384, "height": 384, "mode": "clay", "yaw": 35, "pitch": 12}
+    ],
+    "features": [
+      {
+        "name": "Portal",
+        "parts": [],
+        "ratings": {
+          "composition": {"grade": 3, "observation": "An upright passage about 1.8 times as tall as it is wide. The lintel caps both piers without a gap in either view."},
+          "identity": {"grade": 2, "observation": "Reads as a stone doorway, although the keystone is hard to name at this size."},
+          "color": {"grade": 2, "observation": "Pale stone throughout. The dark keystone is the only accent in the shaded view."},
+          "volume": {"grade": 2, "observation": "The three-quarter view shows solid piers through the wall depth. The lintel projects 2 cm beyond both wall faces."},
+          "detail": {"grade": 2, "observation": "Plain faces with grain only, which suits a plain doorway."}
+        }
+      },
+      {
+        "name": "Keystone",
+        "parts": ["keystone"],
+        "defining_detail": true,
+        "ratings": {
+          "composition": {"grade": 2, "observation": "Centred on the lintel in both views."},
+          "identity": {
+            "grade": 1,
+            "observation": "In the front view the keystone is a 33 by 30 pixel plate covering two thirds of the lintel's height. It reads as a label pinned to the face, not as a stone of the lintel.",
+            "region": {"view": 0, "bounds_px": [168, 20, 216, 64]},
+            "reference": "The brief asks for a lintel, piers and keystone that follow the opening: the keystone is the lintel's central stone.",
+            "edit": "Raise the lintel to 0.44 m. The keystone is sized from the lintel height and grows with it."
+          },
+          "color": {"grade": 2, "observation": "Dark stone separates it from the lintel under the studio key."},
+          "volume": {"grade": 2, "observation": "It stands 3 cm proud of the lintel face in the three-quarter view."},
+          "detail": {"grade": 2, "observation": "A clean tapered outline without carving."}
+        }
+      },
+      {
+        "name": "Piers",
+        "parts": ["west_pier", "east_pier"],
+        "ratings": {
+          "composition": {"grade": 3, "observation": "Equal, vertical and aligned under the lintel ends."},
+          "identity": {"grade": 3, "observation": "Two load-bearing piers."},
+          "color": {"grade": 3, "observation": "The same stone as the lintel."},
+          "volume": {"grade": 3, "observation": "Full wall depth in the three-quarter view."},
+          "detail": {"grade": 3, "observation": "Plain faces suit the brief."}
+        }
+      }
+    ]
+  }
+}

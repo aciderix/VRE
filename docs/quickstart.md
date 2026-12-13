@@ -143,6 +143,9 @@ Branch on `code`: `invalid_input`, `invalid_document`, `not_found`, `already_exi
 | `compare PROJECT REFERENCE.png SETTINGS.json [SHEET.png]` | [Compare a registered reference](refinement.md), test proposed changes and protect approved regions. |
 | `clearance PROJECT SETTINGS.json` | Measure the nearest surface points of two named mesh parts in metres. |
 | `assess PROJECT ASSESSMENT.json` | Check an agent or artist's five-criterion critique in two views. |
+| `review PROJECT REVIEW.json` | [Store a located critique](review-loop.md) with the project and compare it with the accepted review. |
+| `repair PROJECT PASS.json` | Try one hypothesis with one or two changes on a blocked cell of the latest review. It commits only if its checks pass. |
+| `reviews PROJECT [QUERY]` · `revert PROJECT` | List stored reviews and passes · restore the accepted review's state as a new revision. |
 | `fit PROJECT examples/fit.json` | A coarse-to-fine search for the jewel radius, with silhouette overlap before and after. Put the returned changes in a revisioned edit. |
 | `explore PROJECT examples/search.json` | Up to eight independent parameter variants at fixed cameras. Review the [comparison metrics](review.md) before selecting a candidate. |
 | `lod PROJECT light.vre 0.4` | A separate project with reduced tessellation. The ratio is a target. Explicit surfaces, controls and repetition counts remain intact. |
@@ -167,7 +170,7 @@ The [fixture](../examples/reconstruction.json) supplies labeled masks, optical-a
 
 Run `target/debug/vre mcp PROJECT [OUTPUT.glb]` as a child process using MCP over stdio. The host chooses both paths; tool arguments never contain paths. A missing project can be initialized with the `create` tool. An existing project opens on the first query. Supplying the export path enables `export_glb`. The process accepts one JSON-RPC message per line, up to 8 MiB. Requests are synchronous.
 
-The server returns short workflow instructions at initialization and marks each tool with MCP hints: read-only, destructive or idempotent. Begin with `summary`, which lists the declared parameters. Read only what you need: `inspect` and `critique` return bounded summaries; ask `detail` `parts` with `offset` and `limit` for pages and `full` only when necessary. `source` returns selected VCL nodes, materials, recipes and derived quantities with a page of the outline; fetch a node before replacing it with `put`. `affects` tells which derived quantities and parts a control reaches before you preview a change. Preview an edit, then call `render` with that edit in `preview` to see an uncommitted PNG. Apply at the same revision. After `stale_revision` read the summary and plan again; after `busy` or `conflict`, retry. `history` shows the retained states and the journal.
+The server returns short workflow instructions at initialization and marks each tool with MCP hints: read-only, destructive or idempotent. Begin with `summary`, which lists the declared parameters. Read only what you need: `inspect` and `critique` return bounded summaries; ask `detail` `parts` with `offset` and `limit` for pages and `full` only when necessary. `source` returns selected VCL nodes, materials, recipes and derived quantities with a page of the outline; fetch a node before replacing it with `put`. `affects` tells which derived quantities and parts a control reaches before you preview a change. Preview an edit, then call `render` with that edit in `preview` to see an uncommitted PNG. Apply at the same revision. After `stale_revision` read the summary and plan again; after `busy` or `conflict`, retry. `history` shows the retained states and the journal. To close the [review loop](review-loop.md), `review` stores a located critique, `repair` tries a bounded correction, and `revert` restores the accepted state after a regression.
 
 | Resource | Content |
 |---|---|
@@ -178,7 +181,7 @@ The server returns short workflow instructions at initialization and marks each 
 
 The journal attributes MCP edits to `mcp:CLIENT/VERSION` from the client's `clientInfo`, CLI edits to `VRE_ACTOR` or `cli`, and Studio edits to `studio`. On the largest example every default response stays under 16 KiB. `vre call PROJECT TOOL ARGUMENTS` runs the same tools from a shell, and a test checks that both surfaces return the same data.
 
-The [Python smoke test](../scripts/mcp_smoke.py) drives the server with the official SDK on disposable paths: discovery, hints, resources, creation, registration, preview, picking, comparison, assessment, structured errors, undo, redo, attribution and export. CI runs it on every push.
+The [Python smoke test](../scripts/mcp_smoke.py) drives the server with the official SDK on disposable paths: discovery, hints including those of the review tools, resources, creation, registration, preview, picking, comparison, assessment, structured errors, undo, redo, attribution and export. CI runs it on every push.
 
 ```sh
 python3 -m venv /tmp/vre-client

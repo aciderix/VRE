@@ -72,7 +72,7 @@ The diagram represents logical boundaries, not a requirement to split every box 
 
 The Cargo workspace declares Rust 2024 with a minimum Rust version of 1.89. The initial dependency direction is from the application to `vre-core`.
 
-- **`vre-core`** owns the editable project, VCL declarations, declared parameters, geometry and semantic scene, the structured error type and project storage: locking, atomic replacement, format migrations and the journal. It can compile a document without a graphics window, a transport or a model runtime.
+- **`vre-core`** owns the editable project, VCL declarations, declared parameters, geometry and semantic scene, view cameras, stored reviews and repair passes, the structured error type and project storage: locking, atomic replacement, format migrations and the journal. It can compile a document without a graphics window, a transport or a model runtime.
 - **`vre`** consumes the compiled scene for deterministic CPU inspection, diagnostic images and static GLB delivery. `vre::tools` owns the agent-facing catalog, schemas, behaviour hints and bounded responses; the MCP server and the CLI `call` command are thin adapters over it. The optional Studio build is a separate presentation surface.
 
 [ADR 0006](decisions/0006-reliable-foundations-for-agents.md) records these foundations.
@@ -244,7 +244,7 @@ All important edits should be represented as typed operations. An operation shou
 - result summary and diagnostics;
 - undo/compensation strategy.
 
-Operations should create a history record. The system should support undo, redo, branchable revisions, diffs, and replay for the subset of operations that can be made deterministic. The prototype keeps 32 snapshot states for undo and an append-only journal of 256 events that records each commit, undo and redo with its base revision, operations, actor and time. Branches and replay remain to be built.
+Operations should create a history record. The system should support undo, redo, branchable revisions, diffs, and replay for the subset of operations that can be made deterministic. The prototype keeps 32 snapshot states for undo and an append-only journal of 256 events that records each commit, undo, redo, review, repair pass and revert with its base revision, operations, actor and time. Recording a review or a rejected pass adds an event without a new revision. Branches and replay remain to be built.
 
 Long-running jobs belong in a task graph with dependency tracking, progress, cancellation, and resumable checkpoints where practical.
 
@@ -303,7 +303,7 @@ Requirements:
 - enough metadata to reproduce key pipeline steps;
 - external references can be copied into the project or remain linked with clear status.
 
-The prototype stores one JSON file per project in format 2 and migrates format 1 on load. Writers hold an advisory lock on a sidecar `.NAME.vre-lock` file while they read, change and replace the project; editors that keep a project open detect outside changes by fingerprint. See [ADR 0006](decisions/0006-reliable-foundations-for-agents.md).
+The prototype stores one JSON file per project in format 3 and migrates formats 1 and 2 on load. Format 3 adds [stored reviews, repair passes and the accepted baseline](decisions/0009-stored-reviews-and-repair-passes.md). Writers hold an advisory lock on a sidecar `.NAME.vre-lock` file while they read, change and replace the project; editors that keep a project open detect outside changes by fingerprint. See [ADR 0006](decisions/0006-reliable-foundations-for-agents.md).
 
 The project format must be owned by VRE. glTF/GLB is a delivery/interchange target, not a substitute for the richer editable project model. glTF's role as a scene, mesh, material, and animation delivery format makes it a sensible first export target.
 

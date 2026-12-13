@@ -1,57 +1,20 @@
 //! An auditable critique supplied by the reviewing agent or artist.
 //! Pixel counts can disprove visibility, never assign an artistic grade.
+//!
+//! `assess` checks a critique without writing. `record` stores it with the
+//! project, where the last accepted review becomes the baseline that later
+//! reviews and repair passes are compared with.
 use crate::{
     Edit,
     render::{self, Camera, Mode},
 };
-use glam::Vec3;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
-use vre_core::{Project, Result, err};
-
-#[derive(Clone, Copy, Debug, Deserialize, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Standard {
-    Delivery,
-    Benchmark,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Judgment {
-    #[schemars(range(min = 0, max = 3))]
-    pub grade: u8,
-    /// Visible evidence in the nominated views, or a specific remaining defect.
-    pub observation: String,
-    /// Optional grade in the last accepted review of this same feature.
-    #[serde(default)]
-    pub previous: Option<u8>,
-}
-
-#[derive(Clone, Default, Debug, Deserialize, Serialize, JsonSchema)]
-#[serde(default, deny_unknown_fields)]
-pub struct Ratings {
-    pub composition: Option<Judgment>,
-    pub identity: Option<Judgment>,
-    pub color: Option<Judgment>,
-    pub volume: Option<Judgment>,
-    pub detail: Option<Judgment>,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Feature {
-    pub name: String,
-    /// Empty only for the first, whole-object review. Otherwise use actual mesh IDs.
-    pub parts: Vec<String>,
-    /// A defining motif is as important as the silhouette in benchmark mode.
-    #[serde(default)]
-    pub defining_detail: bool,
-    #[serde(default)]
-    pub ratings: Ratings,
-}
+use std::collections::BTreeMap;
+pub use vre_core::review::{Criterion, Feature, Judgment, Ratings, Region, Standard};
+use vre_core::review::{Review, Status, Submission};
+use vre_core::{Document, Error, Project, Result, Scene};
 
 #[derive(Clone, Debug, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -67,63 +30,104 @@ pub struct Assessment {
     pub preview: Option<Edit>,
 }
 
-pub(crate) fn direction(camera: &Camera) -> Vec3 {
-    let (s, c) = camera.yaw.to_radians().sin_cos();
-    let (sp, cp) = camera.pitch.to_radians().sin_cos();
-    Vec3::new(s * cp, sp, c * cp)
+/// Arguments of the `review` tool: a critique to store with the project.
+#[derive(Clone, Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Record {
+    /// The critique of the current revision, exactly as accepted by assess,
+    /// without preview.
+    pub assessment: Assessment,
+    /// Make this review the baseline that later reviews and repair passes are
+    /// compared with and that revert restores. Refused when a grade regressed.
+    #[serde(default)]
+    pub accept: bool,
+    /// Repair passes allowed before the next review, 1..=8. Default 3.
+    #[serde(default = "three")]
+    pub passes: u8,
 }
 
-fn text_ok(text: &str, max: usize) -> bool {
-    !text.trim().is_empty() && text.len() <= max
+fn three() -> u8 {
+    3
 }
 
-/// Check every feature and criterion independently. The selected priority is
-/// the largest grade shortfall, then the input feature and criterion order.
-pub fn assess(project: &Project, spec: &Assessment) -> Result<Value> {
-    if project.revision() != spec.revision {
-        return Err(vre_core::Error::stale(spec.revision, project.revision()));
-    }
-    if !text_ok(&spec.reference_id, 256) || !(1..=16).contains(&spec.features.len()) {
-        return Err("provide a reference ID (1..256 bytes) and 1..16 features".into());
-    }
-    let [a, b] = &spec.cameras;
-    if direction(a).dot(direction(b)) > 15f32.to_radians().cos() + 1e-6 {
-        return Err("choose a second view at least 15 degrees from the first".into());
-    }
-    let scene = match &spec.preview {
-        Some(edit) => edit.preview(project)?,
-        None => project.scene()?,
-    };
-    let mut names = BTreeSet::new();
-    let mut targets = Vec::new();
-    for (i, f) in spec.features.iter().enumerate() {
-        if !text_ok(&f.name, 80)
-            || !names.insert(&f.name)
-            || f.parts.len() > 32
-            || f.parts.is_empty() != (i == 0)
-        {
-            return Err("unique feature names up to 80 bytes required, first covers entire scene, others need 1..32 mesh IDs".into());
+const PROMPTS: [&str; 5] = [
+    "Compare the outline, landmark proportions and negative spaces in a locked camera.",
+    "Isolate the defining parts and measure their actual connections with clearance.",
+    "Compare focal color regions under the same key light before changing the palette.",
+    "Check thickness, occlusion and support from the second angle in clay.",
+    "Correct one representative motif and inspect its spacing at delivery size.",
+];
+
+fn prompt(criterion: Criterion) -> &'static str {
+    PROMPTS[Criterion::ALL
+        .iter()
+        .position(|&c| c == criterion)
+        .unwrap_or_default()]
+}
+
+/// Visible part IDs and pixel counts in a region, largest first.
+type RegionParts = Vec<(String, usize)>;
+
+/// What the renderer measured in the two views of a critique.
+struct Measured {
+    /// The cameras with framing fixed and the requested mode.
+    views: [Camera; 2],
+    /// Part index at each pixel in row-major order, `u32::MAX` for background.
+    owners: [Vec<u32>; 2],
+    /// Mesh parts of each feature as scene indices. Empty for the whole object.
+    targets: Vec<Vec<usize>>,
+    /// Visible pixels of each feature in each view.
+    coverage: Vec<[usize; 2]>,
+    /// Features the views do not show well enough to judge.
+    unseen: Vec<String>,
+    /// Visibility blockers, ready to report.
+    blockers: Vec<Value>,
+}
+
+impl Measured {
+    /// Visible pixels inside a region, by part, largest first.
+    fn region(&self, scene: &Scene, region: &Region) -> RegionParts {
+        let view = region.view as usize;
+        let width = self.views[view].width as usize;
+        let [left, top, right, bottom] = region.bounds_px.map(|v| v as usize);
+        let mut counts = BTreeMap::<usize, usize>::new();
+        for y in top..bottom {
+            for &owner in &self.owners[view][y * width + left..y * width + right] {
+                if owner != u32::MAX {
+                    *counts.entry(owner as usize).or_default() += 1;
+                }
+            }
         }
-        let mut ids = BTreeSet::new();
+        let mut parts: Vec<_> = counts
+            .into_iter()
+            .map(|(i, n)| (scene.parts[i].id.clone(), n))
+            .collect();
+        parts.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        parts
+    }
+}
+
+/// Render both views as part IDs and check that every feature is visible.
+fn measure(scene: &Scene, cameras: &[Camera; 2], features: &[Feature]) -> Result<Measured> {
+    let mut targets = Vec::new();
+    for f in features {
+        let mut ids = Vec::new();
         for id in &f.parts {
-            let Some(j) = scene
+            let index = scene
                 .parts
                 .iter()
                 .position(|p| &p.id == id && p.mesh.is_some())
-            else {
-                return Err(vre_core::Error::not_found("mesh part", id));
-            };
-            if !ids.insert(j) {
-                return Err(err!("duplicate feature target {id}"));
-            }
+                .ok_or_else(|| Error::not_found("mesh part", id))?;
+            ids.push(index);
         }
         targets.push(ids);
     }
     let mut views = Vec::new();
+    let mut owners = Vec::new();
     let mut counts = Vec::new();
-    for camera in &spec.cameras {
+    for camera in cameras {
         let frame = render::render(
-            &scene,
+            scene,
             &Camera {
                 mode: Mode::Ids,
                 ..camera.clone()
@@ -133,17 +137,23 @@ pub fn assess(project: &Project, spec: &Assessment) -> Result<Value> {
         fixed.mode = camera.mode;
         views.push(fixed);
         let mut pixels = vec![0usize; scene.parts.len()];
-        for i in frame.owners().flatten() {
-            pixels[i] += 1
-        }
+        let map: Vec<u32> = frame
+            .owners()
+            .map(|owner| match owner {
+                Some(i) => {
+                    pixels[i] += 1;
+                    i as u32
+                }
+                None => u32::MAX,
+            })
+            .collect();
+        owners.push(map);
         counts.push(pixels);
     }
-
-    let mut rows = Vec::new();
+    let mut coverage = Vec::new();
+    let mut unseen = Vec::new();
     let mut blockers = Vec::new();
-    let mut repairs = Vec::new();
-    let mut pending = 0;
-    for (i, (feature, ids)) in spec.features.iter().zip(targets).enumerate() {
+    for (i, (feature, ids)) in features.iter().zip(&targets).enumerate() {
         let per_view = |k: usize| -> usize {
             if i == 0 {
                 counts[k].iter().sum()
@@ -151,94 +161,258 @@ pub fn assess(project: &Project, spec: &Assessment) -> Result<Value> {
                 ids.iter().map(|j| counts[k][*j]).sum()
             }
         };
-        let coverage = [per_view(0), per_view(1)];
-        let unseen: Vec<_> = ids
+        let pixels = [per_view(0), per_view(1)];
+        let hidden: Vec<_> = ids
             .iter()
             .filter(|&&j| counts[0][j] + counts[1][j] == 0)
             .map(|&j| &scene.parts[j].id)
             .collect();
-        if !unseen.is_empty() || coverage == [0, 0] || (i == 0 && coverage.contains(&0)) {
-            blockers.push(json!({"feature":feature.name,"reason":"insufficient_visibility","unseen":unseen,"action":"Choose a view that exposes the feature."}));
+        if !hidden.is_empty() || pixels == [0, 0] || (i == 0 && pixels.contains(&0)) {
+            unseen.push(feature.name.clone());
+            blockers.push(
+                json!({"feature":feature.name,"reason":"insufficient_visibility",
+                "unseen":hidden,"action":"Choose a view that exposes the feature."}),
+            );
         }
-        let r = &feature.ratings;
-        let mut cells = Vec::new();
-        for (criterion, judgment, repair) in [
-            (
-                "composition",
-                &r.composition,
-                "Compare the outline, landmark proportions and negative spaces in a locked camera.",
-            ),
-            (
-                "identity",
-                &r.identity,
-                "Isolate the defining parts and measure their actual connections with clearance.",
-            ),
-            (
-                "color",
-                &r.color,
-                "Compare focal color regions under the same key light before changing the palette.",
-            ),
-            (
-                "volume",
-                &r.volume,
-                "Check thickness, occlusion and support from the second angle in clay.",
-            ),
-            (
-                "detail",
-                &r.detail,
-                "Correct one representative motif and inspect its spacing at delivery size.",
-            ),
-        ] {
-            let required = match spec.standard {
-                Standard::Delivery => 2,
-                Standard::Benchmark if criterion == "detail" && !feature.defining_detail => 2,
-                Standard::Benchmark => 3,
-            };
-            let Some(j) = judgment else {
-                pending += 1;
-                cells.push(json!({"criterion":criterion,"required":required,"status":"unreviewed","prompt":repair}));
+        coverage.push(pixels);
+    }
+    let [a, b] = <[Camera; 2]>::try_from(views).map_err(|_| Error::internal("two views"))?;
+    let [oa, ob] = <[Vec<u32>; 2]>::try_from(owners).map_err(|_| Error::internal("two views"))?;
+    Ok(Measured {
+        views: [a, b],
+        owners: [oa, ob],
+        targets,
+        coverage,
+        unseen,
+        blockers,
+    })
+}
+
+/// A region must show the feature it criticizes. Returns, per feature and
+/// criterion, the parts visible in each located region.
+fn check_regions(
+    scene: &Scene,
+    measured: &Measured,
+    features: &[Feature],
+) -> Result<BTreeMap<(usize, Criterion), RegionParts>> {
+    let mut found = BTreeMap::new();
+    for (i, feature) in features.iter().enumerate() {
+        for criterion in Criterion::ALL {
+            let Some(region) = feature
+                .ratings
+                .get(criterion)
+                .and_then(|j| j.region.as_ref())
+            else {
                 continue;
             };
-            if j.grade > 3 || j.previous.is_some_and(|g| g > 3) || !text_ok(&j.observation, 1024) {
-                return Err(err!(
-                    "{} / {criterion}: grades must be 0..3 with an observation of 1..1024 bytes",
-                    feature.name
+            let parts = measured.region(scene, region);
+            let shows = |(id, _): &(String, usize)| {
+                i == 0
+                    || measured.targets[i]
+                        .iter()
+                        .any(|&j| scene.parts[j].id == *id)
+            };
+            if !parts.iter().any(shows) {
+                return Err(Error::invalid(format!(
+                    "the region in view {} shows none of {}'s parts",
+                    region.view, feature.name
+                ))
+                .with_target(format!("{}/{}", feature.name, criterion.name()))
+                .with_details(json!({"visible": parts.iter().take(4).collect::<Vec<_>>()}))
+                .with_hint(
+                    "render the review camera with mode ids and draw the bounds around the feature",
                 ));
             }
+            found.insert((i, criterion), parts);
+        }
+    }
+    Ok(found)
+}
+
+fn submission(spec: &Assessment, cameras: [Camera; 2], unseen: Vec<String>) -> Submission {
+    Submission {
+        revision: spec.revision,
+        reference_id: spec.reference_id.clone(),
+        standard: spec.standard,
+        cameras,
+        features: spec.features.clone(),
+        unseen,
+        accept: false,
+        passes: three(),
+    }
+}
+
+/// Check every feature and criterion independently against the standard and
+/// the project's accepted review. The selected priority is the largest grade
+/// shortfall, then the input feature and criterion order.
+pub fn assess(project: &Project, spec: &Assessment) -> Result<Value> {
+    if project.revision() != spec.revision {
+        return Err(Error::stale(spec.revision, project.revision()));
+    }
+    submission(spec, spec.cameras.clone(), Vec::new()).validate()?;
+    let (document, scene): (Document, Scene) = match &spec.preview {
+        Some(edit) => {
+            project.check(edit.revision, &edit.label)?;
+            project.evaluate(&edit.changes)?
+        }
+        None => (project.document().clone(), project.scene()?),
+    };
+    let measured = measure(&scene, &spec.cameras, &spec.features)?;
+    let regions = check_regions(&scene, &measured, &spec.features)?;
+    let review = project.evaluate_review(
+        &submission(spec, measured.views.clone(), measured.unseen.clone()),
+        &document,
+    )?;
+    let mut report = describe(&review, &measured, &regions);
+    report["asset"] = json!(scene.id);
+    report["preview"] = json!(spec.preview.is_some());
+    report["baseline"] = json!(project.baseline().map(|b| json!({
+        "review": b.review, "revision": b.revision, "same_document": b.document == document
+    })));
+    Ok(report)
+}
+
+/// The full report shared by assess and review.
+fn describe(
+    review: &Review,
+    measured: &Measured,
+    regions: &BTreeMap<(usize, Criterion), RegionParts>,
+) -> Value {
+    let mut rows = Vec::new();
+    let mut blockers = measured.blockers.clone();
+    let mut repairs = Vec::new();
+    let mut pending = 0;
+    for (i, feature) in review.features.iter().enumerate() {
+        let mut cells = Vec::new();
+        for criterion in Criterion::ALL {
+            let name = criterion.name();
+            let required = review.standard.required(criterion, feature.defining_detail);
+            let (Some(j), Some(shortfall)) = (
+                feature.ratings.get(criterion),
+                feature.shortfall(review.standard, criterion),
+            ) else {
+                pending += 1;
+                cells.push(
+                    json!({"criterion":name,"required":required,"status":"unreviewed",
+                    "prompt":prompt(criterion)}),
+                );
+                continue;
+            };
             let regressed = j.previous.is_some_and(|g| j.grade < g);
-            let shortfall = required
-                .max(j.previous.unwrap_or(0))
-                .saturating_sub(j.grade);
             if shortfall > 0 {
-                let item = json!({"feature":feature.name,"parts":feature.parts,"criterion":criterion,
-                    "grade":j.grade,"required":required,"regressed":regressed,"observation":j.observation,"action":repair});
+                let mut item = json!({"feature":feature.name,"parts":feature.parts,"criterion":name,
+                    "grade":j.grade,"required":required,"regressed":regressed,
+                    "observation":j.observation,"action":prompt(criterion),"located":j.located()});
+                if let Some(region) = &j.region {
+                    item["region"] = json!(region);
+                    item["parts_in_region"] = json!(
+                        regions
+                            .get(&(i, criterion))
+                            .map(|p| p.iter().take(4).collect::<Vec<_>>())
+                    );
+                }
+                for (key, text) in [("reference", &j.reference), ("edit", &j.edit)] {
+                    if let Some(text) = text {
+                        item[key] = json!(text);
+                    }
+                }
                 blockers.push(item.clone());
                 repairs.push((shortfall, item));
             }
-            cells.push(json!({"criterion":criterion,"required":required,"rating":j,
+            cells.push(json!({"criterion":name,"required":required,"rating":j,
                 "regressed":regressed,"status":if shortfall>0{"blocked"}else{"pass"}}));
         }
-        rows.push(json!({"feature":feature.name,"parts":feature.parts,"visible_pixels":coverage,"criteria":cells}));
+        rows.push(json!({"feature":feature.name,"parts":feature.parts,
+            "visible_pixels":measured.coverage[i],"criteria":cells}));
     }
+    // Stable: equal shortfalls keep feature and criterion order.
     repairs.sort_by_key(|(gap, _)| std::cmp::Reverse(*gap));
-    let status = if !blockers.is_empty() {
-        "needs_work"
-    } else if pending > 0 {
-        "incomplete"
-    } else {
-        "meets_rubric"
-    };
-    Ok(
-        json!({"status":status,"revision":spec.revision,"asset":scene.id,"reference_id":spec.reference_id,
-        "standard":spec.standard,"preview":spec.preview.is_some(),"views":views,"features":rows,
+    json!({"status":review.status,"revision":review.revision,"reference_id":review.reference_id,
+        "standard":review.standard,"views":measured.views,"features":rows,
         "blockers":blockers,"unreviewed":pending,"first_repair":repairs.first().map(|(_,item)|item),
-        "scope":"Grades and observations supplied by the reviewer. VRE checks thresholds, declared regressions and visibility. This is not a physical or export certification."}),
-    )
+        "comparison":review.comparison,
+        "scope":"Grades and observations supplied by the reviewer. VRE checks thresholds, regressions against the accepted review and visibility. This is not a physical or export certification."})
+}
+
+/// Store a critique of the current revision with the project. Grades below
+/// the standard must be located critiques whose regions show their feature.
+pub fn record(project: &mut Project, spec: &Record) -> Result<Value> {
+    let a = &spec.assessment;
+    if a.preview.is_some() {
+        return Err(Error::invalid(
+            "a stored review covers the committed revision; remove preview",
+        )
+        .with_target("assessment.preview")
+        .with_hint("apply the edit first, or use assess to judge an uncommitted preview"));
+    }
+    if project.revision() != a.revision {
+        return Err(Error::stale(a.revision, project.revision()));
+    }
+    let mut early = submission(a, a.cameras.clone(), Vec::new());
+    early.passes = spec.passes;
+    early.validate()?;
+    let scene = project.scene()?;
+    let measured = measure(&scene, &a.cameras, &a.features)?;
+    let regions = check_regions(&scene, &measured, &a.features)?;
+    let review = project
+        .record_review(Submission {
+            accept: spec.accept,
+            passes: spec.passes,
+            ..submission(a, measured.views.clone(), measured.unseen.clone())
+        })?
+        .clone();
+    let full = describe(&review, &measured, &regions);
+    Ok(json!({
+        "review": review.number,
+        "revision": review.revision,
+        "status": review.status,
+        "accepted": review.accepted,
+        "comparison": review.comparison,
+        "baseline": project.baseline().map(|b| json!({"review": b.review, "revision": b.revision})),
+        "blockers": full["blockers"].as_array().map_or(0, Vec::len),
+        "unreviewed": full["unreviewed"],
+        "first_repair": full["first_repair"],
+        "passes_allowed": review.passes,
+        "next": next_step(&review),
+    }))
+}
+
+/// What the loop suggests after a review.
+fn next_step(review: &Review) -> &'static str {
+    use vre_core::review::Verdict;
+    match (review.comparison.verdict, review.accepted, review.status) {
+        (Verdict::Regressed, ..) => {
+            "A grade fell below the accepted review: call revert to restore its state, then try another hypothesis."
+        }
+        (_, true, Status::MeetsRubric) => {
+            "The accepted review meets the rubric. Run the physical and export checks before delivery."
+        }
+        (_, true, _) => {
+            "Run a repair pass on first_repair: a hypothesis and one or two changes, then review again."
+        }
+        (Verdict::Unchanged, false, _) => {
+            "No grade moved: revert, try another hypothesis, or stop if the pass budget is spent."
+        }
+        (Verdict::Improved, false, _) => {
+            "Grades improved without regressing: record the review with accept to keep the gains."
+        }
+        _ => "Accept a review to set the baseline that repair passes protect and revert restores.",
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn judgment(grade: u8, observation: &str) -> Option<Judgment> {
+        Some(Judgment {
+            grade,
+            observation: observation.into(),
+            previous: None,
+            region: None,
+            reference: None,
+            edit: None,
+        })
+    }
     fn fixture() -> (Project, Assessment) {
         let project = Project::new(
             serde_json::from_value(json!({
@@ -249,11 +423,7 @@ mod tests {
             .unwrap(),
         )
         .unwrap();
-        let j = Some(Judgment {
-            grade: 3,
-            observation: "Edges remain aligned".into(),
-            previous: None,
-        });
+        let j = judgment(3, "Edges remain aligned");
         let ratings = Ratings {
             composition: j.clone(),
             identity: j.clone(),
@@ -329,5 +499,57 @@ mod tests {
             .observation
             .clear();
         assert!(assess(&p, &spec).is_err());
+    }
+    #[test]
+    fn stored_reviews_need_located_critiques_and_compare_with_the_baseline() {
+        let (mut p, mut spec) = fixture();
+        spec.features[1].ratings.volume = judgment(1, "The panel reads as a flat card");
+        let record_of = |spec: &Assessment, accept| Record {
+            assessment: spec.clone(),
+            accept,
+            passes: 2,
+        };
+        // An unlocated low grade cannot be stored.
+        let error = record(&mut p, &record_of(&spec, true)).unwrap_err();
+        assert_eq!(error.target.as_deref(), Some("drape/volume"));
+        // A region away from the feature is refused.
+        let low = spec.features[1].ratings.volume.as_mut().unwrap();
+        low.reference = Some("The sample drapes in two folds".into());
+        low.edit = Some("Bend the lower edge backward".into());
+        low.region = Some(Region {
+            view: 0,
+            bounds_px: [0, 0, 3, 3],
+        });
+        let error = record(&mut p, &record_of(&spec, true)).unwrap_err();
+        assert!(error.message.contains("none of drape"), "{error}");
+        spec.features[1]
+            .ratings
+            .volume
+            .as_mut()
+            .unwrap()
+            .region
+            .as_mut()
+            .unwrap()
+            .bounds_px = [20, 20, 44, 44];
+        let stored = record(&mut p, &record_of(&spec, true)).unwrap();
+        assert_eq!(stored["review"], 1);
+        assert_eq!(stored["accepted"], true);
+        assert_eq!(stored["first_repair"]["parts_in_region"][0][0], "cloth");
+        assert!(p.reviews()[0].cameras[0].span.is_some());
+        // assess now reads previous grades from the accepted review.
+        p.set_actor("test");
+        let edit: Edit = serde_json::from_value(json!({"revision":0,"label":"thicker",
+            "changes":[{"op":"define","key":"t","value":1}]}))
+        .unwrap();
+        edit.commit(&mut p).unwrap();
+        spec.revision = 1;
+        spec.features[1].ratings.color.as_mut().unwrap().grade = 2;
+        let report = assess(&p, &spec).unwrap();
+        assert_eq!(report["comparison"]["verdict"], "regressed");
+        assert_eq!(report["baseline"]["review"], 1);
+        assert_eq!(report["baseline"]["same_document"], false);
+        // Previews cannot be stored.
+        spec.preview = Some(edit);
+        assert!(record(&mut p, &record_of(&spec, false)).is_err());
     }
 }

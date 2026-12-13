@@ -1,6 +1,6 @@
 # ADR 0007 — The reference-to-asset loop
 
-Accepted as the direction for M2–M3 review work. Builds on [ADR 0004](0004-reference-review.md) and [ADR 0005](0005-registered-references.md).
+Accepted as the direction for M2–M3 review work. Builds on [ADR 0004](0004-reference-review.md) and [ADR 0005](0005-registered-references.md). Steps 6 and 7 are implemented as described in [ADR 0009](0009-stored-reviews-and-repair-passes.md).
 
 ## Context
 

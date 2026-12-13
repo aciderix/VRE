@@ -16,7 +16,9 @@ use std::path::Path;
 use vre_core::{Document, Error, ErrorCode, Project, ProjectFile, Result};
 
 pub mod query;
-use query::{AffectsQuery, CritiqueQuery, Detail, HistoryQuery, InspectQuery, SourceQuery};
+use query::{
+    AffectsQuery, CritiqueQuery, Detail, HistoryQuery, InspectQuery, ReviewsQuery, SourceQuery,
+};
 
 /// Where a tool reads and writes, chosen by the host rather than the caller.
 pub struct Host<'a> {
@@ -113,17 +115,32 @@ struct Compare {
     include_sheet: bool,
 }
 
-const EDIT_REFERENCE: &str =
-    "An uncommitted edit, exactly as accepted by the preview tool: revision, label and changes.";
+/// Nested schemas that another tool already describes in full.
+const SHARED: [(&str, &str); 2] = [
+    (
+        "#/$defs/Edit",
+        "An uncommitted edit, exactly as accepted by the preview tool: revision, label and changes.",
+    ),
+    (
+        "#/$defs/Assessment",
+        "A critique of the current revision, exactly as accepted by the assess tool, without preview.",
+    ),
+];
 
-/// Replace nested edit schemas by a pointer to the preview tool's schema.
-/// Four tools accept an optional preview edit; repeating its 8 KB schema in
+/// Replace nested edit and assessment schemas by a pointer to the tool that
+/// owns them. Several tools accept an edit; repeating its 8 KB schema in
 /// each would cost every session thousands of tokens.
 fn point_to_edit(value: &mut Value) {
     match value {
         Value::Object(map) => {
-            if map.get("$ref").and_then(Value::as_str) == Some("#/$defs/Edit") {
-                *value = json!({"type": "object", "description": EDIT_REFERENCE});
+            let shared = map.get("$ref").and_then(Value::as_str).and_then(|r| {
+                SHARED
+                    .iter()
+                    .find(|(name, _)| *name == r)
+                    .map(|(_, text)| *text)
+            });
+            if let Some(description) = shared {
+                *value = json!({"type": "object", "description": description});
                 return;
             }
             map.values_mut().for_each(point_to_edit);
@@ -315,7 +332,31 @@ pub fn catalog(export: bool) -> Vec<Tool> {
             "assess",
             crate::assessment::Assessment,
             READ,
-            "Check an evidence-based five-criterion critique and regressions per feature in two distinct views. Missing grades remain pending."
+            "Check an evidence-based five-criterion critique per feature in two distinct views, without storing it. Previous grades come from the accepted review; missing grades remain pending."
+        ),
+        tool!(
+            "review",
+            crate::assessment::Record,
+            write(false, false),
+            "Store a critique of the current revision with the project. Grades below the standard or the accepted review need region, reference and edit. accept makes it the baseline that repair protects and revert restores; refused if a grade regressed."
+        ),
+        tool!(
+            "reviews",
+            ReviewsQuery,
+            READ,
+            "List stored reviews and repair passes, the accepted baseline and the remaining pass budget. number returns one review in full, with its fixed cameras."
+        ),
+        tool!(
+            "repair",
+            crate::repair::Repair,
+            write(true, false),
+            "Repair pass on a blocked cell of the latest review: a hypothesis and one or two changes, checked at the review's cameras for protected neighbours, occlusion, visibility, effect, topology and contacts. Commits only if every check passes; otherwise records the attempt and changes nothing."
+        ),
+        tool!(
+            "revert",
+            AtRevision,
+            write(true, false),
+            "Restore the accepted review's state as a new revision, after a regression. Undo reverses it."
         ),
         tool!(
             "register",
@@ -414,10 +455,17 @@ fn decode_png(text: &str) -> Result<Vec<u8>> {
 impl Host<'_> {
     /// Apply one change under the project lock, attributed to the actor.
     fn update(&self, change: impl FnOnce(&mut Project) -> Result<()>) -> Result<Value> {
-        ProjectFile::update(self.project, |project| {
-            project.set_actor(self.actor);
+        self.update_with(|project| {
             change(project)?;
             Ok(summary(project))
+        })
+    }
+
+    /// Run a writing operation under the project lock and return its report.
+    fn update_with(&self, operation: impl FnOnce(&mut Project) -> Result<Value>) -> Result<Value> {
+        ProjectFile::update(self.project, |project| {
+            project.set_actor(self.actor);
+            operation(project)
         })
     }
 
@@ -498,6 +546,18 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
         }
         "undo" => host.at_revision(args, Project::undo)?,
         "redo" => host.at_revision(args, Project::redo)?,
+        "revert" => {
+            let AtRevision { revision } = decode(args)?;
+            host.update(|project| project.revert(revision))?
+        }
+        "review" => {
+            let record: crate::assessment::Record = decode(args)?;
+            host.update_with(|project| crate::assessment::record(project, &record))?
+        }
+        "repair" => {
+            let repair: crate::repair::Repair = decode(args)?;
+            host.update_with(|project| crate::repair::run(project, &repair))?
+        }
         _ => {
             let project = Project::load(host.project)?;
             let doc = project.document();
@@ -512,6 +572,7 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                 }
                 "source" => query::source(&project, &decode(args)?)?,
                 "history" => query::history(&project, &decode(args)?)?,
+                "reviews" => query::reviews(&project, &decode(args)?)?,
                 "affects" => query::affects(&project, &decode(args)?)?,
                 "preview" => {
                     let edit: Edit = decode(args)?;

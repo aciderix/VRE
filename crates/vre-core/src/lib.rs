@@ -7,8 +7,10 @@ pub mod geometry;
 mod modifiers;
 mod parameter;
 mod project;
+pub mod review;
 mod storage;
 mod vcl;
+pub mod view;
 
 pub use error::{Error, ErrorCode, Result};
 pub use modifiers::{Axis, Modifier};
@@ -20,6 +22,7 @@ pub use storage::{
     Fingerprint, Lock, MAX_BYTES, ProjectFile, lock, read_bytes, read_json, write_atomic,
 };
 pub use vcl::{Derived, Document, Node, Recipe, VCL_VERSION};
+pub use view::Camera;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mesh {
