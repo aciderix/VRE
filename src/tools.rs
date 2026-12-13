@@ -348,6 +348,12 @@ pub fn catalog(export: bool) -> Vec<Tool> {
             "Propose a change to fit one parameter, within its declared range, to a normalized silhouette, with before and after IoU."
         ),
         tool!(
+            "editability",
+            crate::editability::Query,
+            READ,
+            "Measure how much of the asset its controls can change: share of explicit triangle data in the source, parts driven by controls, duplicated literal shapes, inert or undeclared controls, each against a budget. probe builds every control at its bounds."
+        ),
+        tool!(
             "critique",
             CritiqueQuery,
             READ,
@@ -569,6 +575,10 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                         label: "Projected stroke".into(),
                         changes: vec![change]
                     })
+                }
+                "editability" => {
+                    let q: crate::editability::Query = decode(args)?;
+                    crate::editability::report(doc, &project.scene()?, &q)?
                 }
                 "critique" => {
                     let q: CritiqueQuery = decode(args)?;

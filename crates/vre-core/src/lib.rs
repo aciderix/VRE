@@ -1,5 +1,6 @@
 //! VRE's editable document and checked evaluation boundary. All world coordinates
 //! are in metres, right-handed, with +Y up and the front camera on +Z.
+mod dependencies;
 mod error;
 pub mod geometry;
 mod modifiers;

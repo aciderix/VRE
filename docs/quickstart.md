@@ -101,6 +101,7 @@ Branch on `code`: `invalid_input`, `invalid_document`, `not_found`, `already_exi
 |---|---|
 | `inspect PROJECT [QUERY]` | Geometry summary: totals, bounds, roots, open or conflicting topology and sample contacts. Pass `'{"detail":"parts","parts":["bell"],"offset":0,"limit":25}'` for per-part pages or `'{"detail":"full"}'` for the complete report. |
 | `critique PROJECT [QUERY]` | Technical and visibility findings: counts by kind and the first findings of each. `detail` `parts` pages through all findings with `offset` and `limit`. |
+| `editability PROJECT [QUERY]` | [Measure the source](editability.md): explicit triangle data, parts driven by controls, duplicated shapes and inert controls against a budget. `'{"probe":true}'` builds every control at its bounds. |
 | `call PROJECT TOOL [ARGUMENTS]` | Run any [agent tool](#connect-an-agent) with the same JSON arguments as MCP, for example `call PROJECT source '{"parts":["star"]}'`. Prints `{"data": ...}` and any images as base64. |
 | `render PROJECT image.png [CAMERA.json]` | PNG plus a JSON visibility report with reusable camera settings. The report lists the 24 parts covering most pixels. |
 | `views PROJECT sheet.png` | Front, three-quarter and side rows. Columns show shaded, clay, silhouette and wireframe modes. |

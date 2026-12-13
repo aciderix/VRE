@@ -65,6 +65,38 @@ fn every_example_control_builds_and_acts_at_both_ends_of_its_range() {
     }
 }
 
+/// The editability report runs on every example, probes every control and
+/// finds none inert. It reports the budget checks each study still fails.
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn editability_is_measured_and_every_control_acts() {
+    let query = vre::editability::Query {
+        probe: true,
+        budget: Default::default(),
+    };
+    for name in MODELS {
+        let project = Project::load(Path::new(&format!("examples/{name}.json"))).unwrap();
+        let report =
+            vre::editability::report(project.document(), &project.scene().unwrap(), &query)
+                .unwrap();
+        assert!(
+            report["controls"]["unused"].as_array().unwrap().is_empty(),
+            "{name}"
+        );
+        assert!(
+            report["controls"]["inert"].as_array().unwrap().is_empty(),
+            "{name}"
+        );
+        assert_eq!(report["budget"]["declared_share"]["value"], 1.0, "{name}");
+        for check in ["raw_share", "driven_share", "duplicate_share"] {
+            let value = report["budget"][check]["value"].as_f64().unwrap();
+            assert!((0.0..=1.0).contains(&value), "{name} {check}");
+        }
+        let mesh = report["parts"]["mesh"].as_u64().unwrap();
+        assert!(report["driven"]["parts"].as_u64().unwrap() <= mesh);
+    }
+}
+
 /// Default agent responses stay small on the largest example, where the
 /// complete reports exceed 600 KiB.
 #[test]

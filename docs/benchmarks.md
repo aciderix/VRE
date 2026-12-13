@@ -18,7 +18,7 @@ See the [external art targets](reference-targets.md#five-art-targets) for the vi
 
 Run `cargo run --release --locked --example gallery` to regenerate the portraits and both strips from the VCL documents and their matching `.camera.json` files. [Authoring scripts](../scripts/author/README.md) record how each example was assembled. Their proportions, hidden surfaces and decoration were designed for the exercise. The pictures are rendered directly by VRE.
 
-Run `cargo test --release --locked --test artwork -- --ignored` for the full-resolution checks. Each scene must fit the supplied camera, preserve its parts through [GLB delivery](delivery.md) and produce an identical re-export. The test checks edge orientation, manifold edges and the two-sided flag on open meshes. The shrine uses open sheets for leaves, flowers and roof corners. Inspect joints and intersections separately before fabrication.
+The [editability baseline](editability.md#baseline-of-the-examples) measures how much of each source its controls can change. Run `cargo test --release --locked --test artwork -- --ignored` for the full-resolution checks. Each scene must fit the supplied camera, preserve its parts through [GLB delivery](delivery.md) and produce an identical re-export. The test checks edge orientation, manifold edges and the two-sided flag on open meshes. The shrine uses open sheets for leaves, flowers and roof corners. Inspect joints and intersections separately before fabrication.
 
 ## Observatory Gate — High Noon
 

@@ -298,6 +298,13 @@ fn cli_call_and_mcp_tools_call_return_the_same_data() {
         let via_cli = cli(&["call", path, name, &args.to_string()], true);
         assert_eq!(via_cli["data"], via_mcp, "{name} {args}");
     }
+    // The relic keeps explicit triangles only inside nested motifs, and all
+    // four of its controls drive at least one part.
+    let budget = cli(&["editability", path], true);
+    assert_eq!(budget["controls"]["count"], 4);
+    assert!(budget["controls"]["unused"].as_array().unwrap().is_empty());
+    assert!(budget["budget"]["raw_share"]["value"].as_f64().unwrap() < 0.05);
+    assert_eq!(budget, cli(&["call", path, "editability"], true)["data"]);
     // The dedicated commands answer with the same bounded summaries.
     assert_eq!(
         cli(&["inspect", path], true),

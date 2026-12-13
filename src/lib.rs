@@ -6,6 +6,7 @@ pub mod assessment;
 pub mod checkpoint;
 pub mod clearance;
 pub mod delivery;
+pub mod editability;
 pub mod fit;
 pub mod library;
 pub mod lod;
@@ -91,6 +92,7 @@ pub fn schemas() -> Value {
         "goal":schemars::schema_for!(fit::Goal),
         "card":schemars::schema_for!(library::Card),
         "capture":schemars::schema_for!(reconstruction::Capture),
+        "editability":schemars::schema_for!(editability::Query),
         "error":schemars::schema_for!(vre_core::Error)
     })
 }
