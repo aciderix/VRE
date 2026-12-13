@@ -7,6 +7,7 @@
 //! hypotheses, not hidden geometry, materials or physical scale.
 mod align;
 mod field;
+mod propose;
 mod sheet;
 #[cfg(test)]
 mod tests;
@@ -20,6 +21,7 @@ use crate::views::Raster;
 use align::{Fit2, Seen, Target};
 use field::{Oriented, Signed};
 use glam::DVec2 as V;
+use propose::PartMove;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -749,6 +751,26 @@ pub fn compare(
     request: &Request,
     control: &Control,
 ) -> Result<(Value, Vec<u8>)> {
+    let c = comparison(scene, workspace, rasters, request, control)?;
+    Ok((c.data, c.png))
+}
+
+/// A comparison with the measured moves that a proposal starts from.
+struct Comparison {
+    data: Value,
+    png: Vec<u8>,
+    moves: Vec<PartMove>,
+    /// World metres per source pixel, the median over the views.
+    metres_per_px: f64,
+}
+
+fn comparison(
+    scene: &Scene,
+    workspace: &Workspace,
+    rasters: &BTreeMap<String, Raster>,
+    request: &Request,
+    control: &Control,
+) -> Result<Comparison> {
     request.validate()?;
     control.check()?;
     let ids = selected(workspace, request)?;
@@ -831,6 +853,7 @@ pub fn compare(
         }
     }
     let mut parts = Vec::new();
+    let mut moves = Vec::new();
     let mut unreliable = 0;
     for (part, fits) in &by_part {
         let reliable: Vec<&(usize, &Fit2)> = fits.iter().filter(|(_, f)| f.reliable()).collect();
@@ -880,6 +903,12 @@ pub fn compare(
                     "points": f.points, "reliable": f.reliable(), "ambiguous": f.ambiguous, "at_limit": f.at_limit})
             })
             .collect();
+        moves.push(PartMove {
+            part: *part,
+            move_m: correction.move_m,
+            confirmed,
+            impact,
+        });
         parts.push((
             (confirmed, impact),
             size,
@@ -1051,7 +1080,14 @@ pub fn compare(
         },
         "note": "Image agreement under parallel camera hypotheses. Correct proportions and outline runs first: while the outline is off, part shifts mostly follow it. Move and scale are world-axis corrections for a part; null axes are unseen. Confirmed parts agree across two or more views. Check repeated details and hidden surfaces before editing.",
     });
-    Ok((data, png))
+    let mut scales: Vec<f64> = solution.cameras.iter().map(|c| c.scale).collect();
+    scales.sort_by(f64::total_cmp);
+    Ok(Comparison {
+        data,
+        png,
+        moves,
+        metres_per_px: placement.unit_m / scales[scales.len() / 2],
+    })
 }
 
 /// Compare the current or previewed revision of a project.
@@ -1066,8 +1102,41 @@ pub fn report(
         Some(edit) => edit.preview(project)?,
         None => project.scene()?,
     };
-    let (mut data, png) = compare(&scene, workspace, rasters, request, control)?;
+    let Comparison {
+        mut data,
+        png,
+        moves,
+        metres_per_px,
+    } = comparison(&scene, workspace, rasters, request, control)?;
     data["project_revision"] = json!(project.revision());
     data["preview"] = json!(request.preview.is_some());
+    // Corrections apply to the current revision, once the outline is close:
+    // until then part shifts mostly repeat the global error.
+    let outline = data["score"]["outline_rms_px"]
+        .as_f64()
+        .unwrap_or(f64::INFINITY);
+    let gate = (2. * request.tolerance_px).max(2.);
+    data["proposal"] = if request.preview.is_some() {
+        Value::Null
+    } else if outline > gate {
+        json!({"edit": null, "note": format!(
+            "the outline is {outline:.1} px off on average, more than {gate:.1}: correct the proportions and outline runs first, then compare again"
+        )})
+    } else {
+        let tolerance_m = request.tolerance_px * metres_per_px;
+        let budget = if request.detail == Detail::Full {
+            32 * 1024
+        } else {
+            4 * 1024
+        };
+        propose::propose(
+            project,
+            &scene,
+            &moves,
+            tolerance_m.max(metres_per_px),
+            0.5 * tolerance_m,
+            budget,
+        )
+    };
     Ok((data, png))
 }

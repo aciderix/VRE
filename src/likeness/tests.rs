@@ -15,9 +15,26 @@ const VIEWS: [(&str, f32, f32); 6] = [
     ("base", 0., -90.),
 ];
 
-/// A pale box with a dark disc on its front, a brass bar on its right side
-/// and a knob on top.
-fn model(disc: [f64; 3], bar_height: f64) -> Project {
+/// Where the probe's movable details sit.
+#[derive(Clone, Copy)]
+struct Probe {
+    /// The badge group: a dark disc with a brass pin, on the front.
+    badge: [f64; 3],
+    /// Height factor of the brass bar on the right side.
+    bar_height: f64,
+    /// The tab's position along its rotated parent's local X, on the left.
+    tab_x: f64,
+}
+
+const TRUE: Probe = Probe {
+    badge: [0.1, 0.05, 0.25],
+    bar_height: 1.0,
+    tab_x: 0.0,
+};
+
+/// A pale box with a badge on its front, a bar on its right side, a tab on
+/// its left side under a turned parent, and a knob on top.
+fn model(p: Probe) -> Project {
     Project::new(serde_json::from_value(json!({
         "version": 1, "id": "probe", "name": "Probe", "brief": "",
         "materials": {
@@ -28,10 +45,16 @@ fn model(disc: [f64; 3], bar_height: f64) -> Project {
         "parts": [
             {"id": "body", "name": "Body", "material": "pale", "position": [0, 0, -0.25],
              "shape": {"kind": "extrude", "depth": 0.5, "profile": [[-0.4, -0.3], [0.4, -0.3], [0.4, 0.3], [-0.4, 0.3]]}},
-            {"id": "disc", "name": "Disc", "material": "dark", "position": disc,
+            {"id": "badge", "name": "Badge", "position": p.badge},
+            {"id": "disc", "name": "Disc", "parent": "badge", "material": "dark",
              "shape": {"kind": "lathe", "segments": 48, "profile": [[0, 0], [0.12, 0], [0.12, 0.04], [0, 0.04]]}},
-            {"id": "bar", "name": "Bar", "material": "brass", "position": [0.4, -0.1, -0.15], "scale": [1, bar_height, 1],
+            {"id": "pin", "name": "Pin", "parent": "badge", "material": "brass", "position": [0, 0, 0.04],
+             "shape": {"kind": "lathe", "segments": 32, "profile": [[0, 0], [0.045, 0], [0.045, 0.04], [0, 0.04]]}},
+            {"id": "bar", "name": "Bar", "material": "brass", "position": [0.4, -0.1, -0.15], "scale": [1, p.bar_height, 1],
              "shape": {"kind": "extrude", "depth": 0.3, "profile": [[0, -0.04], [0.05, -0.04], [0.05, 0.04], [0, 0.04]]}},
+            {"id": "flank", "name": "Flank", "position": [-0.4, 0.1, 0], "rotation": [0, -90, 0]},
+            {"id": "tab", "name": "Tab", "parent": "flank", "material": "brass", "position": [p.tab_x, 0, 0],
+             "shape": {"kind": "extrude", "depth": 0.04, "profile": [[-0.06, -0.03], [0.06, -0.03], [0.06, 0.03], [-0.06, 0.03]]}},
             {"id": "knob", "name": "Knob", "material": "dark", "position": [-0.15, 0.3, 0.05], "rotation": [-90, 0, 0],
              "shape": {"kind": "lathe", "segments": 32, "profile": [[0, 0], [0.07, 0], [0.07, 0.05], [0, 0.05]]}}
         ]
@@ -119,7 +142,7 @@ fn number(v: &Value) -> f64 {
 
 #[test]
 fn a_model_agrees_with_its_own_renders_and_locates_a_moved_part() {
-    let original = model([0.1, 0.05, 0.25], 1.0);
+    let original = model(TRUE);
     let (mut ws, rasters) = references(&original.scene().unwrap());
     // The disc's centre, marked where the reference shows it.
     let centre = [0.1, 0.05, 0.27];
@@ -146,13 +169,6 @@ fn a_model_agrees_with_its_own_renders_and_locates_a_moved_part() {
     assert!(png.starts_with(b"\x89PNG"));
     if let Ok(dir) = std::env::var("VRE_DEBUG_DIR") {
         std::fs::write(format!("{dir}/self.png"), &png).unwrap();
-        let sheet = &rasters["sheet"];
-        let bytes: Vec<u8> = sheet.rgba.iter().flatten().copied().collect();
-        std::fs::write(
-            format!("{dir}/references.png"),
-            crate::views::encode(&bytes, sheet.width, sheet.height).unwrap(),
-        )
-        .unwrap();
     }
     let score = &data["score"];
     eprintln!("self: {score}");
@@ -160,29 +176,38 @@ fn a_model_agrees_with_its_own_renders_and_locates_a_moved_part() {
     assert!(number(&score["outline_rms_px"]) <= 0.8, "{score}");
     assert!(number(&score["edge_f"]) >= 0.85, "{score}");
     for p in data["parts"].as_array().unwrap() {
-        eprintln!("self part: {p}");
-    }
-    for p in data["parts"].as_array().unwrap() {
         assert!(number(&p["offset_px"]) <= 1.0, "{p}");
     }
-    for id in ["body", "disc", "bar"] {
+    for id in ["body", "disc", "bar", "tab"] {
         assert!(number(&part(&data, id)["views"]) >= 2.0, "{id}");
     }
-    let anchor = &data["anchors"][0];
-    assert!(number(&anchor["max_error_px"]) <= 1.5, "{anchor}");
+    assert!(number(&data["anchors"][0]["max_error_px"]) <= 1.5);
+    assert!(data["proposal"]["edit"].is_null(), "{}", data["proposal"]);
 
-    // Move the disc 3 cm right and 2 cm down in the model only.
-    let moved = model([0.13, 0.03, 0.25], 1.0);
-    let (data, _) = report(&moved, &ws, &rasters, &request(args), &Control::new()).unwrap();
+    // Move the badge 3 cm right and 2 cm down in the model only.
+    let mut moved = model(Probe {
+        badge: [0.13, 0.03, 0.25],
+        ..TRUE
+    });
+    let (data, _) = report(
+        &moved,
+        &ws,
+        &rasters,
+        &request(args.clone()),
+        &Control::new(),
+    )
+    .unwrap();
     let disc = part(&data, "disc");
     eprintln!("moved disc: {disc}");
-    let shift = disc["move_m"].as_array().unwrap();
-    for (got, want) in shift.iter().zip([-0.03, 0.02, 0.0]) {
+    for (got, want) in disc["move_m"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip([-0.03, 0.02, 0.0])
+    {
         assert!((number(got) - want).abs() <= 0.006, "{disc}");
     }
-    assert!(number(&disc["offset_px"]) >= 3.0);
     assert_eq!(disc["confirmed"], true, "{disc}");
-    // The landmark gives the same correction by triangulation.
     let anchor = &data["anchors"][0];
     for (got, want) in anchor["move_m"]
         .as_array()
@@ -192,7 +217,6 @@ fn a_model_agrees_with_its_own_renders_and_locates_a_moved_part() {
     {
         assert!((number(got) - want).abs() <= 0.006, "{anchor}");
     }
-    // The body did not move.
     let body = part(&data, "body");
     for axis in body["move_m"]
         .as_array()
@@ -202,13 +226,92 @@ fn a_model_agrees_with_its_own_renders_and_locates_a_moved_part() {
     {
         assert!(axis.abs() <= 0.004, "{body}");
     }
-    assert!(data["parts"][0]["id"] == "disc", "{:#}", data["parts"][0]);
+    // Disc and pin agree, so the proposal moves their group back.
+    let proposal = &data["proposal"];
+    eprintln!("proposal: {}", proposal["moves"]);
+    let first = &proposal["moves"][0];
+    assert_eq!(first["node"], "badge", "{proposal}");
+    assert_eq!(first["group"], true);
+    for (got, want) in first["local_move_m"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip([-0.03, 0.02, 0.0])
+    {
+        assert!((number(got) - want).abs() <= 0.006, "{first}");
+    }
+    // Measure the proposal before applying it, then apply it.
+    let edit: Edit = serde_json::from_value(proposal["edit"].clone()).unwrap();
+    let preview = report(
+        &moved,
+        &ws,
+        &rasters,
+        &request(json!({"preview": edit, "parts": ["disc", "pin"], "detail": "full"})),
+        &Control::new(),
+    )
+    .unwrap()
+    .0;
+    assert_eq!(preview["preview"], true);
+    assert!(preview["proposal"].is_null());
+    edit.commit(&mut moved).unwrap();
+    let (after, _) = report(&moved, &ws, &rasters, &request(args), &Control::new()).unwrap();
+    eprintln!("after the proposal: {}", after["score"]);
+    for id in ["disc", "pin"] {
+        assert!(
+            number(&part(&after, id)["offset_px"]) <= 1.0,
+            "{}",
+            part(&after, id)
+        );
+        assert!(
+            number(&part(&preview, id)["offset_px"]) <= 1.0,
+            "{}",
+            part(&preview, id)
+        );
+    }
+    assert!(number(&after["score"]["iou"]) >= 0.97);
+}
+
+#[test]
+fn a_move_under_a_turned_parent_is_proposed_in_its_axes() {
+    let (ws, rasters) = references(&model(TRUE).scene().unwrap());
+    // The flank turns -90 degrees about Y, so its X runs along world Z.
+    let shifted = model(Probe {
+        tab_x: 0.04,
+        ..TRUE
+    });
+    let (data, _) = report(
+        &shifted,
+        &ws,
+        &rasters,
+        &request(json!({"parts": ["tab"], "detail": "full"})),
+        &Control::new(),
+    )
+    .unwrap();
+    let tab = part(&data, "tab");
+    eprintln!("shifted tab: {tab}");
+    let world = tab["move_m"].as_array().unwrap();
+    assert!((number(&world[2]) + 0.04).abs() <= 0.006, "{tab}");
+    let first = &data["proposal"]["moves"][0];
+    assert_eq!(first["node"], "tab", "{}", data["proposal"]);
+    let local: Vec<f64> = first["local_move_m"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(number)
+        .collect();
+    assert!(
+        (local[0] + 0.04).abs() <= 0.006 && local[1].abs() <= 0.006 && local[2].abs() <= 0.006,
+        "{first}"
+    );
 }
 
 #[test]
 fn a_taller_part_reports_the_size_that_matches() {
-    let (ws, rasters) = references(&model([0.1, 0.05, 0.25], 1.0).scene().unwrap());
-    let taller = model([0.1, 0.05, 0.25], 1.15);
+    let (ws, rasters) = references(&model(TRUE).scene().unwrap());
+    let taller = model(Probe {
+        bar_height: 1.15,
+        ..TRUE
+    });
     let (data, _) = report(
         &taller,
         &ws,
@@ -226,7 +329,7 @@ fn a_taller_part_reports_the_size_that_matches() {
 
 #[test]
 fn requests_are_checked_before_rendering() {
-    let project = model([0.1, 0.05, 0.25], 1.0);
+    let project = model(TRUE);
     let (mut ws, rasters) = references(&project.scene().unwrap());
     let run = |ws: &Workspace, args: Value| {
         report(&project, ws, &rasters, &request(args), &Control::new()).unwrap_err()
