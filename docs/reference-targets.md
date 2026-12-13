@@ -18,7 +18,7 @@ Use the [source documents and cameras](benchmarks.md) to reproduce the current b
 
 ## Multi-view target
 
-The [Mechanical Cube](native-multiview.md) adds eight views of one subject. The [view record](../references/cube/views.json) contains manual windows, orientation hints, feature locations and a proposed construction/evaluation split. It is a planning fixture, separate from the single-image registration records. The [original sheet](../references/cube/sheet.png) and a [three-quarter view](../references/cube/hero.png) were copied byte for byte from `cube.zip`, archive SHA-256 `f9b32aa9…57322`. The record stores their digests and the 1.13125 scale between its annotation canvas and the sheet.
+The [Mechanical Cube](native-multiview.md) adds several views of one subject. Its [reference workspace](views.md), [views.json](../references/cube/views.json), holds nine views on two sources. Each view has a window and landmarks in source pixels, an orientation and a role: six for construction, two held out, one unused. It is separate from the single-image registration records. The [original sheet](../references/cube/sheet.png) and a [three-quarter view](../references/cube/hero.png) were copied byte for byte from `cube.zip`, archive SHA-256 `f9b32aa9…57322`. The workspace checks their digests on every read.
 
 ## What travels with a clone
 

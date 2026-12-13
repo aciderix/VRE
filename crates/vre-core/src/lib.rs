@@ -17,6 +17,7 @@ pub mod review;
 mod storage;
 mod vcl;
 pub mod view;
+pub mod views;
 
 pub use control::{Control, Progress};
 pub use error::{Error, ErrorCode, Result};

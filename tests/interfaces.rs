@@ -778,3 +778,73 @@ fn an_interrupted_export_leaves_nothing_and_runs_again() {
     let glb = std::fs::read(&out).unwrap();
     assert_eq!(&glb[..4], b"glTF");
 }
+
+/// The CLI and an MCP host with `--views` share the workspace tools, and
+/// hosts without a workspace say how to add one.
+#[test]
+fn views_tools_reach_the_cube_workspace_from_cli_and_mcp() {
+    let listed = cli(&["views", "references/cube/views.json", "views"], true);
+    assert_eq!(listed["views_total"], 9);
+    assert_eq!(
+        listed["roles"],
+        json!({"fit": 6, "holdout": 2, "unused": 1})
+    );
+    assert!(
+        listed["sources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| s["bytes"] == "verified")
+    );
+    let dir = temp("views-mcp");
+    let path = dir.join("p.vre");
+    let path = path.to_str().unwrap();
+    cli(&["open", "examples/portal.json", path], true);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_vre"))
+        .args(["mcp", path, "--views", "references/cube/views.json"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    writeln!(
+        stdin,
+        "{}",
+        json!({"jsonrpc":"2.0","id":1,"method":"tools/list"})
+    )
+    .unwrap();
+    writeln!(
+        stdin,
+        "{}",
+        call(2, "view_image", json!({"view": "top", "max_px": 128}))
+    )
+    .unwrap();
+    drop(stdin);
+    let output = child.wait_with_output().unwrap();
+    let replies: Vec<Value> = std::str::from_utf8(&output.stdout)
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    let names: Vec<&str> = replies[0]["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect();
+    for tool in ["views", "detect_views", "view_image", "views_edit"] {
+        assert!(names.contains(&tool), "{tool}");
+    }
+    let content = &replies[1]["result"]["content"];
+    assert_eq!(content[1]["mimeType"], "image/png");
+    let data: Value = serde_json::from_str(content[0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        data["image_px"][0]
+            .as_u64()
+            .unwrap()
+            .max(data["image_px"][1].as_u64().unwrap()),
+        128
+    );
+    let refused = cli(&["call", path, "views"], false);
+    assert_eq!(refused["error"]["code"], "precondition");
+}

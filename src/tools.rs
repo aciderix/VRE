@@ -32,6 +32,20 @@ pub struct Host<'a> {
     /// Background tasks of a long-lived host. `None` where tasks cannot
     /// outlive the call, as in the one-shot CLI.
     pub tasks: Option<&'a crate::tasks::Tasks>,
+    /// The reference workspace the host chose, for `views`, `detect_views`,
+    /// `view_image` and `views_edit`.
+    pub views: Option<&'a Path>,
+}
+
+/// What a host offers beyond the project's own tools.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Features {
+    /// A GLB destination: `export_glb`.
+    pub export: bool,
+    /// Background tasks: `start`, `task`, `cancel`.
+    pub tasks: bool,
+    /// A reference workspace: `views`, `detect_views`, `view_image`, `views_edit`.
+    pub views: bool,
 }
 
 /// A tool result: JSON data and any PNG images it produced.
@@ -125,7 +139,11 @@ struct Compare {
 
 /// Node features described by a schema resource rather than repeated in
 /// every tool that accepts a node, as shapes already are.
-const RESOURCES: [(&str, &str); 3] = [
+const RESOURCES: [(&str, &str); 4] = [
+    (
+        "#/$defs/View",
+        "A view: id, source, window_px [left, top, right, bottom) in source pixels, role fit, holdout or unused, and optional orientation, camera, visibility, landmarks in source pixels, features, origin and note. Schema: vre://schema/workspace.",
+    ),
     (
         "#/$defs/Requirements",
         "VCL 5 intent, viewing_distances_m, exclusions and named checks. See vre://schema/requirements.",
@@ -298,12 +316,19 @@ const READ: Hints = Hints {
 /// All tools of a one-shot host. `export_glb` is listed only when the host
 /// chose a destination.
 pub fn catalog(export: bool) -> Vec<Tool> {
-    catalog_with(export, false)
+    catalog_for(Features {
+        export,
+        ..Features::default()
+    })
 }
 
-/// All tools, with `start`, `task` and `cancel` when the host keeps
-/// background tasks.
-pub fn catalog_with(export: bool, tasks: bool) -> Vec<Tool> {
+/// All tools a host offers.
+pub fn catalog_for(features: Features) -> Vec<Tool> {
+    let Features {
+        export,
+        tasks,
+        views,
+    } = features;
     macro_rules! tool {
         ($name:literal, $ty:ty, $hints:expr, $help:literal) => {
             Tool {
@@ -375,7 +400,7 @@ pub fn catalog_with(export: bool, tasks: bool) -> Vec<Tool> {
             "render",
             Show,
             READ,
-            "Return a PNG and the visible parts at a camera. An optional preview edit is rendered without committing. The report lists the 24 largest parts unless detail is \"full\"."
+            "A PNG and the visible parts at a camera, optionally with an uncommitted preview edit. Lists the 24 largest parts unless detail is \"full\"."
         ),
         tool!(
             "pick",
@@ -387,7 +412,7 @@ pub fn catalog_with(export: bool, tasks: bool) -> Vec<Tool> {
             "assess",
             crate::assessment::Assessment,
             READ,
-            "Check an evidence-based five-criterion critique per feature in two distinct views, without storing it. Previous grades come from the accepted review; missing grades remain pending."
+            "Check an evidence-based five-criterion critique per feature in two distinct views, without storing it. Previous grades come from the accepted review."
         ),
         tool!(
             "review",
@@ -435,13 +460,13 @@ pub fn catalog_with(export: bool, tasks: bool) -> Vec<Tool> {
             "assembly",
             crate::assembly::Request,
             READ,
-            "Check VCL 4 relations against measured contacts. Report floating groups, intended free components, failed joints and undeclared crossings. Full detail includes every check."
+            "Check VCL 4 relations against measured contacts: floating groups, intended free parts, failed joints, undeclared crossings."
         ),
         tool!(
             "settle",
             crate::settle::Settle,
             READ,
-            "Propose an edit lowering disjoint subtrees along -Y onto the first support. Crossing selections move together. Preview, then apply."
+            "Propose an edit lowering subtrees along -Y onto the first support; crossing selections move together."
         ),
         tool!(
             "inlay",
@@ -465,13 +490,13 @@ pub fn catalog_with(export: bool, tasks: bool) -> Vec<Tool> {
             "editability",
             crate::editability::Query,
             READ,
-            "Measure how much of the asset its controls can change: share of explicit triangle data in the source, parts driven by controls, duplicated literal shapes, inert or undeclared controls, each against a budget. probe builds every control at its bounds."
+            "Measure how much of the asset its controls can change: explicit triangle data, driven parts, duplicated shapes, inert or undeclared controls, each against a budget. probe builds every control at its bounds."
         ),
         tool!(
             "critique",
             CritiqueQuery,
             READ,
-            "Localized technical and visibility findings for review. Default summary: counts by kind and the first findings of each; detail \"parts\" pages through all findings."
+            "Localized technical and visibility findings: counts by kind and the first of each; detail \"parts\" pages through all of them."
         ),
         tool!(
             "explore",
@@ -517,22 +542,53 @@ pub fn catalog_with(export: bool, tasks: bool) -> Vec<Tool> {
             "start",
             crate::tasks::Start,
             write(false, false),
-            "Run a read-only tool in the background, such as compare with trials. Returns a task ID at once; read it with task, stop it with cancel."
+            "Run a read-only tool in the background. Returns a task_id; read it with task, stop it with cancel."
         ));
         list.push(tool!(
             "task",
             crate::tasks::Query,
             READ,
-            "A background task's stage and progress; once finished, its result, revision and whether the project has moved on (stale). wait_ms waits up to 30 s."
+            "A background task's stage and progress, then its result, revision and stale flag."
         ));
         list.push(tool!(
             "cancel",
             crate::tasks::Cancel,
             write(false, true),
-            "Stop a background task at its next step. Nothing is written."
+            "Stop a background task at its next step."
+        ));
+    }
+    if views {
+        list.push(tool!(
+            "views",
+            crate::views::List,
+            READ,
+            "The reference workspace: sources with their bytes checked, views by role (fit, holdout, unused), overlapping windows. Pages with detail parts."
+        ));
+        list.push(tool!(
+            "detect_views",
+            crate::views::Detect,
+            READ,
+            "Propose one window per object on a source sheet, in reading order, matched to existing views so missing or extra panels show. Stores nothing."
+        ));
+        list.push(tool!(
+            "view_image",
+            crate::views::Crop,
+            READ,
+            "A view's crop as PNG, reduced to max_px, with landmarks marked and the transform back to source pixels."
+        ));
+        list.push(tool!(
+            "views_edit",
+            crate::views::Edit,
+            write(true, false),
+            "Add sources, put or remove views at the workspace revision, all or none. Refuses empty, out-of-bounds or duplicate windows; the journal keeps what each change replaced."
         ));
     }
     list
+}
+
+/// Decode a tool's arguments, naming the field at fault.
+pub(crate) fn decode_args<T: serde::de::DeserializeOwned>(args: Value) -> Result<T> {
+    decode(args)
 }
 
 fn decode<T: serde::de::DeserializeOwned>(args: Value) -> Result<T> {
@@ -659,6 +715,11 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
         "repair" => {
             let repair: crate::repair::Repair = decode(args)?;
             host.update_with(|project| crate::repair::run(project, &repair))?
+        }
+        "views" | "detect_views" | "view_image" | "views_edit" => {
+            let (data, pngs) = crate::views::call(host.views, host.actor, name, args)?;
+            images.extend(pngs);
+            data
         }
         "start" | "task" | "cancel" => {
             let tasks = host.tasks.ok_or_else(|| {
@@ -840,15 +901,28 @@ mod tests {
 
     #[test]
     fn catalog_is_compact_unique_and_typed() {
-        let tools = catalog(true);
+        let size = |tools: &[Tool]| -> usize {
+            tools
+                .iter()
+                .map(|t| t.schema.to_string().len() + t.description.len())
+                .sum()
+        };
+        // What `vre mcp PROJECT OUTPUT.glb` lists: about 17,000 tokens.
+        let mcp = catalog_for(Features {
+            export: true,
+            tasks: true,
+            views: false,
+        });
+        assert!(size(&mcp) < 72 * 1024, "{}", size(&mcp));
+        // A reference workspace adds four tools.
+        let tools = catalog_for(Features {
+            export: true,
+            tasks: true,
+            views: true,
+        });
+        assert!(size(&tools) < 80 * 1024, "{}", size(&tools));
         let names: std::collections::BTreeSet<_> = tools.iter().map(|t| t.name).collect();
         assert_eq!(names.len(), tools.len());
-        let bytes: usize = tools
-            .iter()
-            .map(|t| t.schema.to_string().len() + t.description.len())
-            .sum();
-        // About 17,000 tokens: keep the per-session cost of discovery bounded.
-        assert!(bytes < 72 * 1024, "{bytes}");
         for tool in &tools {
             assert_eq!(tool.schema["type"], "object", "{}", tool.name);
             assert!(tool.schema.get("$schema").is_none());

@@ -66,6 +66,8 @@ fn send(output: &Mutex<std::io::Stdout>, message: &Value) {
 struct Server<'a> {
     project: &'a Path,
     export: Option<&'a Path>,
+    /// The reference workspace the host chose, if any.
+    views: Option<&'a Path>,
     /// Journal attribution, `mcp:CLIENT` once the client has introduced itself.
     actor: Mutex<String>,
     output: Arc<Mutex<std::io::Stdout>>,
@@ -80,7 +82,12 @@ impl Server<'_> {
     }
 
     fn tools_list(&self) -> Value {
-        let tools: Vec<_> = tools::catalog_with(self.export.is_some(), true)
+        let features = tools::Features {
+            export: self.export.is_some(),
+            tasks: true,
+            views: self.views.is_some(),
+        };
+        let tools: Vec<_> = tools::catalog_for(features)
             .into_iter()
             .map(|t| {
                 json!({
@@ -105,6 +112,7 @@ impl Server<'_> {
             actor: &actor,
             control,
             tasks: Some(&self.tasks),
+            views: self.views,
         };
         let output = tools::call(&host, name, args)?;
         let mut content = vec![text(&output.data)];
@@ -332,10 +340,11 @@ impl Server<'_> {
     }
 }
 
-pub fn serve(project: &Path, export: Option<&str>) -> Result<()> {
+pub fn serve(project: &Path, export: Option<&str>, views: Option<&str>) -> Result<()> {
     let server = Server {
         project,
         export: export.map(Path::new),
+        views: views.map(Path::new),
         actor: Mutex::new("mcp".into()),
         output: Arc::new(Mutex::new(std::io::stdout())),
         calls: Mutex::new(HashMap::new()),

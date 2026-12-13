@@ -20,10 +20,9 @@ use vre_core::{Control, Error, ErrorCode, Progress, Project, Result};
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Start {
-    /// A read-only tool, such as `compare` with several trials, `explore`,
-    /// `assembly` or a probed `editability`.
+    /// A read-only tool.
     pub tool: String,
-    /// The tool's own arguments.
+    /// Its arguments.
     #[serde(default = "empty")]
     pub arguments: Value,
 }
@@ -36,11 +35,10 @@ fn empty() -> Value {
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Query {
-    /// The task to read. Omit it to list the tasks this host keeps.
+    /// Omit to list the kept tasks.
     #[serde(default)]
     pub task_id: Option<String>,
-    /// Wait up to this many milliseconds for the task to finish, 0 to 30,000.
-    /// Default 0: answer at once.
+    /// Wait up to this many ms for the task to finish, 0 to 30000.
     #[serde(default)]
     #[schemars(range(max = 30000))]
     pub wait_ms: u64,
@@ -203,6 +201,7 @@ impl Tasks {
                     actor: &actor,
                     control,
                     tasks: None,
+                    views: None,
                 };
                 let result = catch_unwind(AssertUnwindSafe(|| tools::call(&host, name, arguments)))
                     .unwrap_or_else(|_| Err(Error::internal("the task's tool panicked")));
@@ -354,6 +353,7 @@ mod tests {
             actor: "test",
             control: Control::new(),
             tasks: Some(tasks),
+            views: None,
         }
     }
 

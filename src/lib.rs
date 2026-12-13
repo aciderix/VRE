@@ -21,6 +21,7 @@ pub mod settle;
 pub mod tasks;
 pub mod tools;
 mod vertical;
+pub mod views;
 
 pub fn relic() -> Result<vre_core::Project> {
     vre_core::Project::new(
@@ -123,6 +124,9 @@ pub fn schemas() -> Value {
         "clearance":schemars::schema_for!(clearance::Clearance),
         "assembly":schemars::schema_for!(assembly::Request),
         "settle":schemars::schema_for!(settle::Settle),
+        "workspace":schemars::schema_for!(vre_core::views::Workspace),
+        "views_edit":schemars::schema_for!(views::Edit),
+        "detect_views":schemars::schema_for!(views::Detect),
         "assessment":schemars::schema_for!(assessment::Assessment),
         "review":schemars::schema_for!(assessment::Record),
         "repair":schemars::schema_for!(repair::Repair),

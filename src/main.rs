@@ -14,6 +14,7 @@ const HELP: &str = r#"VRE — agent-native 3D workshop
   vre import INPUT.glb OUTPUT.vre
   vre inspect PROJECT [QUERY] | vre history PROJECT [LIMIT]
   vre call PROJECT TOOL [ARGUMENTS]
+  vre views WORKSPACE TOOL [ARGUMENTS [OUTPUT.png]]
   vre source PROJECT OUTPUT.json
   vre preview PROJECT EDIT.json [OUTPUT.png]
   vre apply PROJECT EDIT.json
@@ -45,7 +46,7 @@ const HELP: &str = r#"VRE — agent-native 3D workshop
   vre delivery PROJECT [QUERY [PROOF.png]]
   vre export PROJECT OUTPUT.glb [atlas|indexed]
   vre schema
-  vre mcp PROJECT [OUTPUT.glb]
+  vre mcp PROJECT [OUTPUT.glb] [--views WORKSPACE]
 PROJECT accepts either a VCL source or a .vre project. Editing commands replace
 the project at that path. Use open to work on a copy. QUERY and ARGUMENTS are
 inline JSON or a JSON file path; `call` accepts the same tool names and
@@ -92,6 +93,7 @@ fn tool(path: &Path, name: &str, args: Value) -> Result<vre::tools::Output> {
         actor: &actor,
         control: vre_core::Control::new(),
         tasks: None,
+        views: None,
     };
     vre::tools::call(&host, name, args)
 }
@@ -131,6 +133,16 @@ fn run(args: &[String]) -> Result<Value> {
         [cmd, dir, out] if cmd == "restore" => {
             let (project, manifest) = vre::checkpoint::verify(Path::new(dir))?;
             return Ok(json!({"checkpoint":manifest, "restored":initial(project, out)?}));
+        }
+        [cmd, workspace, name, rest @ ..] if cmd == "views" && rest.len() <= 2 => {
+            let args = rest.first().map_or(Ok(json!({})), |a| json_argument(a))?;
+            let (mut data, images) =
+                vre::views::call(Some(Path::new(workspace)), &actor(), name, args)?;
+            if let (Some(out), Some(png)) = (rest.get(1), images.first()) {
+                write_atomic(Path::new(out), png)?;
+                data["image"] = json!(out);
+            }
+            return Ok(data);
         }
         [cmd, out, id, name] if cmd == "new" => {
             let document: Document = serde_json::from_value(
@@ -377,6 +389,7 @@ fn run(args: &[String]) -> Result<Value> {
                 actor: "cli",
                 control: vre_core::Control::new(),
                 tasks: None,
+                views: None,
             };
             Ok(vre::tools::call(
                 &host,
@@ -425,8 +438,22 @@ fn execute() -> Result<()> {
         println!("{HELP}");
         return Ok(());
     }
-    if args[0] == "mcp" && (2..=3).contains(&args.len()) {
-        return mcp::serve(Path::new(&args[1]), args.get(2).map(String::as_str));
+    if args[0] == "mcp" {
+        // `--views FILE` may appear anywhere after the project.
+        let mut positional = Vec::new();
+        let mut views = None;
+        let mut rest = args[1..].iter();
+        while let Some(arg) = rest.next() {
+            if arg == "--views" {
+                views = Some(rest.next().ok_or_else(usage)?.as_str());
+            } else {
+                positional.push(arg.as_str());
+            }
+        }
+        if !(1..=2).contains(&positional.len()) {
+            return Err(usage());
+        }
+        return mcp::serve(Path::new(positional[0]), positional.get(1).copied(), views);
     }
     let mut result = run(&args)?;
     vre::tools::tidy(&mut result);

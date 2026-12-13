@@ -1,82 +1,251 @@
 {
-  "format": "vre-reference-sheet-study-1",
+  "format": "vre-views-1",
   "id": "mechanical_cube",
-  "source": {
-    "origin": "Eight-view contact sheet supplied by the project owner in conversation, then as cube (1).png in cube.zip (archive SHA-256 f9b32aa905935b5e38cfe351eb4c92a442fce7ebb7c509dcd800415a42657322)",
-    "file": "sheet.png",
-    "sha256": "8598653e21088ff477c05460368b2e3a30c8c1b5c3e37e4b656e74326909036d",
-    "source_px": [1448, 1086],
-    "rights": "No separate reuse license supplied",
-    "annotation_canvas_px": [1280, 960],
-    "annotation_to_source": {"scale": 1.13125, "offset_px": [0, 0], "checked": "Every window holds exactly one view, its object and shadow 13 to 51 source pixels inside each edge. Every landmark falls on its feature in the original."},
-    "annotation_method": "Manual reading of the displayed sheet. Approximate crop windows and feature locations, not object masks or camera calibration.",
-    "coordinates": "Top-left origin. Pixels increase right and down. Windows are [left, top, right, bottom) on the annotation canvas. Multiply by annotation_to_source.scale for source pixels.",
-    "scale": "relative",
-    "calibration": "unknown"
-  },
-  "related_sources": [
-    {"file": "hero.png", "sha256": "86418bc928f2dfddd8b01443efbeaf048dedcf61680db2cde3b48c087bad8ab1", "source_px": [1254, 1254], "origin": "cube (2).png in the same archive", "rights": "No separate reuse license supplied", "use": "A single three-quarter view at higher resolution. It shows the same viewpoint as front_oblique, so it is not independent evidence for that view until a registration shows otherwise. Keep it out of fitting with the obliques."}
+  "revision": 0,
+  "sources": [
+    {
+      "id": "sheet",
+      "file": "sheet.png",
+      "sha256": "8598653e21088ff477c05460368b2e3a30c8c1b5c3e37e4b656e74326909036d",
+      "size_px": [
+        1448,
+        1086
+      ],
+      "kind": "sheet",
+      "rights": "No separate reuse license supplied",
+      "origin": "Eight-view contact sheet supplied by the project owner in conversation, then as cube (1).png in cube.zip (archive SHA-256 f9b32aa905935b5e38cfe351eb4c92a442fce7ebb7c509dcd800415a42657322)"
+    },
+    {
+      "id": "hero",
+      "file": "hero.png",
+      "sha256": "86418bc928f2dfddd8b01443efbeaf048dedcf61680db2cde3b48c087bad8ab1",
+      "size_px": [
+        1254,
+        1254
+      ],
+      "kind": "image",
+      "rights": "No separate reuse license supplied",
+      "origin": "cube (2).png in the same archive"
+    }
   ],
   "views": [
     {
       "id": "front",
+      "source": "sheet",
+      "window_px": [
+        9,
+        118,
+        369,
+        511
+      ],
       "role": "fit",
-      "window": [8, 104, 326, 452],
-      "orientation_hint": "front",
-      "features": ["three_spoke_hub", "segmented_cyan_ring", "lower_slot", "corner_shells"],
-      "landmarks_px": {"hub_center": [170, 275], "lower_slot_center": [170, 404]}
+      "orientation": "front",
+      "visibility": "complete",
+      "landmarks": {
+        "hub_center": [
+          192.313,
+          311.094
+        ],
+        "lower_slot_center": [
+          192.313,
+          457.025
+        ]
+      },
+      "features": [
+        "three_spoke_hub",
+        "segmented_cyan_ring",
+        "lower_slot",
+        "corner_shells"
+      ],
+      "origin": "imported",
+      "note": "Window and landmarks read by hand on a 1280 × 960 display of the sheet, then scaled by 1.13125."
     },
     {
       "id": "rear",
+      "source": "sheet",
+      "window_px": [
+        373,
+        118,
+        729,
+        511
+      ],
       "role": "fit",
-      "window": [330, 104, 644, 452],
-      "orientation_hint": "rear",
-      "features": ["rear_horizontal_louvers", "four_fasteners", "lower_gold_slashes"],
-      "landmarks_px": {"grille_center": [485, 284]}
+      "orientation": "rear",
+      "visibility": "complete",
+      "landmarks": {
+        "grille_center": [
+          548.656,
+          321.275
+        ]
+      },
+      "features": [
+        "rear_horizontal_louvers",
+        "four_fasteners",
+        "lower_gold_slashes"
+      ],
+      "origin": "imported",
+      "note": "Window and landmarks read by hand on a 1280 × 960 display of the sheet, then scaled by 1.13125."
     },
     {
       "id": "side_a",
+      "source": "sheet",
+      "window_px": [
+        735,
+        118,
+        1078,
+        511
+      ],
       "role": "fit",
-      "window": [650, 104, 953, 452],
-      "orientation_hint": "side with cyan inset at image left",
-      "features": ["side_louvers", "cyan_inset", "upper_vents", "lower_gold_slashes"],
-      "landmarks_px": {"cyan_inset_center": [727, 283], "grille_center": [804, 285]}
+      "orientation": "side with cyan inset at image left",
+      "visibility": "complete",
+      "landmarks": {
+        "cyan_inset_center": [
+          822.419,
+          320.144
+        ],
+        "grille_center": [
+          909.525,
+          322.406
+        ]
+      },
+      "features": [
+        "side_louvers",
+        "cyan_inset",
+        "upper_vents",
+        "lower_gold_slashes"
+      ],
+      "origin": "imported",
+      "note": "Window and landmarks read by hand on a 1280 × 960 display of the sheet, then scaled by 1.13125."
     },
     {
       "id": "side_b",
+      "source": "sheet",
+      "window_px": [
+        1091,
+        118,
+        1439,
+        511
+      ],
       "role": "fit",
-      "window": [964, 104, 1272, 452],
-      "orientation_hint": "side with cyan inset at image right",
-      "features": ["side_louvers", "cyan_inset", "upper_vents", "lower_gold_slashes"],
-      "landmarks_px": {"cyan_inset_center": [1191, 283], "grille_center": [1110, 285]}
+      "orientation": "side with cyan inset at image right",
+      "visibility": "complete",
+      "landmarks": {
+        "cyan_inset_center": [
+          1347.319,
+          320.144
+        ],
+        "grille_center": [
+          1255.688,
+          322.406
+        ]
+      },
+      "features": [
+        "side_louvers",
+        "cyan_inset",
+        "upper_vents",
+        "lower_gold_slashes"
+      ],
+      "origin": "imported",
+      "note": "Window and landmarks read by hand on a 1280 × 960 display of the sheet, then scaled by 1.13125."
     },
     {
       "id": "top",
+      "source": "sheet",
+      "window_px": [
+        9,
+        575,
+        348,
+        977
+      ],
       "role": "fit",
-      "window": [8, 508, 308, 864],
-      "orientation_hint": "top",
-      "features": ["concentric_cap", "continuous_cyan_ring", "gold_clips", "corner_fasteners"],
-      "landmarks_px": {"cap_center": [159, 684]}
+      "orientation": "top",
+      "visibility": "complete",
+      "landmarks": {
+        "cap_center": [
+          179.869,
+          773.775
+        ]
+      },
+      "features": [
+        "concentric_cap",
+        "continuous_cyan_ring",
+        "gold_clips",
+        "corner_fasteners"
+      ],
+      "origin": "imported",
+      "note": "Window and landmarks read by hand on a 1280 × 960 display of the sheet, then scaled by 1.13125."
     },
     {
       "id": "base",
+      "source": "sheet",
+      "window_px": [
+        353,
+        575,
+        692,
+        977
+      ],
       "role": "fit",
-      "window": [312, 508, 612, 864],
-      "orientation_hint": "underside",
-      "features": ["base_plate", "four_fasteners", "perimeter_vents", "gold_corner_bands"],
-      "landmarks_px": {"plate_center": [464, 687]}
+      "orientation": "underside",
+      "visibility": "complete",
+      "landmarks": {
+        "plate_center": [
+          524.9,
+          777.169
+        ]
+      },
+      "features": [
+        "base_plate",
+        "four_fasteners",
+        "perimeter_vents",
+        "gold_corner_bands"
+      ],
+      "origin": "imported",
+      "note": "Window and landmarks read by hand on a 1280 × 960 display of the sheet, then scaled by 1.13125."
     },
     {
       "id": "front_oblique",
+      "source": "sheet",
+      "window_px": [
+        699,
+        561,
+        1077,
+        977
+      ],
       "role": "holdout",
-      "window": [618, 496, 952, 864],
-      "orientation_hint": "front three-quarter from above"
+      "orientation": "front three-quarter from above",
+      "visibility": "complete",
+      "origin": "imported",
+      "note": "Window and landmarks read by hand on a 1280 × 960 display of the sheet, then scaled by 1.13125."
     },
     {
       "id": "rear_oblique",
+      "source": "sheet",
+      "window_px": [
+        1079,
+        561,
+        1446,
+        977
+      ],
       "role": "holdout",
-      "window": [954, 496, 1278, 864],
-      "orientation_hint": "rear three-quarter from above"
+      "orientation": "rear three-quarter from above",
+      "visibility": "complete",
+      "origin": "imported",
+      "note": "Window and landmarks read by hand on a 1280 × 960 display of the sheet, then scaled by 1.13125."
+    },
+    {
+      "id": "hero",
+      "source": "hero",
+      "window_px": [
+        0,
+        0,
+        1254,
+        1254
+      ],
+      "role": "unused",
+      "orientation": "front three-quarter from above",
+      "visibility": "complete",
+      "origin": "human",
+      "note": "A single three-quarter view at higher resolution. It shows the same viewpoint as front_oblique, so it is not independent evidence for that view until a registration shows otherwise. Keep it out of fitting with the obliques."
     }
   ]
 }

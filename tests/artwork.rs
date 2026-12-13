@@ -145,6 +145,7 @@ fn default_agent_responses_stay_small_on_the_largest_scene() {
         actor: "test",
         control: vre_core::Control::new(),
         tasks: None,
+        views: None,
     };
     for (name, args) in [
         ("summary", serde_json::json!({})),
@@ -580,6 +581,7 @@ fn a_long_comparison_runs_as_a_task_cancels_and_reports_stale_results() {
         actor: "test",
         control: vre_core::Control::new(),
         tasks: Some(&tasks),
+        views: None,
     };
     let call = |name: &str, args: serde_json::Value| vre::tools::call(&host, name, args);
     let png = STANDARD.encode(std::fs::read("references/gate.png").unwrap());

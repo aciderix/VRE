@@ -1,0 +1,71 @@
+# Reference views
+
+A reference workspace records every view of one subject: the original images, a window per view, its role and its landmarks. It accepts any number of views, from one photograph to several sheets with unequal rows and missing panels. [ADR 0017](decisions/0017-reference-workspace.md) records the design. The [cube's workspace](../references/cube/views.json) is the worked example.
+
+## Start a workspace
+
+Copy the original images into a directory, unchanged. The workspace file goes beside them, for example `references/cube/views.json`. Run the tools from a shell or give the file to an agent's server:
+
+```sh
+vre views WORKSPACE TOOL [ARGUMENTS [OUTPUT.png]]
+vre mcp PROJECT [OUTPUT.glb] --views WORKSPACE
+```
+
+The four tools need a workspace chosen by the host. Elsewhere they fail with `precondition`. Arguments never contain paths: a source's file is a plain name in the workspace's directory.
+
+## Tools
+
+| Tool | Purpose | Writes |
+|---|---|---|
+| `views` | Sources with their bytes checked (`verified`, `changed` or `missing`), counts by role, overlapping windows and the views. `detail` `parts` pages them with `offset` and `limit` (1–200, default 50). `full` returns every field. | No |
+| `detect_views` | Proposes one window per object on a source, in reading order, each matched to the existing view it covers. | No |
+| `view_image` | Returns one view's crop as a PNG, reduced to `max_px` (64–2048, default 768), with landmarks marked and the transform to source pixels. | No |
+| `views_edit` | Adds sources and puts or removes views at the workspace revision, all or none. | The workspace file |
+
+### Detect the panels of a sheet
+
+| Field | Unit, range | Default | Meaning |
+|---|---|---|---|
+| `source` | ID | required | The source to cut into views. |
+| `tolerance` | 8-bit level, 0–128 | 24 | The largest difference from the backdrop that still counts as backdrop. The backdrop is the median colour of the outermost pixels, or transparency. |
+| `min_area_px` | pixels, 1–1,000,000 | 400 | Smaller objects are ignored and counted in `specks_ignored`. |
+| `merge_gap_px` | pixels, 0–256 | 16 | Closer objects form one view, such as a part and its shadow or a detached tassel. |
+| `margin_px` | pixels, 0–256 | 12 | The backdrop kept around each object. A margin stops halfway to a neighbour. |
+
+Each proposal gives `row`, `column`, `window_px`, `object_px`, `area_px`, `touches_border` and the matched `view`, if any. A proposal without a view is a panel still to record. `views_without_object` lists views that no longer cover an object. Proposals are never stored.
+
+### Edit the workspace
+
+An edit names the `revision` it was planned at (0 creates the file), a `label` and its `changes`:
+
+- `add_source`: `id`, `file`, `kind` (`sheet` or `image`), optional `rights` and `origin`. VRE reads the PNG and records its SHA-256 and size.
+- `put_view`: a whole view, which replaces the view with the same ID. `window_px` is `[left, top, right, bottom)` in source pixels, at least 8 × 8. `role` is `fit`, `holdout` or `unused`. Optional fields: `orientation` (free text), `camera` (`yaw_deg` −180 to 180, `pitch_deg` −90 to 90, a hypothesis), `visibility` (`complete`, `partial`, `occluded`), `landmarks` in source pixels inside the window (at most 64), `features`, `origin` (`detected`, `agent`, `human`, `imported`) and `note`.
+- `remove_view`: `id`.
+- `remove_source`: `id`, once no view uses it.
+
+The response gives the new revision and any overlapping windows. Failures change nothing, and `target` names the view or source at fault:
+
+| Code | Cause |
+|---|---|
+| `stale_revision` | Another edit came first. Read `views` and plan again. |
+| `out_of_range` | The window is empty, too small or leaves its source, a landmark lies outside its window, or the camera hint is out of range. |
+| `already_exists` | Two windows on one source overlap by 90% or more of the smaller one, or an ID repeats. |
+| `precondition` | The window holds only backdrop, or a removed source still has views. |
+| `integrity` | A source's bytes no longer match the digest. |
+| `invalid_input` | The file name has a directory, a parent or a leading dot. |
+
+Each journal entry keeps what its changes replaced. To reverse a correction, put the replaced view back with another edit.
+
+## Example: the cube
+
+```sh
+v=target/release/vre
+w=references/cube/views.json
+"$v" views "$w" views
+"$v" views "$w" detect_views '{"source":"sheet"}'
+"$v" views "$w" view_image '{"view":"front","max_px":256}' /tmp/front.png
+```
+
+`views` reports two verified sources and nine views: six `fit`, two `holdout` and one `unused`. `detect_views` finds the sheet's eight objects in two rows of four. Each matches its recorded view, from `front` to `rear_oblique`, and none is missing. The ninth view is the separate three-quarter image. It repeats the front oblique's viewpoint, so it stays `unused`.
+
+To correct a crop, read the view with `views` and `detail` `full`. Change `window_px` and put it back at the current revision. To record a panel that a sheet lacks, leave it out. The protocol then reports that view as unevaluated.
