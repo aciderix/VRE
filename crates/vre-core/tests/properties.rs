@@ -5,6 +5,7 @@ use proptest::prelude::*;
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::f64::consts::TAU;
+use vre_core::expr::Expr;
 use vre_core::geometry::{Shape, build};
 use vre_core::{Change, Document, Error, ErrorCode, Mesh, Parameter, Project, Unit};
 
@@ -227,5 +228,116 @@ proptest! {
         prop_assert_eq!(reloaded.journal(), project.journal());
         prop_assert_eq!(reloaded.can_undo(), project.can_undo());
         prop_assert_eq!(reloaded.can_redo(), project.can_redo());
+    }
+}
+
+/// Random expressions over two names, written fully parenthesized.
+fn expression() -> impl Strategy<Value = String> {
+    let leaf = prop_oneof![
+        (0u32..1000).prop_map(|n| format!("{}", f64::from(n) / 8.0)),
+        Just("a".to_owned()),
+        Just("b".to_owned()),
+    ];
+    leaf.prop_recursive(5, 48, 3, |inner| {
+        prop_oneof![
+            (
+                inner.clone(),
+                prop_oneof![Just('+'), Just('-'), Just('*'), Just('/')],
+                inner.clone()
+            )
+                .prop_map(|(x, op, y)| format!("({x} {op} {y})")),
+            inner.clone().prop_map(|x| format!("-({x})")),
+            (inner.clone(), inner.clone()).prop_map(|(x, y)| format!("max({x}, {y})")),
+            inner.clone().prop_map(|x| format!("abs({x})")),
+            inner.prop_map(|x| format!("cos({x})")),
+        ]
+    })
+}
+
+/// The same computation done directly in Rust, mirroring the grammar.
+fn reference(text: &str, a: f64, b: f64) -> Option<f64> {
+    // Evaluate with a tiny independent interpreter over the generated forms.
+    fn go(s: &str, a: f64, b: f64) -> Option<f64> {
+        let s = s.trim();
+        if let Some(inner) = s.strip_prefix("-(").and_then(|r| r.strip_suffix(')')) {
+            return go(inner, a, b).map(|v| -v);
+        }
+        for (name, f) in [
+            ("abs(", f64::abs as fn(f64) -> f64),
+            ("cos(", |x: f64| x.to_radians().cos()),
+        ] {
+            if let Some(inner) = s.strip_prefix(name).and_then(|r| r.strip_suffix(')')) {
+                return go(inner, a, b).map(f);
+            }
+        }
+        if let Some(inner) = s.strip_prefix("max(").and_then(|r| r.strip_suffix(')')) {
+            let (x, y) = split(inner, ',')?;
+            return Some(go(x, a, b)?.max(go(y, a, b)?));
+        }
+        if let Some(inner) = s.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
+            for op in ['+', '-', '*', '/'] {
+                if let Some((x, y)) = split(inner, op) {
+                    let (x, y) = (go(x, a, b)?, go(y, a, b)?);
+                    return Some(match op {
+                        '+' => x + y,
+                        '-' => x - y,
+                        '*' => x * y,
+                        _ => x / y,
+                    });
+                }
+            }
+            return None;
+        }
+        match s {
+            "a" => Some(a),
+            "b" => Some(b),
+            _ => s.parse().ok(),
+        }
+    }
+    /// Split at the first top-level `sep` surrounded by the generator's spacing.
+    fn split(s: &str, sep: char) -> Option<(&str, &str)> {
+        let mut depth = 0i32;
+        let bytes = s.as_bytes();
+        for (i, c) in s.char_indices() {
+            match c {
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                _ if c == sep && depth == 0 => {
+                    let spaced = sep == ','
+                        || (i > 0 && bytes[i - 1] == b' ' && bytes.get(i + 1) == Some(&b' '));
+                    if spaced {
+                        return Some((&s[..i], &s[i + 1..]));
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+    go(text, a, b).filter(|v| v.is_finite())
+}
+
+proptest! {
+    /// Parsing and evaluation agree with an independent interpreter, and a
+    /// non-finite result is always reported, never returned.
+    #[test]
+    fn expressions_evaluate_like_an_independent_interpreter(
+        text in expression(),
+        a in -10.0f64..10.0,
+        b in 0.5f64..10.0,
+    ) {
+        let parsed = Expr::parse(&text);
+        prop_assume!(parsed.is_ok());
+        let lookup = |name: &str| match name { "a" => Some(a), "b" => Some(b), _ => None };
+        let result = parsed.unwrap().eval(&lookup);
+        match (result, reference(&text, a, b)) {
+            (Ok(v), Some(expected)) => {
+                let scale = expected.abs().max(1.0);
+                prop_assert!((v - expected).abs() <= 1e-9 * scale, "{text}: {v} vs {expected}");
+            }
+            (Err(e), None) => prop_assert_eq!(e.code, ErrorCode::OutOfRange),
+            (Ok(v), None) => prop_assert!(false, "{text}: {v} but the reference is not finite"),
+            (Err(e), Some(expected)) => prop_assert!(false, "{text}: {e:?} but expected {expected}"),
+        }
     }
 }

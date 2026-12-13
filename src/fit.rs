@@ -77,11 +77,7 @@ fn intersection_over_union(frame: &Frame, target: &[bool]) -> f64 {
 /// Propose a reversible operation. No mutations, file writes or model calls.
 /// Coarse-to-fine sampling handles discontinuities and invalid candidate meshes.
 pub fn solve(doc: &Document, goal: &Goal) -> Result<Value> {
-    let initial = doc
-        .parameters
-        .get(&goal.key)
-        .ok_or_else(|| vre_core::Error::not_found("parameter", &goal.key))?
-        .value;
+    let initial = doc.control(&goal.key)?.value;
     let [low, high] = goal.bounds;
     if !(high - low).is_finite() || low >= high || !(low..=high).contains(&initial) {
         return Err("fit requires finite increasing bounds containing the starting value".into());
@@ -116,9 +112,7 @@ pub fn solve(doc: &Document, goal: &Goal) -> Result<Value> {
                 continue;
             }
             tried.push(value);
-            if let Some(parameter) = candidate.parameters.get_mut(&goal.key) {
-                parameter.value = value;
-            }
+            candidate.set_value(&goal.key, value)?;
             match goal.frame(&candidate, &camera) {
                 Ok(frame) => {
                     let iou = intersection_over_union(&frame, &mask);

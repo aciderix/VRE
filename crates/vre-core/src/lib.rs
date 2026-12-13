@@ -2,6 +2,7 @@
 //! are in metres, right-handed, with +Y up and the front camera on +Z.
 mod dependencies;
 mod error;
+pub mod expr;
 pub mod geometry;
 mod modifiers;
 mod parameter;
@@ -18,7 +19,7 @@ use serde::{Deserialize, Serialize};
 pub use storage::{
     Fingerprint, Lock, MAX_BYTES, ProjectFile, lock, read_bytes, read_json, write_atomic,
 };
-pub use vcl::{Document, Node, Recipe};
+pub use vcl::{Derived, Document, Node, Recipe, VCL_VERSION};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Mesh {

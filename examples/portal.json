@@ -1,0 +1,43 @@
+{
+  "version": 2,
+  "id": "portal",
+  "name": "Stone portal",
+  "brief": "A plain stone doorway whose lintel, piers and keystone follow the opening. Keep the passage taller than it is wide.",
+  "parameters": {
+    "opening": {"value": 1.2, "unit": "m", "min": 0.8, "max": 2.0, "description": "Clear width of the passage, in metres. The piers move apart and the lintel lengthens with it."},
+    "height": {"value": 2.2, "unit": "m", "min": 1.6, "max": 3.2, "description": "Height of the piers, in metres. The lintel and keystone rest on top."},
+    "pier": {"value": 0.36, "unit": "m", "min": 0.2, "max": 0.6, "description": "Width of each pier, in metres."},
+    "depth": {"value": 0.4, "unit": "m", "min": 0.25, "max": 0.8, "description": "Thickness of the wall through the passage, in metres."},
+    "lintel": {"value": 0.32, "unit": "m", "min": 0.2, "max": 0.6, "description": "Height of the lintel block, in metres."}
+  },
+  "derived": {
+    "span": {"expr": "opening + 2 * pier", "unit": "m", "description": "Length of the lintel: the opening plus both piers."},
+    "axis": {"expr": "(opening + pier) / 2", "unit": "m", "description": "Distance from the centre line to the axis of each pier."},
+    "proportion": {"expr": "height / opening", "unit": "ratio", "min": 1.3, "max": 3.0, "description": "Height of the passage over its width. Keeps the doorway upright."}
+  },
+  "materials": {
+    "stone": {"color": [0.78, 0.72, 0.62], "roughness": 0.85, "grain": 0.6},
+    "dark": {"color": [0.32, 0.29, 0.26], "roughness": 0.8}
+  },
+  "recipes": {
+    "block": {"parameters": {"w": 0.36, "h": 2.2, "d": 0.4},
+              "shape": {"kind": "extrude", "depth": "$d",
+                        "profile": [["=-w / 2", 0], ["=w / 2", 0], ["=w / 2", "$h"], ["=-w / 2", "$h"]]}}
+  },
+  "parts": [
+    {"id": "frame", "name": "Portal frame"},
+    {"id": "west_pier", "name": "West pier", "parent": "frame", "material": "stone",
+     "position": ["=-axis", 0, "=-depth / 2"],
+     "shape": {"recipe": "block", "args": {"w": "$pier", "h": "$height", "d": "$depth"}}},
+    {"id": "east_pier", "name": "East pier", "parent": "frame", "material": "stone",
+     "position": ["$axis", 0, "=-depth / 2"],
+     "shape": {"recipe": "block", "args": {"w": "$pier", "h": "$height", "d": "$depth"}}},
+    {"id": "lintel", "name": "Lintel", "parent": "frame", "material": "stone",
+     "position": [0, "$height", "=-depth / 2 - 0.02"],
+     "shape": {"recipe": "block", "args": {"w": "$span", "h": "$lintel", "d": "=depth + 0.04"}}},
+    {"id": "keystone", "name": "Keystone", "parent": "lintel", "material": "dark",
+     "position": [0, "=lintel * 0.5", "=depth + 0.04"],
+     "shape": {"kind": "extrude", "depth": 0.03,
+               "profile": [["=-lintel * 0.3", "=-lintel * 0.35"], ["=lintel * 0.3", "=-lintel * 0.35"], ["=lintel * 0.4", "=lintel * 0.35"], ["=-lintel * 0.4", "=lintel * 0.35"]]}}
+  ]
+}

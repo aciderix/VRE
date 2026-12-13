@@ -203,12 +203,7 @@ fn trial(doc: &Document, cameras: &[Camera], values: &BTreeMap<String, f32>) -> 
     let mut branch = doc.clone();
     let mut changes = Vec::new();
     for (key, &value) in values {
-        let parameter = branch
-            .parameters
-            .get_mut(key)
-            .ok_or_else(|| vre_core::Error::not_found("parameter", key))?;
-        parameter.check(key, value)?;
-        parameter.value = value;
+        branch.set_value(key, value)?;
         changes.push(Change::Set {
             key: key.clone(),
             value,

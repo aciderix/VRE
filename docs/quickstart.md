@@ -68,7 +68,7 @@ target/debug/vre source garden.vre edited.json
 - A document is one named assembly. Part IDs use 1–80 ASCII letters, digits, underscores or hyphens. Groups omit `shape`. Use `parent` to attach descendants. Rotation uses local XYZ degrees. Scale components must be positive.
 - Numeric dimensions accept literals, `"$key"` and linear expressions such as `{"param":"rise","scale":2,"offset":0.001}`. Named recipes declare local defaults and a shape. Call one with `{"recipe":"leaf","args":{"depth":"$rise"}}`. Only declared arguments are accepted. See [shapes and modifiers](geometry.md), [vector relief](vector.md) and [worked assemblies](benchmarks.md).
 - `vre schema` emits JSON Schemas for VCL, concrete shapes, edits, capture data, cameras, errors and other inputs. Validation resolves expressions before checking each concrete shape. Scene compilation checks references and geometry. An invalid edit leaves the current project intact.
-- `vre new FILE ID NAME` starts an empty assembly. An [edit](../examples/refine.json) carries the current revision, a label and 1–512 ordered operations. Use `define` for a new control, `set` for its value, `describe` for its unit, range and purpose, `put` for a named node, `remove` for deletion, `material` or `recipe` for a definition and `brief` to revise the brief. Changes validate together, so descendants can be reparented in the same edit.
+- `vre new FILE ID NAME` starts an empty assembly. An [edit](../examples/refine.json) carries the current revision, a label and 1–512 ordered operations. Use `define` for a new control, `set` for its value, `describe` for its unit, range and purpose, `derive` for a [derived quantity](#compute-from-other-controls), `undefine` to remove an unused control or derived quantity, `upgrade` to raise the VCL version, `put` for a named node, `remove` for deletion, `material` or `recipe` for a definition and `brief` to revise the brief. Changes validate together, so descendants can be reparented in the same edit.
 - `vre history FILE [LIMIT]` lists the retained states and the latest journal entries, 32 by default. The undo window keeps 32 states and the journal 256 events; `dropped_states` and `dropped_events` count what each has discarded. Revision numbers increase on commit, undo and redo. An edit after undo replaces the abandoned future. Writes use a synced sibling file followed by rename. Inputs and saved history have a 32 MiB limit. `source` extracts the active VCL document.
 - Projects use format 2. VRE migrates a format 1 project when it reads it and writes format 2 on the next save. Newer or unknown versions fail with `unsupported_version`.
 
@@ -84,6 +84,34 @@ A parameter can be a bare number, as above, or an object that tells an agent wha
 ```
 
 `unit` is `m`, `deg` or `ratio`. `min` and `max` are inclusive. A `set`, an `explore` branch or a `fit` bound outside the range fails with `out_of_range` and the declared range in `details`; VRE never clamps silently. To widen a range, apply `{"op":"describe","key":"rise","unit":"m","min":0.001,"max":0.03}`. A `describe` replaces the whole declaration, so repeat the fields to keep, and keeps the value, which must lie inside the new range. `define` accepts the same optional fields for a new control.
+
+### Compute from other controls
+
+VCL version 2 lets one dimension combine several controls. Wherever a number is accepted, a string starting with `=` is an expression, and `derived` declares named quantities computed from controls. The [portal](../examples/portal.json) derives the length of its lintel from the opening and the piers, and refuses a doorway wider than it is tall:
+
+```json
+"derived": {
+  "span": {"expr": "opening + 2 * pier", "unit": "m", "description": "Length of the lintel."},
+  "axis": {"expr": "(opening + pier) / 2", "unit": "m", "description": "Distance from the centre line to each pier."},
+  "proportion": {"expr": "height / opening", "unit": "ratio", "min": 1.3, "max": 3.0, "description": "Keeps the doorway upright."}
+}
+```
+
+A pier then sits at `"position": ["=-axis", 0, "=-depth / 2"]`, and the lintel calls a shared recipe with `"args": {"w": "$span", "h": "$lintel", "d": "=depth + 0.04"}`.
+
+```sh
+target/debug/vre open examples/portal.json portal.vre
+target/debug/vre call portal.vre affects '{"key":"opening"}'
+target/debug/vre set portal.vre opening 1.5
+target/debug/vre set portal.vre opening 1.9
+target/debug/vre set portal.vre span 2
+```
+
+`affects` lists, before any preview, the derived quantities and parts a control reaches: here `span`, `axis` and `proportion`, the two piers and the lintel. Setting the opening to 1.9 fails with `out_of_range` on `proportion`; setting `span` fails with `precondition` because it is derived from `opening` and `pier`.
+
+- Expressions accept numbers, names, `+ - * /`, parentheses and `min`, `max`, `abs`, `sqrt`, `clamp`, `floor`, `ceil`, `round`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `hypot`, `pow`, `lerp` and `pi()`. Angles are degrees. An expression holds at most 512 bytes. Names use letters, digits and underscores; `-` always subtracts.
+- Derived quantities are evaluated in dependency order. A cycle fails with the names involved. A derived quantity with a range acts as a constraint on the controls it reads. Recipe bodies see only their own parameters; pass document values as arguments.
+- A version 1 document must add `{"op":"upgrade","version":2}` to the edit before using expressions or `derive`. Version 1 documents without them are unchanged. [ADR 0008](decisions/0008-vcl-expressions-and-derived-quantities.md) records the design.
 
 ### Read errors
 
@@ -139,7 +167,7 @@ The [fixture](../examples/reconstruction.json) supplies labeled masks, optical-a
 
 Run `target/debug/vre mcp PROJECT [OUTPUT.glb]` as a child process using MCP over stdio. The host chooses both paths; tool arguments never contain paths. A missing project can be initialized with the `create` tool. An existing project opens on the first query. Supplying the export path enables `export_glb`. The process accepts one JSON-RPC message per line, up to 8 MiB. Requests are synchronous.
 
-The server returns short workflow instructions at initialization and marks each tool with MCP hints: read-only, destructive or idempotent. Begin with `summary`, which lists the declared parameters. Read only what you need: `inspect` and `critique` return bounded summaries; ask `detail` `parts` with `offset` and `limit` for pages and `full` only when necessary. `source` returns selected VCL nodes, materials and recipes with a page of the outline; fetch a node before replacing it with `put`. Preview an edit, then call `render` with that edit in `preview` to see an uncommitted PNG. Apply at the same revision. After `stale_revision` read the summary and plan again; after `busy` or `conflict`, retry. `history` shows the retained states and the journal.
+The server returns short workflow instructions at initialization and marks each tool with MCP hints: read-only, destructive or idempotent. Begin with `summary`, which lists the declared parameters. Read only what you need: `inspect` and `critique` return bounded summaries; ask `detail` `parts` with `offset` and `limit` for pages and `full` only when necessary. `source` returns selected VCL nodes, materials, recipes and derived quantities with a page of the outline; fetch a node before replacing it with `put`. `affects` tells which derived quantities and parts a control reaches before you preview a change. Preview an edit, then call `render` with that edit in `preview` to see an uncommitted PNG. Apply at the same revision. After `stale_revision` read the summary and plan again; after `busy` or `conflict`, retry. `history` shows the retained states and the journal.
 
 | Resource | Content |
 |---|---|

@@ -51,13 +51,29 @@ impl Edit {
 /// Compact project state: the first thing an agent should read.
 pub fn summary(project: &Project) -> Value {
     let doc = project.document();
-    json!({
+    let values = doc.values().unwrap_or_default();
+    let derived: serde_json::Map<String, Value> = doc
+        .derived
+        .iter()
+        .map(|(key, d)| {
+            (
+                key.clone(),
+                json!({"expr": d.expr, "unit": d.unit, "value": values.get(key)}),
+            )
+        })
+        .collect();
+    let mut summary = json!({
         "revision":project.revision(),"can_undo":project.can_undo(),"can_redo":project.can_redo(),
         "id":doc.id,"name":doc.name,"brief":doc.brief,"parameters":doc.parameters,
         "parts":doc.parts.len(),"materials":doc.materials.len(),"recipes":doc.recipes.len(),
         "history":{"states":project.history().count(),"dropped_states":project.dropped_states(),
             "journal":project.journal().len()}
-    })
+    });
+    if !derived.is_empty() {
+        summary["version"] = json!(doc.version);
+        summary["derived"] = Value::Object(derived);
+    }
+    summary
 }
 pub fn diff(before: &Scene, after: &Scene) -> Value {
     let changed: Vec<_> = after
@@ -93,6 +109,7 @@ pub fn schemas() -> Value {
         "card":schemars::schema_for!(library::Card),
         "capture":schemars::schema_for!(reconstruction::Capture),
         "editability":schemars::schema_for!(editability::Query),
+        "affects":schemars::schema_for!(tools::query::AffectsQuery),
         "error":schemars::schema_for!(vre_core::Error)
     })
 }

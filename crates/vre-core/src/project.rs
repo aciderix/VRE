@@ -1,5 +1,5 @@
 use crate::storage::{MAX_BYTES, read_bytes};
-use crate::{Document, Error, Material, Node, Parameter, Recipe, Result, Scene, Unit};
+use crate::{Derived, Document, Error, Material, Node, Parameter, Recipe, Result, Scene, Unit};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -70,6 +70,21 @@ pub enum Change {
     Brief {
         text: String,
     },
+    /// Insert or replace a derived quantity computed from controls and other
+    /// derived quantities, such as `opening + 2 * pier`. Needs VCL version 2.
+    Derive {
+        key: String,
+        derived: Derived,
+    },
+    /// Remove a control or derived quantity that nothing refers to.
+    Undefine {
+        key: String,
+    },
+    /// Raise the document to a newer VCL version. Version 2 adds
+    /// expressions and derived quantities; nothing else changes.
+    Upgrade {
+        version: u32,
+    },
 }
 
 impl Change {
@@ -85,6 +100,9 @@ impl Change {
             Change::Material { id, .. } => ("material", Some(id.clone()), None),
             Change::Recipe { id, .. } => ("recipe", Some(id.clone()), None),
             Change::Brief { .. } => ("brief", None, None),
+            Change::Derive { key, .. } => ("derive", Some(key.clone()), None),
+            Change::Undefine { key } => ("undefine", Some(key.clone()), None),
+            Change::Upgrade { version } => ("upgrade", None, Some(*version as f32)),
         };
         Operation {
             op: op.into(),
@@ -95,14 +113,7 @@ impl Change {
 
     fn apply(&self, doc: &mut Document) -> Result<()> {
         match self {
-            Change::Set { key, value } => {
-                let parameter = doc
-                    .parameters
-                    .get_mut(key)
-                    .ok_or_else(|| Error::not_found("parameter", key))?;
-                parameter.check(key, *value)?;
-                parameter.value = *value;
-            }
+            Change::Set { key, value } => doc.set_value(key, *value)?,
             Change::Define {
                 key,
                 value,
@@ -171,6 +182,54 @@ impl Change {
                 doc.recipes.insert(id.clone(), recipe.clone());
             }
             Change::Brief { text } => doc.brief = text.clone(),
+            Change::Derive { key, derived } => {
+                if doc.parameters.contains_key(key) {
+                    return Err(Error::exists(format!(
+                        "{key} is a control; choose another name for the derived quantity"
+                    ))
+                    .with_target(key));
+                }
+                doc.derived.insert(key.clone(), derived.clone());
+            }
+            Change::Undefine { key } => {
+                if !doc.parameters.contains_key(key) && !doc.derived.contains_key(key) {
+                    return Err(Error::not_found("parameter", key));
+                }
+                let mut users: Vec<String> = doc
+                    .references()
+                    .into_iter()
+                    .filter(|(_, keys)| keys.contains(key))
+                    .map(|(id, _)| id)
+                    .collect();
+                users.extend(doc.derived_dependents(key).into_iter().filter(|d| {
+                    // Only direct readers block removal; indirect ones read through them.
+                    let mut names = std::collections::BTreeSet::new();
+                    if let Ok(e) = crate::expr::Expr::parse(&doc.derived[d].expr) {
+                        e.names(&mut names);
+                    }
+                    names.contains(key)
+                }));
+                if !users.is_empty() {
+                    return Err(Error::precondition(format!(
+                        "{key} is still used by {}",
+                        users.join(", ")
+                    ))
+                    .with_target(key)
+                    .with_details(serde_json::json!({"used_by": users})));
+                }
+                doc.parameters.remove(key);
+                doc.derived.remove(key);
+            }
+            Change::Upgrade { version } => {
+                if *version != crate::VCL_VERSION || doc.version > *version {
+                    return Err(Error::unsupported(format!(
+                        "cannot change VCL version {} to {version}; this build upgrades to {}",
+                        doc.version,
+                        crate::VCL_VERSION
+                    )));
+                }
+                doc.version = *version;
+            }
         }
         Ok(())
     }
@@ -549,7 +608,7 @@ impl Project {
             || states.iter().any(|s| {
                 s.number > revision
                     || s.document.id != states[0].document.id
-                    || s.document.version != 1
+                    || !(1..=crate::VCL_VERSION).contains(&s.document.version)
                     || s.label.len() > MAX_LABEL
             })
         {

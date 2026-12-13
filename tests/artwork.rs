@@ -54,12 +54,20 @@ fn every_example_control_builds_and_acts_at_both_ends_of_its_range() {
                     .set(key, bound)
                     .unwrap_or_else(|e| panic!("{name}.{key} = {bound}: {e}"));
                 let scene = edited.scene().unwrap();
-                let changed = scene
+                let changed: std::collections::BTreeSet<String> = scene
                     .parts
                     .iter()
                     .filter(|part| !base.parts.contains(part))
-                    .count();
-                assert!(changed > 0, "{name}.{key} = {bound} changes nothing");
+                    .map(|part| part.id.clone())
+                    .collect();
+                assert!(
+                    !changed.is_empty(),
+                    "{name}.{key} = {bound} changes nothing"
+                );
+                // The static dependency graph never misses a changed part.
+                let predicted = project.document().affected_by(key).unwrap();
+                let missed: Vec<_> = changed.difference(&predicted).collect();
+                assert!(missed.is_empty(), "{name}.{key}: unpredicted {missed:?}");
             }
         }
     }

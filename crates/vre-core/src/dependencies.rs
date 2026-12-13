@@ -2,20 +2,28 @@
 //! compiling geometry.
 //!
 //! A part depends on a control when its position, rotation, scale, shape,
-//! recipe arguments or modifiers refer to it, or when one of its ancestors
-//! does, because a parent's transform moves its descendants. Recipe bodies
-//! refer only to their own local parameters, so a call depends on the
-//! document controls named in its arguments.
+//! recipe arguments or modifiers refer to it, directly or through derived
+//! quantities, or when the transform of one of its ancestors does: a
+//! parent's transform moves its descendants, but its shape does not.
+//! Recipe bodies refer only to their own local parameters, so a call
+//! depends on the document controls named in its arguments.
+use crate::expr::Expr;
 use crate::{Document, Error, Node, Result};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Collect the controls named by `"$key"` strings and `{"param": key}` objects.
+/// Collect the names read by `"$key"` strings, `"=expression"` strings and
+/// `{"param": key}` objects. Malformed expressions are reported by the
+/// compiler, not here.
 pub(crate) fn collect(value: &Value, out: &mut BTreeSet<String>) {
     match value {
         Value::String(text) => {
             if let Some(key) = text.strip_prefix('$') {
                 out.insert(key.to_owned());
+            } else if let Some(expr) = text.strip_prefix('=')
+                && let Ok(expr) = Expr::parse(expr)
+            {
+                expr.names(out);
             }
         }
         Value::Object(map) => {
@@ -29,12 +37,19 @@ pub(crate) fn collect(value: &Value, out: &mut BTreeSet<String>) {
     }
 }
 
-/// Controls named directly by one node.
-pub(crate) fn node_references(node: &Node) -> BTreeSet<String> {
+/// Names read by a node's position, rotation and scale. Its descendants
+/// inherit them.
+fn transform_references(node: &Node) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for field in [&node.position, &node.rotation, &node.scale] {
         field.iter().for_each(|v| collect(v, &mut out));
     }
+    out
+}
+
+/// Names read by one node: its transform, shape, recipe arguments and modifiers.
+pub(crate) fn node_references(node: &Node) -> BTreeSet<String> {
+    let mut out = transform_references(node);
     match &node.shape {
         // A recipe call reaches document controls only through its arguments.
         Some(shape) if shape.get("recipe").is_some() => {
@@ -53,7 +68,53 @@ pub(crate) fn node_references(node: &Node) -> BTreeSet<String> {
     out
 }
 
+fn has_expression(value: &Value) -> bool {
+    match value {
+        Value::String(text) => text.starts_with('='),
+        Value::Object(map) => map.values().any(has_expression),
+        Value::Array(items) => items.iter().any(has_expression),
+        _ => false,
+    }
+}
+
+/// Whether any node, modifier or recipe uses an `=` expression.
+pub(crate) fn uses_expressions(doc: &Document) -> bool {
+    doc.parts.iter().any(|node| {
+        [&node.position, &node.rotation, &node.scale]
+            .iter()
+            .any(|f| f.iter().any(has_expression))
+            || node.shape.as_ref().is_some_and(has_expression)
+            || serde_json::to_value(&node.modifiers).is_ok_and(|m| has_expression(&m))
+    }) || doc.recipes.values().any(|r| has_expression(&r.shape))
+}
+
 impl Document {
+    /// Derived quantities that read `key`, directly or through other
+    /// derived quantities, in no particular order.
+    pub fn derived_dependents(&self, key: &str) -> BTreeSet<String> {
+        let reads: BTreeMap<&str, BTreeSet<String>> = self
+            .derived
+            .iter()
+            .map(|(name, d)| {
+                let mut names = BTreeSet::new();
+                if let Ok(expr) = Expr::parse(&d.expr) {
+                    expr.names(&mut names);
+                }
+                (name.as_str(), names)
+            })
+            .collect();
+        let mut found = BTreeSet::new();
+        let mut frontier = vec![key.to_owned()];
+        while let Some(current) = frontier.pop() {
+            for (name, names) in &reads {
+                if names.contains(&current) && found.insert((*name).to_owned()) {
+                    frontier.push((*name).to_owned());
+                }
+            }
+        }
+        found
+    }
+
     /// Controls named directly by each node, keyed by node ID.
     pub fn references(&self) -> BTreeMap<String, BTreeSet<String>> {
         self.parts
@@ -82,20 +143,39 @@ impl Document {
         out
     }
 
-    /// Parts that a change of `key` can move or reshape: the nodes that
-    /// refer to it and their descendants. Fails with `not_found` for an
-    /// unknown control.
-    pub fn affected_by(&self, key: &str) -> Result<BTreeSet<String>> {
-        if !self.parameters.contains_key(key) {
-            return Err(Error::not_found("parameter", key));
-        }
-        let direct = self
+    fn affected(
+        &self,
+        key: &str,
+        references: &BTreeMap<String, BTreeSet<String>>,
+    ) -> BTreeSet<String> {
+        let mut names = self.derived_dependents(key);
+        names.insert(key.to_owned());
+        let direct: BTreeSet<String> = references
+            .iter()
+            .filter(|(_, keys)| !keys.is_disjoint(&names))
+            .map(|(id, _)| id.clone())
+            .collect();
+        // Only a transform carries a change to the descendants.
+        let moved: BTreeSet<String> = self
             .parts
             .iter()
-            .filter(|node| node_references(node).contains(key))
+            .filter(|node| !transform_references(node).is_disjoint(&names))
             .map(|node| node.id.clone())
             .collect();
-        Ok(self.with_descendants(direct))
+        let mut out = self.with_descendants(moved);
+        out.extend(direct);
+        out
+    }
+
+    /// Parts that a change of `key` can move or reshape: the nodes that
+    /// refer to it, directly or through derived quantities, and the
+    /// descendants of those whose transform does. `key` may name a control
+    /// or a derived quantity. Fails with `not_found` for an unknown name.
+    pub fn affected_by(&self, key: &str) -> Result<BTreeSet<String>> {
+        if !self.parameters.contains_key(key) && !self.derived.contains_key(key) {
+            return Err(Error::not_found("parameter", key));
+        }
+        Ok(self.affected(key, &self.references()))
     }
 
     /// For every control, the parts it affects. Controls that affect
@@ -104,14 +184,7 @@ impl Document {
         let references = self.references();
         self.parameters
             .keys()
-            .map(|key| {
-                let direct = references
-                    .iter()
-                    .filter(|(_, keys)| keys.contains(key))
-                    .map(|(id, _)| id.clone())
-                    .collect();
-                (key.clone(), self.with_descendants(direct))
-            })
+            .map(|key| (key.clone(), self.affected(key, &references)))
             .collect()
     }
 }
@@ -158,7 +231,11 @@ mod tests {
             lean,
             BTreeSet::from(["stand", "pole", "cap"].map(String::from))
         );
-        assert_eq!(doc.affected_by("height").unwrap().len(), 2);
+        // The pole's shape reads `height`; its child keeps its place.
+        assert_eq!(
+            doc.affected_by("height").unwrap(),
+            BTreeSet::from(["pole".to_owned()])
+        );
         let deps = doc.dependencies();
         assert!(deps["unused"].is_empty());
         assert_eq!(

@@ -1,4 +1,7 @@
-use crate::{Error, ErrorCode, Material, Modifier, Parameter, Part, Result, Scene, err, geometry};
+use crate::expr::Expr;
+use crate::{
+    Error, ErrorCode, Material, Modifier, Parameter, Part, Result, Scene, Unit, err, geometry,
+};
 use glam::{EulerRot, Mat4, Quat, Vec3};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -21,6 +24,10 @@ pub struct Document {
     /// Named controls, each a bare number or a declaration with unit, range and purpose.
     #[serde(default)]
     pub parameters: BTreeMap<String, Parameter>,
+    /// Quantities computed from controls, such as `span = opening + 2 * pier`.
+    /// Version 2 documents only.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub derived: BTreeMap<String, Derived>,
     #[serde(default)]
     pub materials: BTreeMap<String, Material>,
     #[serde(default)]
@@ -31,6 +38,32 @@ pub struct Document {
     #[schemars(length(max = 1024))]
     pub parts: Vec<Node>,
 }
+
+/// A quantity computed from controls and other derived quantities. It cannot
+/// be set directly: change its inputs. An optional range makes it a
+/// constraint that every compilation checks, for example a clearance that
+/// must stay positive.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Derived {
+    /// Expression over controls and derived quantities, without a leading `=`,
+    /// for example `opening + 2 * pier`.
+    pub expr: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<Unit>,
+    /// Smallest valid value, inclusive.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<f32>,
+    /// Largest valid value, inclusive.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+/// Newest VCL version this build reads. Version 2 adds expressions and
+/// derived quantities; every version 1 document is a valid version 2 one.
+pub const VCL_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -111,6 +144,8 @@ pub(crate) fn scalar(value: &Value, params: &Parameters) -> Result<f32> {
         v as f32
     } else if let Some(id) = value.as_str().and_then(|s| s.strip_prefix('$')) {
         lookup(id)?
+    } else if let Some(text) = value.as_str().and_then(|s| s.strip_prefix('=')) {
+        Expr::parse(text)?.eval(&|name| params.get(name).map(|v| f64::from(*v)))? as f32
     } else {
         let expr: Linear =
             serde_json::from_value(value.clone()).map_err(|e| format!("invalid scalar: {e}"))?;
@@ -153,7 +188,7 @@ fn substitute(v: &mut Value, params: &Parameters, depth: usize) -> Result<()> {
     if depth > MAX_DEPTH {
         return Err(Error::limit("expression nesting too deep"));
     }
-    if v.get("param").is_some() || v.as_str().is_some_and(|s| s.starts_with('$')) {
+    if v.get("param").is_some() || v.as_str().is_some_and(|s| s.starts_with(['$', '='])) {
         *v = json!(scalar(v, params)?);
     } else {
         match v {
@@ -184,20 +219,103 @@ fn in_node(error: Error, id: &str) -> Error {
 }
 
 impl Document {
-    /// Current values of all controls.
-    pub fn values(&self) -> Parameters {
-        self.parameters
+    /// Derived quantities in evaluation order, each after the quantities it
+    /// reads. A cycle fails with the names involved.
+    pub fn derived_order(&self) -> Result<Vec<String>> {
+        let mut pending: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+        for (key, derived) in &self.derived {
+            let mut names = BTreeSet::new();
+            Expr::parse(&derived.expr)
+                .map_err(|e| e.context(format_args!("derived {key}")).or_target(key))?
+                .names(&mut names);
+            names.retain(|n| self.derived.contains_key(n));
+            pending.insert(key, names);
+        }
+        let mut order = Vec::with_capacity(pending.len());
+        while !pending.is_empty() {
+            let ready: Vec<&str> = pending
+                .iter()
+                .filter(|(_, needs)| needs.is_empty())
+                .map(|(key, _)| *key)
+                .collect();
+            if ready.is_empty() {
+                let cycle: Vec<&str> = pending.keys().copied().collect();
+                return Err(Error::document(format!(
+                    "derived quantities form a cycle: {}",
+                    cycle.join(", ")
+                ))
+                .with_target(cycle[0]));
+            }
+            for key in ready {
+                pending.remove(key);
+                for needs in pending.values_mut() {
+                    needs.remove(key);
+                }
+                order.push(key.to_owned());
+            }
+        }
+        Ok(order)
+    }
+
+    /// Current values of all controls and derived quantities.
+    pub fn values(&self) -> Result<Parameters> {
+        let mut values: Parameters = self
+            .parameters
             .iter()
             .map(|(key, p)| (key.clone(), p.value))
-            .collect()
+            .collect();
+        for key in self.derived_order()? {
+            let derived = &self.derived[&key];
+            let value = Expr::parse(&derived.expr)
+                .and_then(|e| e.eval(&|name| values.get(name).map(|v| f64::from(*v))))
+                .map_err(|e| e.context(format_args!("derived {key}")).or_target(&key))?
+                as f32;
+            if !value.is_finite() {
+                return Err(
+                    Error::range(format!("derived {key} is not finite as f32")).with_target(&key)
+                );
+            }
+            values.insert(key, value);
+        }
+        Ok(values)
+    }
+
+    /// The settable control named `key`. A derived quantity fails with
+    /// `precondition` and names its inputs; an unknown name with `not_found`.
+    pub fn control(&self, key: &str) -> Result<&Parameter> {
+        if let Some(derived) = self.derived.get(key) {
+            let mut inputs = BTreeSet::new();
+            if let Ok(expr) = Expr::parse(&derived.expr) {
+                expr.names(&mut inputs);
+            }
+            return Err(Error::precondition(format!(
+                "{key} is derived from {}; change its inputs instead",
+                inputs.into_iter().collect::<Vec<_>>().join(", ")
+            ))
+            .with_target(key));
+        }
+        self.parameters
+            .get(key)
+            .ok_or_else(|| Error::not_found("parameter", key))
     }
 
     /// Check a proposed value against the control's declaration.
     pub fn check_value(&self, key: &str, value: f32) -> Result<()> {
-        self.parameters
-            .get(key)
-            .ok_or_else(|| Error::not_found("parameter", key))?
-            .check(key, value)
+        self.control(key)?.check(key, value)
+    }
+
+    /// Set a control after checking its declared range.
+    pub fn set_value(&mut self, key: &str, value: f32) -> Result<()> {
+        self.check_value(key, value)?;
+        if let Some(parameter) = self.parameters.get_mut(key) {
+            parameter.value = value;
+        }
+        Ok(())
+    }
+
+    /// Whether the document uses version 2 features.
+    pub fn uses_version_2(&self) -> bool {
+        !self.derived.is_empty() || crate::dependencies::uses_expressions(self)
     }
 
     fn transform(&self, values: &Parameters, parent: Mat4, node: &Node) -> Result<Mat4> {
@@ -235,7 +353,7 @@ impl Document {
             next = node.parent.as_deref();
             chain.push(node);
         }
-        let values = self.values();
+        let values = self.values()?;
         chain
             .into_iter()
             .rev()
@@ -305,7 +423,7 @@ impl Document {
     }
 
     fn compile_inner(&self) -> Result<Scene> {
-        if self.version != 1 {
+        if !(1..=VCL_VERSION).contains(&self.version) {
             return Err(Error::unsupported(format!(
                 "unsupported VCL version {}",
                 self.version
@@ -317,19 +435,59 @@ impl Document {
         }
         if self.parts.len() > 1024
             || self.parameters.len() > 256
+            || self.derived.len() > 256
             || self.materials.len() > 256
             || self.recipes.len() > 64
         {
             return Err(Error::limit(
-                "document exceeds collection limits (1024 parts, 256 parameters, 256 materials, 64 recipes)",
+                "document exceeds collection limits (1024 parts, 256 parameters, 256 derived quantities, 256 materials, 64 recipes)",
             ));
+        }
+        if self.version < 2 && self.uses_version_2() {
+            return Err(
+                Error::document("expressions and derived quantities need VCL version 2").with_hint(
+                    "add {\"op\":\"upgrade\",\"version\":2} to the edit, or set \"version\": 2",
+                ),
+            );
         }
         for (key, parameter) in &self.parameters {
             identifier(key)?;
             parameter.validate_declaration(key)?;
             parameter.check(key, parameter.value)?;
         }
-        let values = self.values();
+        for (key, derived) in &self.derived {
+            identifier(key)?;
+            if self.parameters.contains_key(key) {
+                return Err(Error::document(format!(
+                    "derived {key} reuses the name of a parameter"
+                ))
+                .with_target(key));
+            }
+            // Reuse the parameter checks for the description and bounds.
+            Parameter {
+                value: 0.0,
+                unit: derived.unit,
+                min: derived.min,
+                max: derived.max,
+                description: derived.description.clone(),
+            }
+            .validate_declaration(key)?;
+        }
+        let values = self.values()?;
+        for (key, derived) in &self.derived {
+            let declared = Parameter {
+                value: values[key],
+                unit: derived.unit,
+                min: derived.min,
+                max: derived.max,
+                description: None,
+            };
+            declared.check(key, values[key]).map_err(|e| {
+                e.with_hint(
+                    "a derived quantity left its declared range: change the controls it reads",
+                )
+            })?;
+        }
         for (id, m) in &self.materials {
             identifier(id)?;
             if !m

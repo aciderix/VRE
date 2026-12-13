@@ -315,7 +315,7 @@ pub fn report(doc: &Document, scene: &Scene, query: &Query) -> Result<Value> {
             "examples": raw_parts.iter().take(8).collect::<Vec<_>>()
         },
         "controls": {
-            "count": controls, "declared": declared,
+            "count": controls, "declared": declared, "derived": doc.derived.len(),
             "unused": unused, "inert": if query.probe { json!(inert) } else { Value::Null },
             "mesh_parts_driven": driving, "probes": if query.probe { json!(probed) } else { Value::Null }
         },

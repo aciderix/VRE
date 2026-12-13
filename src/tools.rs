@@ -16,7 +16,7 @@ use std::path::Path;
 use vre_core::{Document, Error, ErrorCode, Project, ProjectFile, Result};
 
 pub mod query;
-use query::{CritiqueQuery, Detail, HistoryQuery, InspectQuery, SourceQuery};
+use query::{AffectsQuery, CritiqueQuery, Detail, HistoryQuery, InspectQuery, SourceQuery};
 
 /// Where a tool reads and writes, chosen by the host rather than the caller.
 pub struct Host<'a> {
@@ -276,6 +276,12 @@ pub fn catalog(export: bool) -> Vec<Tool> {
             "Read VCL declarations: parameters, a page of the outline, and the complete nodes, materials or recipes you name. Fetch a node before replacing it with put."
         ),
         tool!(
+            "affects",
+            AffectsQuery,
+            READ,
+            "Before an edit, list what a control or derived quantity reaches: the derived quantities that read it and the parts that refer to it, with their descendants."
+        ),
+        tool!(
             "history",
             HistoryQuery,
             READ,
@@ -506,6 +512,7 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                 }
                 "source" => query::source(&project, &decode(args)?)?,
                 "history" => query::history(&project, &decode(args)?)?,
+                "affects" => query::affects(&project, &decode(args)?)?,
                 "preview" => {
                     let edit: Edit = decode(args)?;
                     crate::diff(&project.scene()?, &edit.preview(&project)?)

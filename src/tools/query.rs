@@ -104,6 +104,43 @@ pub struct CritiqueQuery {
     pub limit: usize,
 }
 
+/// Arguments of `affects`.
+#[derive(Clone, Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AffectsQuery {
+    /// A control or a derived quantity.
+    pub key: String,
+    /// First affected part to return, from zero.
+    #[serde(default)]
+    pub offset: usize,
+    /// Number of affected parts, 1..=200.
+    #[serde(default = "default_limit")]
+    pub limit: usize,
+}
+
+/// What changing `key` reaches: derived quantities that read it and the
+/// parts that refer to it or to them, with their descendants.
+pub fn affects(project: &Project, query: &AffectsQuery) -> Result<Value> {
+    let doc = project.document();
+    let parts = doc.affected_by(&query.key)?;
+    let ordered: Vec<Value> = doc
+        .parts
+        .iter()
+        .filter(|n| parts.contains(&n.id))
+        .map(|n| json!(n.id))
+        .collect();
+    let values = doc.values()?;
+    let (kind, unit) = match doc.derived.get(&query.key) {
+        Some(d) => ("derived", d.unit),
+        None => ("control", doc.parameters[&query.key].unit),
+    };
+    Ok(json!({
+        "key": query.key, "kind": kind, "value": values.get(&query.key), "unit": unit,
+        "derived": doc.derived_dependents(&query.key),
+        "parts": Page { offset: query.offset, limit: query.limit }.apply(ordered)?,
+    }))
+}
+
 /// Arguments of `history`.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -491,6 +528,7 @@ pub fn source(project: &Project, query: &SourceQuery) -> Result<Value> {
         "revision": project.revision(),
         "id": doc.id, "name": doc.name, "version": doc.version, "brief": doc.brief,
         "parameters": doc.parameters,
+        "derived": doc.derived,
         "material_ids": doc.materials.keys().collect::<Vec<_>>(),
         "recipe_ids": doc.recipes.keys().collect::<Vec<_>>(),
         "outline": query.page().apply(outline)?,

@@ -99,7 +99,11 @@ fn compare_branches_preserves_input_order_and_replays_a_selection() {
 #[test]
 fn rejects_empty_and_unbounded_requests() {
     let doc = fixture();
-    for variants in [vec![], vec![BTreeMap::new()], vec![doc.values(); 9]] {
+    for variants in [
+        vec![],
+        vec![BTreeMap::new()],
+        vec![doc.values().unwrap(); 9],
+    ] {
         assert!(explore(&fixture(), &Search { variants }).is_err());
     }
 }

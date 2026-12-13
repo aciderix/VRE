@@ -177,6 +177,7 @@ pub fn import_glb(bytes: &[u8]) -> Result<Document> {
         brief: String::new(),
         provenance: Some(json!({"kind":"imported", "format":"VRE GLB 2.0"})),
         parameters: Default::default(),
+        derived: Default::default(),
         materials: Default::default(),
         recipes: Default::default(),
         parts: Vec::new(),
