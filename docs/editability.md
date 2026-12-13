@@ -54,13 +54,13 @@ The automaton passes the driven check because two controls rotate whole subassem
 
 The [gate revision](gate-v2.md) passes all five checks with 852 mesh parts, 23 active controls, 0.83% raw data, 94.1% driven parts, 4.46% duplicated parts and 1.21 compact bytes per triangle. The six path arrays replace explicit ornament data and add links to the two chains. Shared leaf and dial recipes retain explicit triangles. Their bytes count once per definition. Transform inheritance accounts for much of the high driven share.
 
-The [VCL 3 rebuild](observatory.md) passes all five checks with 807 mesh parts generated from 175 declarations: 0% raw data, 0% duplicated shapes, 17 controls and 0.38 compact bytes per triangle. Every mesh part is driven, mostly because `span`, `courses` and `step_rise` move whole assemblies. `parts` reports `declared` nodes separately from the `total` scene parts.
+The [VCL 3 rebuild](observatory.md) passes all five checks with 807 mesh parts generated from 175 declarations: 0% raw data, 0% duplicated shapes, 17 controls and 0.41 compact bytes per triangle. Every mesh part is driven, mostly because `span`, `courses` and `step_rise` move whole assemblies. `parts` reports `declared` nodes separately from the `total` scene parts.
 
 The small [portal](../examples/portal.json) passes every check. Its five controls and three derived quantities reach all four mesh parts, and one recipe builds both piers and the lintel.
 
 ## Improve a failing check
 
-- **Raw share.** Replace a `surface` with the construction it approximates: `lathe`, `profile_sweep`, `bezier_patch`, `vector_relief` or `volume`. Keep explicit triangles for measured surfaces and mark their provenance.
+- **Raw share.** Replace a `surface` with the construction it approximates: `lathe`, `profile_sweep`, `bezier_patch`, `vector_relief`, `relief` for faceted rays, gems and folded leaves, or `volume`. Keep explicit triangles for measured surfaces and mark their provenance.
 - **Driven share.** Declare a control for each proportion a designer would change, and refer to it from every part that depends on it, or from their common parent.
 - **Duplicates.** Turn a copied shape into a recipe called with arguments, a `radial` shape or an `array` modifier.
 - **Inert or unused controls.** Remove them, or connect them to the parts they were meant to drive.

@@ -37,6 +37,7 @@ Use the `kind` discriminator in each shape. Run `vre schema` for JSON types. Flo
 | `gem` | Positive `radius` and `depth`, optional `sides` from 3 to 128 (default 8) | Faceted stone with its girdle at the origin and table facing +Z. |
 | `rosette` | `petals` from 2 to 64, `radius`, `amplitude`, `wire_radius`, optional `lift` | Closed periodic wire with sinusoidal Z motion. Radius must exceed the absolute amplitude plus wire radius. |
 | `path_array` | Nested `motif`, integer `count` from 1 to 128, XYZ `path`, direction `up`, optional `subdivisions` and `closed` | Places rigid copies at the centres of equal-length intervals on the sampled path. |
+| `relief` | Closed XYZ `outline` of 3–256 points, XYZ `front` and `back` points | Faceted low relief: a fan from the raised front point to the outline and one from the back point. The outline runs counterclockwise seen from +Z, is star-shaped around both points' XY positions and may leave the XY plane, as along a folded leaf. The front point lies above the back one. |
 | `radial` | Nested `motif` shape, `count` from 1 to 128, optional XYZ `offset` and `phase_degrees` | Translates the motif before rotating each copy about Z. Up to two nested repeaters. Copies retain separate shells. |
 | `volume` | `resolution` from 8 to 64, ordered `strokes` | Tessellates an implicit field sculpted by 1–32 additive or subtractive ellipsoids. |
 

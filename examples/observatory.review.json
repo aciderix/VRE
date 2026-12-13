@@ -18,7 +18,7 @@
           "identity": {"grade": 3, "observation": "Dial, fifteen-stone arch, banners, lynxes and lanterns read at once."},
           "color": {"grade": 3, "observation": "Teal and blue enamel, gold trim and pale stone keep the study's palette."},
           "volume": {"grade": 3, "observation": "Piers, towers and the voussoir bed keep their depth in the clay three-quarter view."},
-          "detail": {"grade": 3, "observation": "Every carved element of the study is present; only the leaves and rays changed construction."}
+          "detail": {"grade": 3, "observation": "Every carved element of the study is present, with its faceted rays and folded leaves rebuilt as parametric reliefs."}
         }
       },
       {
@@ -28,7 +28,7 @@
           "composition": {"grade": 3, "observation": "The dial rides the crown with the crystal bob clear of the passage."},
           "identity": {"grade": 3, "observation": "Compass rose, season ring, meridian and pivots read as an astronomical dial."},
           "color": {"grade": 3, "observation": "The turquoise eye stays the brightest accent against gold rays."},
-          "volume": {"grade": 2, "observation": "The rays are bevelled plates: their flat tops miss the ridge highlight that the study's faceted rays catch in the beauty view."},
+          "volume": {"grade": 3, "observation": "Each ray rises to a ridge that catches the key light, as in the study."},
           "detail": {"grade": 3, "observation": "84 marks, 12 rays and 12 signs keep the study's rhythm."}
         }
       },
@@ -40,7 +40,7 @@
           "identity": {"grade": 3, "observation": "Velvet cloth, gold border and sunburst badge."},
           "color": {"grade": 3, "observation": "Deep blue cloth separates the gold badge from the stone."},
           "volume": {"grade": 2, "observation": "The cloth is a flat sweep without folds, as in the study."},
-          "detail": {"grade": 2, "observation": "The sunburst rays are bevelled plates; the badge reads flatter than the study's faceted star at close range."}
+          "detail": {"grade": 3, "observation": "The faceted sunburst and its jewel read at close range."}
         }
       },
       {
@@ -50,7 +50,7 @@
           "composition": {"grade": 3, "observation": "The vine climbs the outer pier face and leaves the banner readable."},
           "identity": {"grade": 3, "observation": "Three-lobed ivy leaves in four greens along a moss stem."},
           "color": {"grade": 3, "observation": "Leaf greens vary without competing with the enamel."},
-          "volume": {"grade": 2, "observation": "Leaves are flat extruded outlines without the study's central fold; they read at gate scale and look cut from card in close-up."},
+          "volume": {"grade": 3, "observation": "Each leaf folds along its midrib and catches light on one half."},
           "detail": {"grade": 3, "observation": "The study's 86 leaves, with varied size and tilt."}
         }
       }

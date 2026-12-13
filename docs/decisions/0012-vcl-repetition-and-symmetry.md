@@ -16,7 +16,7 @@ The [roadmap](../roadmap.md#next-steps) asked for symmetry and repetition along 
 
 ## Consequences
 
-The [VCL 3 rebuild of the gate](../observatory.md) reproduces the first study from 175 declarations instead of 787, in 68 KB instead of 292 KB, with 17 controls, no explicit triangles and no duplicated shapes. A release test compiles every control of every example at both ends of its range and checks that `affects` names every changed or removed part, and that each new part comes from a declaration the control counts.
+The [VCL 3 rebuild of the gate](../observatory.md) reproduces the first study from 175 declarations instead of 787, in 69 KB instead of 292 KB, with 17 controls, no explicit triangles and no duplicated shapes. A release test compiles every control of every example at both ends of its range and checks that `affects` names every changed or removed part, and that each new part comes from a declaration the control counts.
 
 Expansion happens at every compilation, bounded by the scene limit of 1,024 parts: the largest combination of the gate's controls builds 997. Generated parts are recomputed, not stored, so an edit to one copy needs a declared part. A mirror reflects geometry exactly; asymmetric detail, such as differently grown ivy, stays declared per side. Deterministic variation uses trigonometric hashes of the index inside expressions; VCL has no random function.
 

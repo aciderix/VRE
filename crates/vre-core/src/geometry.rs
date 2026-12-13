@@ -148,6 +148,16 @@ pub enum Shape {
         #[serde(default)]
         closed: bool,
     },
+    /// A faceted low relief: a fan from a raised `front` point to a closed
+    /// outline and a fan from a `back` point behind it. The outline runs
+    /// counterclockwise seen from +Z and must be star-shaped around both
+    /// points' XY positions; it may leave the XY plane, as along a folded leaf.
+    Relief {
+        #[schemars(length(min = 3, max = 256))]
+        outline: Vec<[f32; 3]>,
+        front: [f32; 3],
+        back: [f32; 3],
+    },
     /// Translate the motif by offset, then repeat about Z in equal steps.
     Radial {
         motif: Box<Shape>,
@@ -215,6 +225,45 @@ fn circle(mesh: &mut Mesh, segments: u32, radius: f32, z: f32, phase: f32) -> u3
         }
     }
     start
+}
+
+/// Two fans over one outline. Each triangle of either fan must face its own
+/// side when projected on XY, which holds exactly when the outline runs
+/// counterclockwise and is star-shaped around the point.
+fn relief(outline: &[[f32; 3]], front: [f32; 3], back: [f32; 3], limit: usize) -> Result<Mesh> {
+    let n = outline.len();
+    if !(3..=256).contains(&n) {
+        return Err(Error::range("a relief outline needs 3 to 256 points").with_target("outline"));
+    }
+    if front[2] <= back[2] {
+        return Err(
+            Error::invalid("a relief's front point must lie above its back point along Z")
+                .with_target("front"),
+        );
+    }
+    let projected = |a: [f32; 3], b: [f32; 3], c: [f32; 3]| {
+        (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    };
+    for i in 0..n {
+        let (a, b) = (outline[i], outline[(i + 1) % n]);
+        if projected(front, a, b) <= 0.0 || projected(back, a, b) <= 0.0 {
+            return Err(Error::invalid(
+                "a relief outline must run counterclockwise and be star-shaped around both points",
+            )
+            .with_target("outline")
+            .with_details(serde_json::json!({"edge": i})));
+        }
+    }
+    let mut mesh = reserve(n + 2, 2 * n, limit)?;
+    mesh.positions.push(front);
+    mesh.positions.push(back);
+    mesh.positions.extend_from_slice(outline);
+    for i in 0..n as u32 {
+        let (a, b) = (2 + i, 2 + (i + 1) % n as u32);
+        mesh.indices.push([0, a, b]);
+        mesh.indices.push([1, b, a]);
+    }
+    Ok(mesh)
 }
 
 /// Build and validate local geometry before it can enter the scene.
@@ -392,6 +441,11 @@ fn generate(shape: &Shape, limit: usize, nesting: usize) -> Result<Mesh> {
             }
             sweep::tube(&path, *wire_radius, None, 8, 1, true, limit)
         }
+        Shape::Relief {
+            outline,
+            front,
+            back,
+        } => relief(outline, *front, *back, limit),
         Shape::PathArray {
             motif,
             count,

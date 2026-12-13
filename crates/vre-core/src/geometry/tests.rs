@@ -418,3 +418,29 @@ fn path_array_rejects_bad_frames_and_nested_budget_overruns() {
         assert!(build(&serde_json::from_value(bad).unwrap()).is_err());
     }
 }
+
+#[test]
+fn reliefs_are_closed_faceted_solids_and_reject_tangled_outlines() {
+    // The study's ray: a kite raised to a ridge in front, shallow behind.
+    let ray = shape(
+        r#"{"kind":"relief","outline":[[0.1,0,0],[0.25,-0.04,0],[0.6,0,0],[0.25,0.04,0]],
+            "front":[0.25,0,0.05],"back":[0.25,0,-0.02]}"#,
+    );
+    let mesh = build(&ray).unwrap();
+    assert_eq!((mesh.positions.len(), mesh.indices.len()), (6, 8));
+    assert!(solid(&mesh) > 0.0);
+    // A folded leaf: the outline leaves the XY plane.
+    let leaf = shape(
+        r#"{"kind":"relief","outline":[[0,-1,-0.1],[0.6,-0.2,0.05],[0.7,0.2,0.1],[0,0.4,0.04],
+            [-0.7,0.2,0.1],[-0.6,-0.2,0.05]],"front":[0,-0.05,0.2],"back":[0,-0.05,-0.04]}"#,
+    );
+    assert!(solid(&build(&leaf).unwrap()) > 0.0);
+    // Clockwise, not star-shaped around the point, or inverted points fail.
+    for bad in [
+        r#"{"kind":"relief","outline":[[0,0,0],[0,1,0],[1,0,0]],"front":[0.3,0.3,0.1],"back":[0.3,0.3,-0.1]}"#,
+        r#"{"kind":"relief","outline":[[0,0,0],[1,0,0],[0,1,0]],"front":[2,2,0.1],"back":[0.3,0.3,-0.1]}"#,
+        r#"{"kind":"relief","outline":[[0,0,0],[1,0,0],[0,1,0]],"front":[0.3,0.3,-0.1],"back":[0.3,0.3,0.1]}"#,
+    ] {
+        assert!(build(&shape(bad)).is_err(), "{bad}");
+    }
+}

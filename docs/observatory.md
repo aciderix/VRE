@@ -4,7 +4,7 @@
 
 ![Left, the first study; right, its VCL 3 rebuild at the same camera and light](artwork/observatory.png)
 
-This document rebuilds the [first gate study](benchmarks.md#observatory-gate--high-noon) without its Python generator and without changing its design. The study declares 787 parts in 292 KB, four of them reachable by controls. The rebuild declares 175 nodes in 68 KB. Repetition and mirroring expand them into 842 parts, and 17 controls reach every one of them. No part holds explicit triangles, and no shape is copied verbatim.
+This document rebuilds the [first gate study](benchmarks.md#observatory-gate--high-noon) without its Python generator and without changing its design. The study declares 787 parts in 292 KB, four of them reachable by controls. The rebuild declares 175 nodes in 69 KB. Repetition and mirroring expand them into 842 parts, and 17 controls reach every one of them. No part holds explicit triangles, and no shape is copied verbatim.
 
 The [revision in VCL 2](gate-v2.md) answers a different question: it changes the proportions toward the supplied concept and measures the gain. This rebuild keeps the study's proportions and tests how compactly VRE can state them. The two documents share the subject but not their part IDs.
 
@@ -51,7 +51,7 @@ Both versions were measured with the [review protocol](quality-and-evaluation.md
 | Weighted loss against the concept, frame mask | 0.3091 | 0.3097 |
 | Region loss, dial and suspension | 0.3141 | 0.3137 |
 | Region loss, western relief | 0.3128 | 0.3144 |
-| Source size | 292 KB | 68 KB |
+| Source size | 292 KB | 69 KB |
 | Declared nodes, scene parts | 787, 787 | 175, 842 |
 | Controls, derived quantities | 4, 0 | 17, 9 |
 | Explicit triangle data | 28.5% | 0% |
@@ -60,13 +60,7 @@ Both versions were measured with the [review protocol](quality-and-evaluation.md
 
 Both registrations reach the same angular bound, which shows the study's proportions rather than the construction. In clay the two versions are hard to tell apart.
 
-The [stored review](../examples/observatory.review.json) grades the rebuild against the study under the delivery standard and meets the rubric. Three cells drop from 3 to 2 in close-up. All three come from replacing the study's explicit relief triangles:
-
-- **Dial volume.** The compass rays are bevelled plates. Their flat tops miss the ridge highlight of the study's faceted rays.
-- **Banner detail.** The sunburst badge reads flatter, for the same reason.
-- **Ivy volume.** The leaves are flat extruded outlines without the study's central fold.
-
-A parametric relief shape, a fan of facets from an outline to a raised point, would restore all three without explicit triangles.
+The [stored review](../examples/observatory.review.json) grades the rebuild against the study under the delivery standard and meets the rubric in every cell. A first version replaced the study's explicit relief triangles with bevelled plates and flat extrusions, and three cells dropped to 2 in close-up: the compass rays and the banner badge lost their ridge highlight, and the ivy leaves their fold. The [`relief` shape](geometry.md#shape-reference) now builds the same faceted rays, diamonds and folded leaves from an outline and two points, without explicit triangles, and the close-ups match the study.
 
 ## Reproduce
 
