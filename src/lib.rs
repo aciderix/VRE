@@ -4,6 +4,7 @@ pub mod aging;
 pub mod annotation;
 pub mod assembly;
 pub mod assessment;
+pub mod cameras;
 pub mod checkpoint;
 pub mod clearance;
 pub mod delivery;
@@ -129,6 +130,7 @@ pub fn schemas() -> Value {
         "views_edit":schemars::schema_for!(views::Edit),
         "detect_views":schemars::schema_for!(views::Detect),
         "view_mask":schemars::schema_for!(views::MaskRequest),
+        "fit_cameras":schemars::schema_for!(cameras::Fit),
         "assessment":schemars::schema_for!(assessment::Assessment),
         "review":schemars::schema_for!(assessment::Record),
         "repair":schemars::schema_for!(repair::Repair),

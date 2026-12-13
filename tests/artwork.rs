@@ -725,3 +725,85 @@ fn the_cube_views_give_one_symmetric_part_each() {
         assert_eq!(view.silhouette.as_ref(), Some(&measured), "{}", view.id);
     }
 }
+
+/// Cameras are fitted on renders whose box and scale are known: masks from
+/// the rendered pixels, then a parallel fit across eight orientations.
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn fitted_cameras_recover_a_rendered_box_and_report_a_mislabelled_view() {
+    use vre::cameras::{Observation, solve};
+    use vre::vision::{Settings, segment};
+    let doc: vre_core::Document = serde_json::from_value(serde_json::json!({
+        "version": 1, "id": "crate", "name": "Crate", "brief": "",
+        "parts": [{"id": "body", "name": "Body", "position": [0, 0, -0.2],
+            "shape": {"kind": "extrude", "depth": 0.4,
+                "profile": [[-0.6, -0.3], [0.6, -0.3], [0.6, 0.3], [-0.6, 0.3]]}}]
+    }))
+    .unwrap();
+    let scene = Project::new(doc).unwrap().scene().unwrap();
+    let orientations = [
+        (0.0, 0.0),
+        (180.0, 0.0),
+        (90.0, 0.0),
+        (-90.0, 0.0),
+        (0.0, 90.0),
+        (0.0, -90.0),
+        (35.0, 25.0),
+        (-120.0, -20.0),
+    ];
+    let mut observations = Vec::new();
+    for (i, &(yaw, pitch)) in orientations.iter().enumerate() {
+        let camera = Camera {
+            width: 512,
+            height: 512,
+            yaw,
+            pitch,
+            target: Some([0., 0., 0.]),
+            span: Some(2.0),
+            mode: Mode::Beauty,
+            ..Camera::default()
+        };
+        let frame = render(&scene, &camera).unwrap();
+        let raster = vre::views::Raster {
+            width: frame.width,
+            height: frame.height,
+            rgba: frame.rgba.as_chunks::<4>().0.to_vec(),
+        };
+        let seg = segment(&raster, [0, 0, 512, 512], &Settings::default()).unwrap();
+        let mut b = [
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+        ];
+        for (k, _) in seg.inside.iter().enumerate().filter(|(_, inside)| **inside) {
+            let (x, y) = ((k % 512) as f64, (k / 512) as f64);
+            b = [b[0].min(x), b[1].min(y), b[2].max(x + 1.), b[3].max(y + 1.)];
+        }
+        observations.push(Observation {
+            id: format!("view{i}"),
+            group: "renders".into(),
+            yaw_deg: yaw as f64,
+            pitch_deg: pitch as f64,
+            bounds_px: b,
+        });
+    }
+    let solution = solve(&observations, 0.03).unwrap();
+    let sides = solution.sides.map(Option::unwrap);
+    for (got, want) in sides.iter().zip([1.0, 0.5, 1.0 / 3.0]) {
+        assert!((got - want).abs() < 0.02, "{sides:?}");
+    }
+    // 256 pixels per metre; the largest side, 1.2 m, is the unit.
+    let scale = solution.scales[0].1;
+    assert!((scale / (256.0 * 1.2) - 1.0).abs() < 0.02, "{scale}");
+    assert!(
+        solution.inconsistent.is_empty(),
+        "{:?}",
+        solution.inconsistent
+    );
+    // Label the side view as a front view: it no longer fits.
+    let mut wrong = observations.clone();
+    wrong[2].yaw_deg = 0.0;
+    let solution = solve(&wrong, 0.03).unwrap();
+    assert!(solution.inconsistent.contains(&"view2".to_string()));
+}

@@ -21,6 +21,7 @@ The four tools need a workspace chosen by the host. Elsewhere they fail with `pr
 | `detect_views` | Proposes one window per object on a source, in reading order, each matched to the existing view it covers. | No |
 | `view_image` | Returns one view's crop as a PNG, reduced to `max_px` (64–2048, default 768), with landmarks marked and the transform to source pixels. | No |
 | `view_mask` | Measures one view's subject: a mask without backdrop or soft shadows, holes, outlines as polygons in source pixels, mirror axes and an overlay PNG. | No |
+| `fit_cameras` | Fits parallel cameras and the subject's relative bounding box to views with yaw and pitch hypotheses, and reports the views the others cannot explain. | No |
 | `views_edit` | Adds sources and puts or removes views at the workspace revision, all or none. | The workspace file |
 
 ### Detect the panels of a sheet
@@ -72,6 +73,18 @@ Each journal entry keeps what its changes replaced. To reverse a correction, put
 
 The result gives `backdrop` (border colour, the step used and `shaded_px`, the shadow and gradient pixels kept out of the subject) and `mask` (`area_px`, `share`, `bounds_px`, `parts`, `holes`, `hole_px`, `specks_removed_px`). It also gives `silhouette` with `outer` and `holes` in source pixels, the `simplify_px` used, and `symmetry` with the best `vertical` and `horizontal` mirror axis (`at_px`, `iou`). The overlay shows backdrop in pink, holes in amber, outlines in green and the vertical axis dashed. Nothing is stored. To approve an outline, put the reported `silhouette` on the view with `views_edit`. [ADR 0018](decisions/0018-view-masks-and-outlines.md) records the method and its tests against exact render coverage.
 
+### Fit cameras
+
+`fit_cameras` uses each view's `camera` hypothesis, `yaw_deg` and `pitch_deg` as in VRE's renderer, and the bounds of its approved silhouette. A view without an approved silhouette is measured with default mask settings.
+
+| Field | Unit, range | Default | Meaning |
+|---|---|---|---|
+| `views` | IDs, 2–512 | every `fit` view with a camera | The views to fit. |
+| `scale` | `source` or `view` | `source` | Views on one source share one scale, or each view has its own. |
+| `tolerance` | share, 0.001–0.2 | 0.03 | The largest residual, as a share of the observed extent, before a view is reported as inconsistent. |
+
+The result gives `subject` with `width`, `height` and `depth`, relative with the largest at 1, plus `unobserved` sides. It also gives `scales` in pixels per unit, and `views` with each view's scale, `centre_px`, observed and predicted extents and residuals. It then lists `inconsistent` views and `rms_px`. A view without a camera hypothesis fails with `precondition`. [ADR 0019](decisions/0019-camera-hypotheses-and-view-consistency.md) records the model.
+
 ## Example: the cube
 
 ```sh
@@ -84,6 +97,8 @@ w=references/cube/views.json
 
 `views` reports two verified sources and nine views: six `fit`, two `holdout` and one `unused`. `detect_views` finds the sheet's eight objects in two rows of four. Each matches its recorded view, from `front` to `rear_oblique`, and none is missing. The ninth view is the separate three-quarter image. It repeats the front oblique's viewpoint, so it stays `unused`.
 
-`view_mask` gives one part per view with automatic settings. The steps chosen from the border are 3 or 4, and there are no holes. The six face views are mirror-symmetric to 0.98 or more about their vertical axis, the obliques to about 0.90. The eight sheet outlines, from 75 to 188 points, are stored in the workspace at revision 1.
+`view_mask` gives one part per view with automatic settings. The steps chosen from the border are 3 or 4, and there are no holes. The six face views are mirror-symmetric to 0.98 or more about their vertical axis, the obliques to about 0.90. The eight sheet outlines, from 75 to 188 points, are stored in the workspace at revision 1. Revision 2 adds camera hypotheses to the six fit views: front 0°, rear 180°, sides ±90° and top and base at a pitch of ±90°. The side signs and the faces' pitch of 0° are unconfirmed.
+
+`fit_cameras` shows that the sheet is not drawn at one scale. One edge measures 297 to 333 pixels across the panels, and with one scale the front, rear and base views are inconsistent. With `"scale":"view"` the six views agree within 1.8%: width 0.953, height 1 and depth 0.933, relative. A face pitch from 0 to 15° fits the outlines equally well, so the elevation must come from shared landmarks.
 
 To correct a crop, read the view with `views` and `detail` `full`. Change `window_px` and put it back at the current revision. To record a panel that a sheet lacks, leave it out. The protocol then reports that view as unevaluated.

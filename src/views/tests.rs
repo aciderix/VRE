@@ -368,3 +368,22 @@ fn the_cube_sheet_yields_its_eight_views_in_reading_order() {
     );
     assert_eq!(report["views_without_object"], json!([]));
 }
+
+#[test]
+fn the_cube_sheet_is_consistent_only_with_a_scale_per_view() {
+    let path = Path::new("references/cube/views.json");
+    let fit = |scale: &str| {
+        let request = serde_json::from_value(json!({"scale": scale})).unwrap();
+        fit_cameras(path, &request).unwrap()
+    };
+    // One edge of the cube measures 297 to 333 pixels across the panels.
+    let shared = fit("source");
+    assert_eq!(shared["inconsistent"], json!(["front", "rear", "base"]));
+    let own = fit("view");
+    assert_eq!(own["inconsistent"], json!([]));
+    let subject = &own["subject"];
+    for (side, want) in [("width", 0.953), ("height", 1.0), ("depth", 0.933)] {
+        let got = subject[side].as_f64().unwrap();
+        assert!((got - want).abs() < 0.005, "{side}: {got}");
+    }
+}

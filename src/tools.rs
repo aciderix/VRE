@@ -583,6 +583,12 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "Measure a view's subject: mask without backdrop or soft shadows, holes, outline polygons in source pixels, mirror axes, and an overlay PNG. Stores nothing."
         ));
         list.push(tool!(
+            "fit_cameras",
+            crate::cameras::Fit,
+            READ,
+            "Fit parallel cameras and the subject's relative box to views with yaw and pitch hypotheses: scale, centre and residuals per view, and the views the others cannot explain."
+        ));
+        list.push(tool!(
             "views_edit",
             crate::views::Edit,
             write(true, false),
@@ -722,7 +728,7 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
             let repair: crate::repair::Repair = decode(args)?;
             host.update_with(|project| crate::repair::run(project, &repair))?
         }
-        "views" | "detect_views" | "view_image" | "view_mask" | "views_edit" => {
+        "views" | "detect_views" | "view_image" | "view_mask" | "fit_cameras" | "views_edit" => {
             let (data, pngs) = crate::views::call(host.views, host.actor, name, args)?;
             images.extend(pngs);
             data

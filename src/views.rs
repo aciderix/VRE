@@ -800,6 +800,25 @@ pub fn mask(path: &Path, request: &MaskRequest) -> Result<(Value, Vec<u8>)> {
     Ok((data, encode(&out, ow, oh)?))
 }
 
+/// `fit_cameras`: parallel cameras and the subject's relative bounding box
+/// from each view's camera hypothesis and silhouette. A view without an
+/// approved silhouette is measured with default mask settings.
+pub fn fit_cameras(path: &Path, fit: &crate::cameras::Fit) -> Result<Value> {
+    let workspace = load(path)?;
+    let observations = crate::cameras::observations(&workspace, fit, |view| {
+        let raster = source_raster(path, workspace.source(&view.source)?)?;
+        let (data, ..) =
+            crate::vision::report(&raster, view.window_px, &crate::vision::Settings::default())?;
+        serde_json::from_value(data["mask"]["bounds_px"].clone()).map_err(|_| {
+            Error::precondition("no subject found in this view's window").with_target(&view.id)
+        })
+    })?;
+    let solution = crate::cameras::solve(&observations, fit.tolerance)?;
+    let mut report = crate::cameras::report(&solution);
+    report["revision"] = json!(workspace.revision);
+    Ok(report)
+}
+
 /// `views_edit`: apply changes at the workspace's revision under its lock,
 /// all or none, and write the file atomically.
 pub fn edit(path: &Path, actor: &str, edit: &Edit) -> Result<Value> {
@@ -915,6 +934,7 @@ pub fn call(
             let (data, png) = mask(path, &decode(args)?)?;
             (data, vec![png])
         }
+        "fit_cameras" => (fit_cameras(path, &decode(args)?)?, Vec::new()),
         "views_edit" => (edit(path, actor, &decode(args)?)?, Vec::new()),
         _ => return Err(Error::not_found("tool", name)),
     })
