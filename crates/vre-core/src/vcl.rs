@@ -1,4 +1,5 @@
 use crate::expr::Expr;
+use crate::instances::{Mirror, Repeat};
 use crate::{
     Error, ErrorCode, Material, Modifier, Parameter, Part, Result, Scene, Unit, err, geometry,
 };
@@ -9,7 +10,7 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Values of numeric controls during evaluation.
-type Parameters = BTreeMap<String, f32>;
+pub(crate) type Parameters = BTreeMap<String, f32>;
 const MAX_ELEMENTS: usize = 500_000;
 const MAX_DEPTH: usize = 32;
 
@@ -62,8 +63,9 @@ pub struct Derived {
 }
 
 /// Newest VCL version this build reads. Version 2 adds expressions and
-/// derived quantities; every version 1 document is a valid version 2 one.
-pub const VCL_VERSION: u32 = 2;
+/// derived quantities, version 3 repetition, mirroring and the `count`
+/// unit. Every older document is valid in a newer version.
+pub const VCL_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -96,6 +98,14 @@ pub struct Node {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schemars(length(max = 32))]
     pub modifiers: Vec<Modifier>,
+    /// Instantiate this node and its subtree once per index, optionally
+    /// along a curve. Instance k of `stone` is `stone_k`. Version 3.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<Repeat>,
+    /// Also build a reflected twin of this node and its subtree, renaming
+    /// their IDs, such as `west_pier` to `east_pier`. Version 3.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirror: Option<Mirror>,
 }
 
 fn zero() -> [Value; 3] {
@@ -105,7 +115,7 @@ fn one() -> [Value; 3] {
     [json!(1), json!(1), json!(1)]
 }
 
-fn identifier(id: &str) -> Result<()> {
+pub(crate) fn identifier(id: &str) -> Result<()> {
     if id.is_empty()
         || id.len() > 80
         || !id
@@ -189,7 +199,14 @@ fn substitute(v: &mut Value, params: &Parameters, depth: usize) -> Result<()> {
         return Err(Error::limit("expression nesting too deep"));
     }
     if v.get("param").is_some() || v.as_str().is_some_and(|s| s.starts_with(['$', '='])) {
-        *v = json!(scalar(v, params)?);
+        let x = scalar(v, params)?;
+        // A whole result stays an integer, so counts such as `segments`
+        // can come from a counted control.
+        *v = if x.fract() == 0.0 && x.abs() < 16_777_216.0 {
+            json!(x as i64)
+        } else {
+            json!(x)
+        };
     } else {
         match v {
             Value::Object(map) => {
@@ -206,6 +223,106 @@ fn substitute(v: &mut Value, params: &Parameters, depth: usize) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// An arc or ellipse given instead of a point list for a `path`: points in
+/// the XY plane of `center`, angles in degrees counterclockwise from +X.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ArcPath {
+    #[serde(default)]
+    radius: Option<f32>,
+    /// Radii along X and Y, for an ellipse.
+    #[serde(default)]
+    radii: Option<[f32; 2]>,
+    start: f32,
+    end: f32,
+    /// Straight spans along the arc, 1 to 1024. Default 72.
+    #[serde(default = "seventy_two")]
+    segments: u32,
+    #[serde(default)]
+    center: [f32; 3],
+}
+
+fn seventy_two() -> u32 {
+    72
+}
+
+/// Replace every `"path": {"arc": {...}}` with its points. A full turn
+/// omits the repeated end point, so it suits closed sweeps.
+fn expand_paths(value: &mut Value) -> Result<()> {
+    match value {
+        Value::Object(map) => {
+            if let Some(path) = map.get_mut("path")
+                && let Some(arc) = path.get("arc")
+            {
+                let ArcPath {
+                    radius,
+                    radii,
+                    start,
+                    end,
+                    segments,
+                    center,
+                } = serde_json::from_value(arc.clone())
+                    .map_err(|e| Error::document(format!("invalid arc path: {e}")))?;
+                let [rx, ry] = match (radius, radii) {
+                    (Some(r), None) => [r, r],
+                    (None, Some(r)) => r,
+                    _ => {
+                        return Err(Error::document("an arc path takes either radius or radii"));
+                    }
+                };
+                if !(1..=1024).contains(&segments)
+                    || !(rx > 0. && ry > 0.)
+                    || !rx.is_finite()
+                    || !ry.is_finite()
+                    || !start.is_finite()
+                    || !end.is_finite()
+                    || start == end
+                {
+                    return Err(Error::range(
+                        "an arc path needs positive radii, distinct finite angles and 1 to 1024 segments",
+                    ));
+                }
+                let full = (end - start).abs() >= 360.;
+                let count = if full { segments } else { segments + 1 };
+                let points: Vec<Value> = (0..count)
+                    .map(|k| {
+                        let angle =
+                            (start + (end - start) * k as f32 / segments as f32).to_radians();
+                        json!([
+                            center[0] + rx * angle.cos(),
+                            center[1] + ry * angle.sin(),
+                            center[2]
+                        ])
+                    })
+                    .collect();
+                *path = Value::Array(points);
+            }
+            for item in map.values_mut() {
+                expand_paths(item)?;
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                expand_paths(item)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Whether a shape uses an arc path, a version 3 feature.
+pub(crate) fn has_arc_path(value: &Value) -> bool {
+    match value {
+        Value::Object(map) => {
+            map.get("path").is_some_and(|p| p.get("arc").is_some())
+                || map.values().any(has_arc_path)
+        }
+        Value::Array(items) => items.iter().any(has_arc_path),
+        _ => false,
+    }
 }
 
 /// Attribute an error raised while compiling one node. Generic validation
@@ -318,7 +435,37 @@ impl Document {
         !self.derived.is_empty() || crate::dependencies::uses_expressions(self)
     }
 
-    fn transform(&self, values: &Parameters, parent: Mat4, node: &Node) -> Result<Mat4> {
+    /// Whether the document uses version 3 features: repetition, mirroring
+    /// or controls counted in whole numbers.
+    pub fn uses_version_3(&self) -> bool {
+        crate::instances::generates(self)
+            || self
+                .parts
+                .iter()
+                .filter_map(|n| n.shape.as_ref())
+                .any(has_arc_path)
+            || self.recipes.values().any(|r| has_arc_path(&r.shape))
+            || self
+                .parameters
+                .values()
+                .any(|p| p.unit == Some(Unit::Count))
+            || self.derived.values().any(|d| d.unit == Some(Unit::Count))
+    }
+
+    /// The first version that holds every feature the document uses.
+    pub fn required_version(&self) -> u32 {
+        if self.uses_version_3() {
+            3
+        } else if self.uses_version_2() {
+            2
+        } else {
+            1
+        }
+    }
+
+    /// A placed node: `parent * pre * local`. Reflections from mirrored twins
+    /// make the determinant negative; the compiler then reverses windings.
+    fn transform(&self, values: &Parameters, parent: Mat4, pre: Mat4, node: &Node) -> Result<Mat4> {
         let scale = vector(&node.scale, values)?;
         if scale.min_element() <= 0. {
             return Err(Error::range("scale must be positive"));
@@ -329,37 +476,40 @@ impl Document {
             Quat::from_euler(EulerRot::XYZ, r.x, r.y, r.z),
             vector(&node.position, values)?,
         );
-        let world = parent * local;
+        let world = parent * pre * local;
         let determinant = world.determinant();
-        if !world.is_finite() || !determinant.is_finite() || determinant <= 0. {
+        if !world.is_finite() || !determinant.is_finite() || determinant.abs() < f32::MIN_POSITIVE {
             return Err(Error::range("singular or non-finite transform"));
         }
         Ok(world)
     }
 
-    /// The local-to-world transform of an evaluated component.
+    /// The local-to-world transform of a scene part, declared or generated.
     pub fn world_transform(&self, id: &str) -> Result<Mat4> {
-        let mut chain = Vec::new();
-        let mut next = Some(id);
-        while let Some(current) = next {
-            if chain.len() >= self.parts.len() {
-                return Err(Error::document("missing part or parent cycle").with_target(id));
-            }
-            let node = self
-                .parts
-                .iter()
-                .find(|n| n.id == current)
-                .ok_or_else(|| Error::not_found("part", current))?;
-            next = node.parent.as_deref();
-            chain.push(node);
-        }
         let values = self.values()?;
-        chain
-            .into_iter()
-            .rev()
-            .try_fold(Mat4::IDENTITY, |parent, n| {
-                self.transform(&values, parent, n)
-            })
+        let instances = self.instances(&values)?;
+        let mut worlds: BTreeMap<&str, Mat4> = BTreeMap::new();
+        for instance in &instances {
+            let parent = match &instance.parent {
+                None => Mat4::IDENTITY,
+                Some(p) => *worlds
+                    .get(p.as_str())
+                    .ok_or_else(|| Error::not_found("parent", p))?,
+            };
+            let world = self
+                .transform(
+                    &instance.values(&values),
+                    parent,
+                    instance.pre,
+                    instance.node,
+                )
+                .map_err(|e| in_node(e, &instance.id))?;
+            if instance.id == id {
+                return Ok(world);
+            }
+            worlds.insert(&instance.id, world);
+        }
+        Err(Error::not_found("part", id))
     }
 
     fn shape(
@@ -402,6 +552,7 @@ impl Document {
             .ok_or_else(|| Error::limit("expanded shape budget exceeded (32 MiB)"))?;
         let mut shape = template.clone();
         substitute(&mut shape, params.as_ref().unwrap_or(values), 0)?;
+        expand_paths(&mut shape)?;
         serde_json::from_value(shape).map_err(|e| err!("invalid shape: {e}"))
     }
 
@@ -443,12 +594,16 @@ impl Document {
                 "document exceeds collection limits (1024 parts, 256 parameters, 256 derived quantities, 256 materials, 64 recipes)",
             ));
         }
-        if self.version < 2 && self.uses_version_2() {
-            return Err(
-                Error::document("expressions and derived quantities need VCL version 2").with_hint(
-                    "add {\"op\":\"upgrade\",\"version\":2} to the edit, or set \"version\": 2",
-                ),
-            );
+        let required = self.required_version();
+        if self.version < required {
+            let feature = if required == 3 {
+                "repetition, mirroring and counted controls need VCL version 3"
+            } else {
+                "expressions and derived quantities need VCL version 2"
+            };
+            return Err(Error::document(feature).with_hint(format!(
+                "add {{\"op\":\"upgrade\",\"version\":{VCL_VERSION}}} to the edit, or set \"version\": {VCL_VERSION}"
+            )));
         }
         for (key, parameter) in &self.parameters {
             identifier(key)?;
@@ -526,90 +681,84 @@ impl Document {
                 );
             }
         }
-        let mut worlds = BTreeMap::new();
-        let mut parts = Vec::new();
+        let instances = self.instances(&values)?;
+        let mut worlds: BTreeMap<&str, Mat4> = BTreeMap::new();
+        let mut parts = Vec::with_capacity(instances.len());
         let mut triangles = 0;
         let mut vertices = 0;
         let mut budget = 32 * 1024 * 1024;
-        while parts.len() < self.parts.len() {
-            let start = parts.len();
-            for node in &self.parts {
-                if worlds.contains_key(&node.id) {
-                    continue;
-                }
-                let parent = match &node.parent {
+        for instance in &instances {
+            let node = instance.node;
+            let result = (|| -> Result<()> {
+                let parent = match &instance.parent {
                     None => Mat4::IDENTITY,
-                    Some(id) if !ids.contains(id) => {
-                        return Err(Error::not_found("parent", id).context(&node.id));
-                    }
-                    Some(id) => match worlds.get(id) {
-                        Some(m) => *m,
-                        None => continue,
-                    },
+                    Some(id) => *worlds
+                        .get(id.as_str())
+                        .ok_or_else(|| Error::not_found("parent", id))?,
                 };
-                let result = (|| -> Result<()> {
-                    let world = self.transform(&values, parent, node)?;
-                    let material = match &node.material {
-                        None => Material::default(),
-                        Some(id) => self
-                            .materials
-                            .get(id)
-                            .ok_or_else(|| Error::not_found("material", id))?
-                            .clone(),
-                    };
-                    let mesh = if let Some(spec) = &node.shape {
-                        let shape = self.shape(&values, spec, &mut budget)?;
-                        let mut mesh = geometry::build(&shape)?;
-                        crate::modifiers::apply(
-                            &mut mesh,
-                            &node.modifiers,
-                            &values,
-                            MAX_ELEMENTS - vertices,
-                            MAX_ELEMENTS - triangles,
-                        )?;
-                        triangles += mesh.indices.len();
-                        vertices += mesh.positions.len();
-                        if triangles > MAX_ELEMENTS || vertices > MAX_ELEMENTS {
-                            return Err(Error::limit("scene exceeds 500000 triangles or vertices"));
+                let scoped = instance.values(&values);
+                let world = self.transform(&scoped, parent, instance.pre, node)?;
+                let material = match instance.material {
+                    None => Material::default(),
+                    Some(id) => self
+                        .materials
+                        .get(id)
+                        .ok_or_else(|| Error::not_found("material", id))?
+                        .clone(),
+                };
+                let mesh = if let Some(spec) = &node.shape {
+                    let shape = self.shape(&scoped, spec, &mut budget)?;
+                    let mut mesh = geometry::build(&shape)?;
+                    crate::modifiers::apply(
+                        &mut mesh,
+                        &node.modifiers,
+                        &scoped,
+                        MAX_ELEMENTS - vertices,
+                        MAX_ELEMENTS - triangles,
+                    )?;
+                    triangles += mesh.indices.len();
+                    vertices += mesh.positions.len();
+                    if triangles > MAX_ELEMENTS || vertices > MAX_ELEMENTS {
+                        return Err(Error::limit("scene exceeds 500000 triangles or vertices"));
+                    }
+                    for point in &mut mesh.positions {
+                        let p = world.transform_point3(Vec3::from_array(*point));
+                        if !p.is_finite() || p.abs().max_element() > 1e6 {
+                            return Err(Error::range("world position out of range"));
                         }
-                        for point in &mut mesh.positions {
-                            let p = world.transform_point3(Vec3::from_array(*point));
-                            if !p.is_finite() || p.abs().max_element() > 1e6 {
-                                return Err(Error::range("world position out of range"));
-                            }
-                            *point = p.into();
+                        *point = p.into();
+                    }
+                    // A reflection turns faces inside out: restore their winding.
+                    if world.determinant() < 0. {
+                        for face in &mut mesh.indices {
+                            face.swap(1, 2);
                         }
-                        for &[a, b, c] in &mesh.indices {
-                            let [a, b, c] =
-                                [a, b, c].map(|i| Vec3::from_array(mesh.positions[i as usize]));
-                            if (b - a).cross(c - a).length_squared() == 0. {
-                                return Err(Error::document(
-                                    "collapsed triangle after deformation",
-                                ));
-                            }
+                    }
+                    for &[a, b, c] in &mesh.indices {
+                        let [a, b, c] =
+                            [a, b, c].map(|i| Vec3::from_array(mesh.positions[i as usize]));
+                        if (b - a).cross(c - a).length_squared() == 0. {
+                            return Err(Error::document("collapsed triangle after deformation"));
                         }
-                        Some(mesh)
-                    } else {
-                        if !node.modifiers.is_empty() {
-                            return Err(Error::document("group cannot have modifiers"));
-                        }
-                        None
-                    };
-                    worlds.insert(&node.id, world);
-                    parts.push(Part {
-                        id: node.id.clone(),
-                        name: node.name.clone(),
-                        parent: node.parent.clone(),
-                        mesh,
-                        material,
-                    });
-                    Ok(())
-                })();
-                result.map_err(|e| in_node(e, &node.id))?;
-            }
-            if parts.len() == start {
-                return Err(Error::document("cycle in part hierarchy"));
-            }
+                    }
+                    Some(mesh)
+                } else {
+                    if !node.modifiers.is_empty() {
+                        return Err(Error::document("group cannot have modifiers"));
+                    }
+                    None
+                };
+                worlds.insert(&instance.id, world);
+                parts.push(Part {
+                    id: instance.id.clone(),
+                    name: instance.name.clone(),
+                    parent: instance.parent.clone(),
+                    mesh,
+                    material,
+                });
+                Ok(())
+            })();
+            result.map_err(|e| in_node(e, &instance.id))?;
         }
         Ok(Scene {
             id: self.id.clone(),

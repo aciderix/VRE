@@ -115,6 +115,46 @@ struct Compare {
     include_sheet: bool,
 }
 
+/// Node features described by a schema resource rather than repeated in
+/// every tool that accepts a node, as shapes already are.
+const RESOURCES: [(&str, &str); 2] = [
+    (
+        "#/$defs/Repeat",
+        "VCL 3: instantiate the node and its subtree count times, optionally along a line, arc or path. Schema: vre://schema/repeat.",
+    ),
+    (
+        "#/$defs/Mirror",
+        "VCL 3: add a reflected twin of the node and its subtree with renamed IDs. Schema: vre://schema/mirror.",
+    ),
+];
+
+/// Replace references listed in `table` by a short object with a pointer.
+fn point(value: &mut Value, table: &[(&str, &str)]) {
+    match value {
+        Value::Object(map) => {
+            let shared = map.get("$ref").and_then(Value::as_str).and_then(|r| {
+                table
+                    .iter()
+                    .find(|(name, _)| *name == r)
+                    .map(|(_, text)| *text)
+            });
+            if let Some(description) = shared {
+                *value = json!({"type": "object", "description": description});
+                return;
+            }
+            map.values_mut().for_each(|v| point(v, table));
+        }
+        Value::Array(items) => items.iter_mut().for_each(|v| point(v, table)),
+        _ => {}
+    }
+}
+
+/// `apply` takes exactly what `preview` takes: its changes point there.
+const CHANGES: [(&str, &str); 1] = [(
+    "#/$defs/Change",
+    "One change, exactly as accepted in the changes of the preview tool: set, define, describe, put, remove, material, recipe, brief, derive, undefine or upgrade.",
+)];
+
 /// Nested schemas that another tool already describes in full.
 const SHARED: [(&str, &str); 2] = [
     (
@@ -131,23 +171,7 @@ const SHARED: [(&str, &str); 2] = [
 /// owns them. Several tools accept an edit; repeating its 8 KB schema in
 /// each would cost every session thousands of tokens.
 fn point_to_edit(value: &mut Value) {
-    match value {
-        Value::Object(map) => {
-            let shared = map.get("$ref").and_then(Value::as_str).and_then(|r| {
-                SHARED
-                    .iter()
-                    .find(|(name, _)| *name == r)
-                    .map(|(_, text)| *text)
-            });
-            if let Some(description) = shared {
-                *value = json!({"type": "object", "description": description});
-                return;
-            }
-            map.values_mut().for_each(point_to_edit);
-        }
-        Value::Array(items) => items.iter_mut().for_each(point_to_edit),
-        _ => {}
-    }
+    point(value, &SHARED);
 }
 
 /// Drop `$defs` entries that nothing reachable from the root refers to.
@@ -234,10 +258,11 @@ fn compact(mut schema: Value, inline_edit: bool) -> Value {
         map.remove("title");
     }
     strip(&mut schema);
+    point(&mut schema, &RESOURCES);
     if !inline_edit {
         point_to_edit(&mut schema);
-        prune_definitions(&mut schema);
     }
+    prune_definitions(&mut schema);
     schema
 }
 
@@ -267,12 +292,12 @@ pub fn catalog(export: bool) -> Vec<Tool> {
         destructive,
         idempotent,
     };
-    let mut list = vec![
+    let mut list: Vec<Tool> = vec![
         tool!(
             "create",
             Document,
             write(false, false),
-            "Create the host project from a VCL v1 document. Fails with already_exists if it exists. Read vre://schema/shape for shape types."
+            "Create the host project from a VCL document. Fails with already_exists if it exists. Read vre://schema/shape for shape types."
         ),
         tool!(
             "summary",
@@ -431,6 +456,10 @@ pub fn catalog(export: bool) -> Vec<Tool> {
             "Redo one undone commit at the specified revision."
         ),
     ];
+    if let Some(apply) = list.iter_mut().find(|t| t.name == "apply") {
+        point(&mut apply.schema, &CHANGES);
+        prune_definitions(&mut apply.schema);
+    }
     if export {
         list.push(tool!(
             "export_glb",
@@ -713,8 +742,11 @@ mod tests {
         }
         let render = tools.iter().find(|t| t.name == "render").unwrap();
         assert!(render.schema["$defs"].get("Edit").is_none());
+        let preview = tools.iter().find(|t| t.name == "preview").unwrap();
+        assert!(preview.schema["$defs"].get("Change").is_some());
         let apply = tools.iter().find(|t| t.name == "apply").unwrap();
-        assert!(apply.schema["$defs"].get("Change").is_some());
+        assert!(apply.schema.get("$defs").is_none(), "{}", apply.schema);
+        assert!(apply.schema["properties"]["changes"]["items"]["description"].is_string());
     }
 
     #[test]

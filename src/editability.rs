@@ -124,12 +124,19 @@ fn probes(doc: &Document, key: &str) -> Vec<f32> {
     }
 }
 
+/// Parts changed, added or removed.
 fn changed_parts(base: &Scene, other: &Scene) -> usize {
-    other
+    let changed = other
         .parts
         .iter()
         .filter(|part| !base.parts.contains(part))
-        .count()
+        .count();
+    let removed = base
+        .parts
+        .iter()
+        .filter(|part| !other.parts.iter().any(|p| p.id == part.id))
+        .count();
+    changed + removed
 }
 
 /// Measure `doc`, compiled as `scene`, against `query.budget`.
@@ -163,7 +170,14 @@ pub fn report(doc: &Document, scene: &Scene, query: &Query) -> Result<Value> {
         .filter(|n| n.shape.as_ref().is_some_and(|s| has_surface(doc, s, 0)))
         .map(|n| n.id.as_str())
         .collect();
-    let raw_triangles: usize = raw_parts.iter().filter_map(|id| triangles_of.get(id)).sum();
+    // Scene parts generated from each declaration by repetition and mirroring.
+    let instances = doc.instances(&doc.values()?)?;
+    let raw_triangles: usize = instances
+        .iter()
+        .filter(|i| raw_parts.contains(&i.node.id.as_str()))
+        .filter_map(|i| triangles_of.get(i.id.as_str()))
+        .sum();
+    let generated = instances.iter().filter(|i| i.id != i.node.id).count();
 
     // Controls: declared, unused and, when probed, inert.
     let dependencies = doc.dependencies();
@@ -309,7 +323,7 @@ pub fn report(doc: &Document, scene: &Scene, query: &Query) -> Result<Value> {
         "source_bytes": source_bytes,
         "triangles": triangles,
         "bytes_per_triangle": share(source_bytes, triangles),
-        "parts": {"total": doc.parts.len(), "mesh": mesh_parts},
+        "parts": {"total": scene.parts.len(), "declared": doc.parts.len(), "mesh": mesh_parts},
         "raw": {
             "parts": raw_parts.len(), "bytes": raw_bytes, "triangles": raw_triangles,
             "examples": raw_parts.iter().take(8).collect::<Vec<_>>()
@@ -324,6 +338,9 @@ pub fn report(doc: &Document, scene: &Scene, query: &Query) -> Result<Value> {
             "recipe_calls": counts.get("recipe_calls").copied().unwrap_or(0),
             "radial_shapes": counts.get("radial").copied().unwrap_or(0),
             "array_modifiers": arrays,
+            "repeated_nodes": doc.parts.iter().filter(|n| n.repeat.is_some()).count(),
+            "mirrored_nodes": doc.parts.iter().filter(|n| n.mirror.is_some()).count(),
+            "generated_parts": generated,
             "duplicated_parts": duplicates,
             "duplicate_examples": duplicate_groups.iter().take(5).map(|g| g.iter().take(4).collect::<Vec<_>>()).collect::<Vec<_>>()
         },

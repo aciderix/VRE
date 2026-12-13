@@ -24,6 +24,9 @@ pub enum Unit {
     /// Dimensionless factor, such as a height multiplier.
     #[serde(rename = "ratio")]
     Ratio,
+    /// A whole number of elements, such as the stones of an arch.
+    #[serde(rename = "count")]
+    Count,
 }
 
 impl Unit {
@@ -32,6 +35,7 @@ impl Unit {
             Self::Metre => "m",
             Self::Degree => "deg",
             Self::Ratio => "ratio",
+            Self::Count => "count",
         }
     }
 }
@@ -96,6 +100,17 @@ impl Parameter {
                 Error::range(format!("{key}: min {min} exceeds max {max}")).with_target(key)
             );
         }
+        if self.unit == Some(Unit::Count)
+            && [Some(self.value), self.min, self.max]
+                .into_iter()
+                .flatten()
+                .any(|v| v.fract() != 0.0)
+        {
+            return Err(Error::range(format!(
+                "{key} counts elements: its value and bounds must be whole numbers"
+            ))
+            .with_target(key));
+        }
         if let Some(text) = &self.description
             && (text.trim().is_empty() || text.len() > MAX_DESCRIPTION)
         {
@@ -111,6 +126,13 @@ impl Parameter {
     pub fn check(&self, key: &str, value: f32) -> Result<()> {
         if !value.is_finite() {
             return Err(Error::range(format!("non-finite value for {key}")).with_target(key));
+        }
+        if self.unit == Some(Unit::Count) && value.fract() != 0.0 {
+            return Err(Error::range(format!(
+                "{key} counts elements and must be a whole number, not {value}"
+            ))
+            .with_target(key)
+            .with_details(json!({"value": value, "unit": "count"})));
         }
         let below = self.min.is_some_and(|min| value < min);
         let above = self.max.is_some_and(|max| value > max);

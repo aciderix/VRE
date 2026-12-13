@@ -5,7 +5,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use vre_core::{Document, Error, Project, Result};
+use vre_core::{Error, Project, Result};
 
 /// Largest page of items a caller may request.
 pub const MAX_LIMIT: usize = 200;
@@ -123,22 +123,30 @@ pub struct AffectsQuery {
 pub fn affects(project: &Project, query: &AffectsQuery) -> Result<Value> {
     let doc = project.document();
     let parts = doc.affected_by(&query.key)?;
-    let ordered: Vec<Value> = doc
-        .parts
-        .iter()
-        .filter(|n| parts.contains(&n.id))
-        .map(|n| json!(n.id))
-        .collect();
     let values = doc.values()?;
+    // Scene order, generated parts included.
+    let ordered: Vec<Value> = doc
+        .instances(&values)?
+        .iter()
+        .filter(|i| parts.contains(&i.id))
+        .map(|i| json!(i.id))
+        .collect();
     let (kind, unit) = match doc.derived.get(&query.key) {
         Some(d) => ("derived", d.unit),
         None => ("control", doc.parameters[&query.key].unit),
     };
-    Ok(json!({
+    let mut report = json!({
         "key": query.key, "kind": kind, "value": values.get(&query.key), "unit": unit,
         "derived": doc.derived_dependents(&query.key),
         "parts": Page { offset: query.offset, limit: query.limit }.apply(ordered)?,
-    }))
+    });
+    let counted = doc.counted_by(&query.key)?;
+    if !counted.is_empty() {
+        // Declarations that can gain or lose instances: new parts appear under these IDs.
+        report["repetitions"] = json!(counted.iter().take(50).collect::<Vec<_>>());
+        report["repetitions_total"] = json!(counted.len());
+    }
+    Ok(report)
 }
 
 /// Arguments of `history`.
@@ -224,26 +232,28 @@ pub struct SourceQuery {
     pub limit: usize,
 }
 
-/// Parts named in `wanted` and all their descendants, in document order.
-fn subtree(doc: &Document, wanted: &[String]) -> Result<BTreeSet<String>> {
-    let mut keep: BTreeSet<String> = BTreeSet::new();
+/// Scene parts named in `wanted` and all their descendants.
+fn scene_subtree(instances: &[vre_core::Instance], wanted: &[String]) -> Result<BTreeSet<String>> {
+    let mut children: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for instance in instances {
+        if let Some(parent) = &instance.parent {
+            children.entry(parent).or_default().push(&instance.id);
+        }
+    }
+    let mut keep = BTreeSet::new();
+    let mut pending = Vec::new();
     for id in wanted {
-        if !doc.parts.iter().any(|n| &n.id == id) {
+        if !instances.iter().any(|i| &i.id == id) {
             return Err(Error::not_found("part", id));
         }
-        keep.insert(id.clone());
+        pending.push(id.as_str());
     }
-    loop {
-        let before = keep.len();
-        for node in &doc.parts {
-            if node.parent.as_ref().is_some_and(|p| keep.contains(p)) {
-                keep.insert(node.id.clone());
-            }
-        }
-        if keep.len() == before {
-            return Ok(keep);
+    while let Some(id) = pending.pop() {
+        if keep.insert(id.to_owned()) {
+            pending.extend(children.get(id).into_iter().flatten().copied());
         }
     }
+    Ok(keep)
 }
 
 fn shape_kind(shape: &Option<Value>) -> Value {
@@ -273,15 +283,16 @@ pub fn inspect(project: &Project, report: Value, query: &InspectQuery) -> Result
         Some(Value::Array(parts)) => parts,
         _ => Vec::new(),
     };
-    let material_of: BTreeMap<&str, Option<&str>> = doc
-        .parts
+    // Scene parts, generated ones included, with their materials.
+    let instances = doc.instances(&doc.values()?)?;
+    let material_of: BTreeMap<&str, Option<&str>> = instances
         .iter()
-        .map(|n| (n.id.as_str(), n.material.as_deref()))
+        .map(|i| (i.id.as_str(), i.material))
         .collect();
     let keep = if query.parts.is_empty() {
         None
     } else {
-        Some(subtree(doc, &query.parts)?)
+        Some(scene_subtree(&instances, &query.parts)?)
     };
     let mut out = Map::new();
     out.insert("project".into(), crate::summary(project));
@@ -589,11 +600,15 @@ pub fn source(project: &Project, query: &SourceQuery) -> Result<Value> {
     }
     let mut parts = Map::new();
     for id in &query.parts {
-        let node = doc
-            .parts
-            .iter()
-            .find(|n| &n.id == id)
-            .ok_or_else(|| Error::not_found("part", id))?;
+        let node = doc.parts.iter().find(|n| &n.id == id).ok_or_else(|| {
+            let error = Error::not_found("part", id);
+            match doc.template_of(id) {
+                Some(template) => error.with_hint(format!(
+                    "{id} is generated from {template} by a repeat or mirror; read and edit {template}"
+                )),
+                None => error,
+            }
+        })?;
         parts.insert(id.clone(), json!(node));
     }
     let mut materials = Map::new();

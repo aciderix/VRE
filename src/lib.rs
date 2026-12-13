@@ -96,6 +96,8 @@ pub fn schemas() -> Value {
     json!({
         "vcl":schemars::schema_for!(vre_core::Document),
         "shape":schemars::schema_for!(vre_core::geometry::Shape),
+        "repeat":schemars::schema_for!(vre_core::Repeat),
+        "mirror":schemars::schema_for!(vre_core::Mirror),
         "edit":schemars::schema_for!(Edit),
         "camera":schemars::schema_for!(render::Camera),
         "clearance":schemars::schema_for!(clearance::Clearance),

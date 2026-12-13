@@ -1,5 +1,5 @@
 //! Exercise the full editable assets at delivery resolution. Kept out of the
-//! default debug test loop because the six scenes exceed a million triangles.
+//! default debug test loop because the seven scenes exceed a million triangles.
 use std::path::Path;
 use vre::{
     delivery,
@@ -7,9 +7,10 @@ use vre::{
 };
 use vre_core::{Project, read_json};
 
-const MODELS: [&str; 6] = [
+const MODELS: [&str; 7] = [
     "relic",
     "gate",
+    "observatory",
     "guardian",
     "automaton",
     "sanctuary",
@@ -54,10 +55,16 @@ fn every_example_control_builds_and_acts_at_both_ends_of_its_range() {
                     .set(key, bound)
                     .unwrap_or_else(|e| panic!("{name}.{key} = {bound}: {e}"));
                 let scene = edited.scene().unwrap();
+                // Changed, added and removed parts.
                 let changed: std::collections::BTreeSet<String> = scene
                     .parts
                     .iter()
                     .filter(|part| !base.parts.contains(part))
+                    .chain(
+                        base.parts
+                            .iter()
+                            .filter(|part| !scene.parts.iter().any(|p| p.id == part.id)),
+                    )
                     .map(|part| part.id.clone())
                     .collect();
                 assert!(
@@ -65,8 +72,20 @@ fn every_example_control_builds_and_acts_at_both_ends_of_its_range() {
                     "{name}.{key} = {bound} changes nothing"
                 );
                 // The static dependency graph never misses a changed part.
+                // A part that did not exist comes from a declaration whose
+                // number of instances the control sets.
                 let predicted = project.document().affected_by(key).unwrap();
-                let missed: Vec<_> = changed.difference(&predicted).collect();
+                let counted = project.document().counted_by(key).unwrap();
+                let missed: Vec<_> = changed
+                    .difference(&predicted)
+                    .filter(|id| {
+                        base.parts.iter().any(|p| &p.id == *id)
+                            || !edited
+                                .document()
+                                .template_of(id)
+                                .is_some_and(|t| counted.contains(&t))
+                    })
+                    .collect();
                 assert!(missed.is_empty(), "{name}.{key}: unpredicted {missed:?}");
             }
         }

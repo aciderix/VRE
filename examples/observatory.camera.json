@@ -1,0 +1,14 @@
+{
+  "yaw": -21,
+  "pitch": 5.5,
+  "target": [
+    0.11,
+    4.37,
+    0
+  ],
+  "width": 1024,
+  "height": 1024,
+  "span": 10.63,
+  "mode": "beauty",
+  "ground_shadow": true
+}

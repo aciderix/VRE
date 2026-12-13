@@ -85,8 +85,10 @@ pub enum Change {
     Undefine {
         key: String,
     },
-    /// Raise the document to a newer VCL version. Version 2 adds
-    /// expressions and derived quantities; nothing else changes.
+    /// Raise the document to a newer VCL version, at most the newest this
+    /// build reads. Version 2 adds expressions and derived quantities,
+    /// version 3 repetition, mirroring and counted controls; nothing else
+    /// changes.
     Upgrade {
         version: u32,
     },
@@ -226,9 +228,9 @@ impl Change {
                 doc.derived.remove(key);
             }
             Change::Upgrade { version } => {
-                if *version != crate::VCL_VERSION || doc.version > *version {
+                if *version > crate::VCL_VERSION || doc.version > *version {
                     return Err(Error::unsupported(format!(
-                        "cannot change VCL version {} to {version}; this build upgrades to {}",
+                        "cannot change VCL version {} to {version}; this build reads versions up to {}",
                         doc.version,
                         crate::VCL_VERSION
                     )));

@@ -56,11 +56,15 @@ pub fn stroke(
         return Err("stroke out of range for component transform".into());
     }
     let mut preview = doc.clone();
-    let node = preview
-        .parts
-        .iter_mut()
-        .find(|p| p.id == hit.id)
-        .ok_or("picked component missing")?;
+    let Some(node) = preview.parts.iter_mut().find(|p| p.id == hit.id) else {
+        let template = doc.template_of(hit.id).unwrap_or_default();
+        return Err(vre_core::Error::precondition(format!(
+            "{} is generated from {template} by a repeat or mirror; a sculpt layer on {template} would change every copy",
+            hit.id
+        ))
+        .with_target(hit.id)
+        .with_hint("make the copy a declared part first, or sculpt the declaration on purpose"));
+    };
     node.modifiers.push(Modifier::Sculpt {
         center: center.into(),
         radius,

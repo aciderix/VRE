@@ -4,6 +4,7 @@ mod dependencies;
 mod error;
 pub mod expr;
 pub mod geometry;
+pub mod instances;
 mod modifiers;
 mod parameter;
 mod project;
@@ -13,6 +14,7 @@ mod vcl;
 pub mod view;
 
 pub use error::{Error, ErrorCode, Result};
+pub use instances::{Along, Instance, Mirror, Rename, Repeat, Spacing};
 pub use modifiers::{Axis, Modifier};
 pub use parameter::{Parameter, Unit};
 pub use project::{Change, Event, EventKind, FORMAT_VERSION, Operation, Project};

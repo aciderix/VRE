@@ -6,7 +6,9 @@
 //! quantities, or when the transform of one of its ancestors does: a
 //! parent's transform moves its descendants, but its shape does not.
 //! Recipe bodies refer only to their own local parameters, so a call
-//! depends on the document controls named in its arguments.
+//! depends on the document controls named in its arguments. A repetition's
+//! count and curve decide which instances exist and where, so they act
+//! like a transform. Results name scene parts, generated ones included.
 use crate::expr::Expr;
 use crate::{Document, Error, Node, Result};
 use serde_json::Value;
@@ -47,9 +49,28 @@ fn transform_references(node: &Node) -> BTreeSet<String> {
     out
 }
 
-/// Names read by one node: its transform, shape, recipe arguments and modifiers.
-pub(crate) fn node_references(node: &Node) -> BTreeSet<String> {
+/// Names read by a node's repetition: its count and curve.
+fn repeat_references(node: &Node) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    if let Some(repeat) = &node.repeat
+        && let Ok(value) = serde_json::to_value(repeat)
+    {
+        collect(&value, &mut out);
+    }
+    out
+}
+
+/// Names that move a node and its descendants: its transform and repetition.
+fn placement_references(node: &Node) -> BTreeSet<String> {
     let mut out = transform_references(node);
+    out.extend(repeat_references(node));
+    out
+}
+
+/// Names read by one node: its transform, repetition, shape, recipe
+/// arguments and modifiers.
+pub(crate) fn node_references(node: &Node) -> BTreeSet<String> {
+    let mut out = placement_references(node);
     match &node.shape {
         // A recipe call reaches document controls only through its arguments.
         Some(shape) if shape.get("recipe").is_some() => {
@@ -155,15 +176,54 @@ impl Document {
             .filter(|(_, keys)| !keys.is_disjoint(&names))
             .map(|(id, _)| id.clone())
             .collect();
-        // Only a transform carries a change to the descendants.
+        // Only a transform or a repetition carries a change to the descendants.
         let moved: BTreeSet<String> = self
             .parts
             .iter()
-            .filter(|node| !transform_references(node).is_disjoint(&names))
+            .filter(|node| !placement_references(node).is_disjoint(&names))
             .map(|node| node.id.clone())
             .collect();
-        let mut out = self.with_descendants(moved);
-        out.extend(direct);
+        if !crate::instances::generates(self) {
+            let mut out = self.with_descendants(moved);
+            out.extend(direct);
+            return out;
+        }
+        // Name the generated parts of each affected declaration.
+        let Ok(values) = self.values() else {
+            let mut out = self.with_descendants(moved);
+            out.extend(direct);
+            return out;
+        };
+        let Ok(instances) = self.instances(&values) else {
+            let mut out = self.with_descendants(moved);
+            out.extend(direct);
+            return out;
+        };
+        let mut children: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+        for instance in &instances {
+            if let Some(parent) = &instance.parent {
+                children.entry(parent).or_default().push(&instance.id);
+            }
+        }
+        let mut out: BTreeSet<String> = instances
+            .iter()
+            .filter(|i| moved.contains(&i.node.id))
+            .map(|i| i.id.clone())
+            .collect();
+        let mut pending: Vec<String> = out.iter().cloned().collect();
+        while let Some(id) = pending.pop() {
+            for child in children.get(id.as_str()).into_iter().flatten() {
+                if out.insert((*child).to_owned()) {
+                    pending.push((*child).to_owned());
+                }
+            }
+        }
+        out.extend(
+            instances
+                .iter()
+                .filter(|i| direct.contains(&i.node.id))
+                .map(|i| i.id.clone()),
+        );
         out
     }
 
@@ -176,6 +236,31 @@ impl Document {
             return Err(Error::not_found("parameter", key));
         }
         Ok(self.affected(key, &self.references()))
+    }
+
+    /// Declared nodes whose number of instances depends on `key`, directly
+    /// or through derived quantities, and their declared descendants. A
+    /// change of `key` can add or remove instances of these declarations,
+    /// which [`Document::affected_by`] cannot name before they exist.
+    pub fn counted_by(&self, key: &str) -> Result<BTreeSet<String>> {
+        if !self.parameters.contains_key(key) && !self.derived.contains_key(key) {
+            return Err(Error::not_found("parameter", key));
+        }
+        let mut names = self.derived_dependents(key);
+        names.insert(key.to_owned());
+        let counted: BTreeSet<String> = self
+            .parts
+            .iter()
+            .filter(|node| {
+                node.repeat.as_ref().is_some_and(|repeat| {
+                    let mut read = BTreeSet::new();
+                    collect(&repeat.count, &mut read);
+                    !read.is_disjoint(&names)
+                })
+            })
+            .map(|node| node.id.clone())
+            .collect();
+        Ok(self.with_descendants(counted))
     }
 
     /// For every control, the parts it affects. Controls that affect
