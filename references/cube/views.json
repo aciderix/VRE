@@ -2,16 +2,21 @@
   "format": "vre-reference-sheet-study-1",
   "id": "mechanical_cube",
   "source": {
-    "origin": "Eight-view contact sheet supplied by the project owner in conversation",
-    "file": null,
-    "sha256": null,
+    "origin": "Eight-view contact sheet supplied by the project owner in conversation, then as cube (1).png in cube.zip (archive SHA-256 f9b32aa905935b5e38cfe351eb4c92a442fce7ebb7c509dcd800415a42657322)",
+    "file": "sheet.png",
+    "sha256": "8598653e21088ff477c05460368b2e3a30c8c1b5c3e37e4b656e74326909036d",
+    "source_px": [1448, 1086],
     "rights": "No separate reuse license supplied",
     "annotation_canvas_px": [1280, 960],
+    "annotation_to_source": {"scale": 1.13125, "offset_px": [0, 0], "checked": "Every window holds exactly one view, its object and shadow 13 to 51 source pixels inside each edge. Every landmark falls on its feature in the original."},
     "annotation_method": "Manual reading of the displayed sheet. Approximate crop windows and feature locations, not object masks or camera calibration.",
-    "coordinates": "Top-left origin. Pixels increase right and down. Windows are [left, top, right, bottom) on the annotation canvas.",
+    "coordinates": "Top-left origin. Pixels increase right and down. Windows are [left, top, right, bottom) on the annotation canvas. Multiply by annotation_to_source.scale for source pixels.",
     "scale": "relative",
     "calibration": "unknown"
   },
+  "related_sources": [
+    {"file": "hero.png", "sha256": "86418bc928f2dfddd8b01443efbeaf048dedcf61680db2cde3b48c087bad8ab1", "source_px": [1254, 1254], "origin": "cube (2).png in the same archive", "rights": "No separate reuse license supplied", "use": "A single three-quarter view at higher resolution. It shows the same viewpoint as front_oblique, so it is not independent evidence for that view until a registration shows otherwise. Keep it out of fitting with the obliques."}
+  ],
   "views": [
     {
       "id": "front",

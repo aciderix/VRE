@@ -4,9 +4,9 @@
 
 ## The eight-view sheet
 
-The [view record](../references/cube/views.json) describes the supplied sheet at its displayed size of 1280 × 960 pixels. Window coordinates are approximate manual annotations. They include margins and shadows. They are independent of any eventual object mask. The lower row has different column spacing from the upper row. Cutting the sheet into eight equal tiles can clip the oblique views.
+The [original sheet](../references/cube/sheet.png) measures 1,448 × 1,086 pixels. Its SHA-256 is `8598653e…9036d`. The [view record](../references/cube/views.json) was annotated on a 1280 × 960 display of it. Multiply its windows and landmarks by 1.13125 to get source pixels. Window coordinates are approximate manual annotations. They include margins and shadows. They are independent of any eventual object mask. The lower row has different column spacing from the upper row. Cutting the sheet into eight equal tiles can clip the oblique views.
 
-The original raster is pending attachment. The view record can support planning. Pixel comparisons remain unevaluated until the original is stored and verified.
+The original is stored byte for byte. Each scaled window holds exactly one view, and its object and shadow sit 13 to 51 source pixels inside every edge. Each scaled landmark falls on its feature. Pixel comparisons remain unevaluated until the sheet importer exists. A [three-quarter view](../references/cube/hero.png) of 1,254 × 1,254 pixels came with the sheet. It shows the same viewpoint as `front_oblique`, so it does not count as independent evidence and stays out of fitting.
 
 | Position | View ID | Purpose |
 |---|---|---|

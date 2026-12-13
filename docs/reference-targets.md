@@ -18,7 +18,7 @@ Use the [source documents and cameras](benchmarks.md) to reproduce the current b
 
 ## Multi-view target
 
-The [Mechanical Cube](native-multiview.md) adds eight views of one subject. The [view record](../references/cube/views.json) contains manual windows, orientation hints, feature locations and a proposed construction/evaluation split. It is a planning fixture, separate from the single-image registration records. The original sheet is pending attachment.
+The [Mechanical Cube](native-multiview.md) adds eight views of one subject. The [view record](../references/cube/views.json) contains manual windows, orientation hints, feature locations and a proposed construction/evaluation split. It is a planning fixture, separate from the single-image registration records. The [original sheet](../references/cube/sheet.png) and a [three-quarter view](../references/cube/hero.png) were copied byte for byte from `cube.zip`, archive SHA-256 `f9b32aa9…57322`. The record stores their digests and the 1.13125 scale between its annotation canvas and the sheet.
 
 ## What travels with a clone
 
@@ -27,7 +27,7 @@ The [Mechanical Cube](native-multiview.md) adds eight views of one subject. The 
 | Five project studies | [Editable VCL and cameras](../examples/), [authoring scripts](../scripts/author/README.md), five portraits, [gallery](gallery.png) and [oblique views](artwork/profiles.png). |
 | Projection test | [Source, edit and comparison](inlay.md) with two renders. |
 | Feather brooch | [Source, settings, procedure and four renders](refinement.md), plus a [review record](evidence/plume-review.json). Its target is another render of this brooch. |
-| External visual briefs | The [references directory](../references/) contains five originals and five registration records with source labels, rights notes, pixel dimensions, SHA-256 digests, crops and landmarks. These are project inputs. No separate reuse license was supplied. |
+| External visual briefs | The [references directory](../references/) contains five originals and five registration records with source labels, rights notes, pixel dimensions, SHA-256 digests, crops and landmarks. It also holds the cube's eight-view sheet, a three-quarter view and their view record. These are project inputs. No separate reuse license was supplied. |
 | SVG & 3D Design and the accompanying analysis | Archive identity and a synthesis below. The third-party package and the original discussion are external inputs. VRE runs independently of them. |
 | GLB exports and work sessions | Derived locally under the ignored `out/` directory. Keep VCL and native projects when editing. See [delivery](delivery.md) for the limits of the GLB round trip. |
 
