@@ -4,39 +4,34 @@ Read this first (see `AGENTS.md`, "Handing work over between agents"). Delete th
 
 ## Goal
 
-Roadmap step 5, **semantic parts and relations** (`docs/roadmap.md`, [ADR 0013](docs/decisions/0013-assembly-contacts-and-relations.md)). The person wants corrections that are **automated and benefit any 3D model**, not fixes made by hand on one example. The generic correction operation `settle` exists. Group settling, its application to the gate and declared relations in VCL 4 come next.
+Roadmap step 5, **semantic parts and relations** (`docs/roadmap.md`, [ADR 0013](docs/decisions/0013-assembly-contacts-and-relations.md)). The person wants corrections that are **automated and benefit any 3D model**, not fixes made by hand on one example. The generic correction operation `settle` handles groups and stacked parts. Next implement declared relations in VCL 4.
 
 ## State
 
-- Branch `work/vre-creative-workshop`. Last commit with green CI on all 8 jobs: `8f2bd72` "Lay the gate's banner hems on their cloth". Later commits add `settle`; check `git log` for the latest.
+- Branch `work/vre-creative-workshop`. Latest implementation pushed before this note is `23997b4`, based on Claude's `baf1a27`. Fetch this branch first. The handoff itself is a later documentation commit.
 - **Done and tested:**
   - VCL 3: `repeat`, `mirror` with a `side` variable, arc paths, the `count` unit and the `relief` shape. See ADR 0012 and `docs/geometry.md`.
   - `examples/gate-v2.json` is the only VCL source of the gate. `examples/gate.json` is the original study, kept for comparison. The separate `observatory` rebuild was retired; git history before `7fb646c` still has it.
   - The `assembly` tool: `src/assembly.rs`, documented in `docs/assembly.md` and ADR 0013 part 1. It measures the contact graph of any project and reports floating groups with their nearest gap. It is available through the CLI (`vre assembly PROJECT [QUERY]`), `vre call` and MCP.
   - The gate's floating banner hems, fixed by hand in the `pier_hem` recipe.
-- **Done since the first handoff:** `settle` in `src/settle.rs` is wired into the catalog, the CLI and the schemas, tested and documented in `docs/assembly.md#lower-floating-parts-onto-their-support`. It takes at most 32 parts per call, so its answers stay under 16 KiB.
-- **Not started:** applying `settle` to the gate, settling mutually crossing parts as one group, VCL 4 declared relations, roles and provenance.
+  - `settle` in `src/settle.rs` works through CLI, catalog and MCP. At most 32 disjoint declarations per call. Crossing selections form rigid groups, and lower supports settle before their riders. Cycles stay in place. See [assembly](docs/assembly.md#lower-floating-parts-onto-their-support).
+  - Applied the proposed edits to a project copy, then transferred positions into `examples/gate-v2.json`. All 56 floating fallen leaves now have a path to ground at 2 mm. The two calls selected 29 west and 27 east. A repeat pass proposes no edits. There are 21 isolated vine leaves in 17 groups. They need attachment to their stems. Weighted loss 0.40909845, silhouette IoU 0.8883741. Regenerated the views with `cargo run --release --locked --example gate_study`.
+  - Codex quota warning in `.codex/hooks.json` and `scripts/codex_usage.py`, commit `1b4a41f`. See [AGENTS.md](AGENTS.md#codex-usage-warning). Tested with synthetic session records. This hosted session provided no transcript and the Codex account rate limit request returned HTTP 401. Never assume a warning will arrive.
+- **Open work** includes VCL 4 declared relations, roles and provenance. The artistic benchmark remains open. Fixing contacts made no material improvement in reference loss.
 
 ## Next steps, in order
 
-1. Settle groups. When a listed part is `touching` another listed part, merge both into one rigid group and lower the group until its first contact outside it. Each member's declaration still gets its own local offset. On the gate this concerns 20 fallen leaves that cross in pairs.
-2. Apply it to the gate:
-   1. List the floating fallen leaves with `vre assembly examples/gate-v2.json '{"detail":"full"}'`, selecting the IDs that contain `_bed_leaf_`.
-   2. Call `settle` with at most 32 IDs at a time, then apply each returned `edit` on a copy made with `vre open examples/gate-v2.json /tmp/g.vre`.
-   3. Copy the new positions into `examples/gate-v2.json`, keeping its one-entry-per-line layout. A `.vre` file is JSON with keys `cursor, format_version, journal, revision, states`, and the document is in `states`.
-   4. Check that `assembly` no longer reports those leaves and that `vre compare examples/gate-v2.json references/gate.png examples/gate-v2.compare.json` keeps a loss of about 0.4091.
-   5. Run the release tests, regenerate the images with `cargo run --release --locked --example gate_study`, and update the figures in `docs/assembly.md`, `docs/gate-v2.md` and `docs/roadmap.md`.
-3. Implement VCL 4 declared relations, ADR 0013 part 2:
+1. Implement VCL 4 declared relations, ADR 0013 part 2. Start with migration and a VCL 3 fixture. Preserve the existing VCL 3 expansion.
    1. Add `Node.relations: Vec<Relation { kind: rests_on | attached_to | inset_into | free, target, tolerance_m }>`. `required_version()` returns 4 when a node declares one.
    2. Resolve targets under expansion: a target takes the suffix and renames of every repeat or mirror that also contains it. Store per-generator frames in `Scope` in `crates/vre-core/src/instances.rs`.
    3. Make `assembly` compare declared and measured contacts. A failed relation is a finding. An undeclared crossing is reported only for parts that declare relations. A floating group with a `free` part is intended.
    4. Start with the gate's hems, braces, bearings and feet, and the sanctuary's falling leaves and drops. The sanctuary is generated by `scripts/author/`.
-   5. Update ADR 0013's "Not decided here", since settling is now decided.
-4. Add roles and provenance, ADR 0013 part 3.
+2. Add roles and provenance, ADR 0013 part 3.
 
 ## Verify
 
 ```sh
+python3 -B -m unittest discover -s scripts -p test_codex_usage.py
 cargo fmt --all --check
 cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-features
