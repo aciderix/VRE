@@ -22,9 +22,9 @@ Contact alone does not show intent. On the gate, 1,827 pairs of parts cross, mos
 
 ## Consequences
 
-The measured graph finds 79 floating parts on the gate revision, both banner hems among them. It finds 62 on the sanctuary, of which 40 float on purpose: falling leaves, drops and pollen. Until relations are declared, intended and accidental cases look alike, and the report says so.
+The measured graph found 79 floating parts on the gate revision, both banner hems among them. The hems now lie on their cloth. It finds 62 on the sanctuary, of which 40 float on purpose: falling leaves, drops and pollen. Until relations are declared, intended and accidental cases look alike, and the report says so.
 
-Measuring the gate's 852 parts and 223,328 triangles takes about one second. Budgets bound the worst case. A pair beyond them is reported as undetermined, never dropped. A part wholly inside another has no contact and is reported as floating until containment is tested. A single tolerance applies to the whole assembly. Declared relations will carry their own.
+Measuring the gate's 852 parts and 223,392 triangles takes about one second. Budgets bound the worst case. A pair beyond them is reported as undetermined, never dropped. A part wholly inside another has no contact and is reported as floating until containment is tested. A single tolerance applies to the whole assembly. Declared relations will carry their own.
 
 ## Not decided here
 

@@ -13,10 +13,10 @@ The earlier gate left too little space between the piers. The wing lanterns were
 - `opening` sets the width between the square shafts. Their axes move in opposite directions. The ivy, capitals, braces and arch follow. `pier_height` and `arch_rise` set the vertical proportions. The dial compensates for the two arch scales so a circle stays round.
 - `wing_light` moves the lower lanterns. `watch_offset` staggers the rear row eastwards and shifts the lower towers by a smaller amount. `apse` sets the rear setback. The extended landing supports the rear pair. The stagger is a design choice based on the single view.
 - `flank` sets the dressed stones on each side of the keystone, from 4 to 9. The arch holds 2 `flank` + 1 stones, each widened to close the ring. The jewels, runes and crescents follow.
-- `banner_length` shortens the embroidered cloth about the rod. The sunburst moves with it. `pendulum` changes the suspension while the dial stays fixed. `azimuth` turns the meridian and its bearings.
+- `banner_length` shortens the embroidered cloth about the rod. The sunburst moves with it. The gilt hem lies on the cloth and the point. The [assembly check](assembly.md#correct-a-floating-part) found it 17.8 mm in front of them. `pendulum` changes the suspension while the dial stays fixed. `azimuth` turns the meridian and its bearings.
 - A shared bevel recipe builds 32 walking stones. Six [path arrays](geometry.md#follow-an-irregular-curve) lay out the raised motifs and chain accents. The open front arc clears the dial backing. Its two ends are embedded in the bearings.
 
-The [editability report](editability.md) finds 24 active controls, ten derived quantities and 802 of 852 mesh parts driven. The assembly contains 223,328 triangles. No part holds explicit triangles: they occupied 28.5% of the first study's compact source and 0.83% of the VCL 2 revision's. Identical shapes make up 1.06% of the mesh parts, down from 4.46%. Reused leaf meshes still account for many parts. The technical tests also exercise both endpoints of every control separately. Some combinations can fail a derived constraint or create interference.
+The [editability report](editability.md) finds 24 active controls, ten derived quantities and 802 of 852 mesh parts driven. The assembly contains 223,392 triangles. No part holds explicit triangles: they occupied 28.5% of the first study's compact source and 0.83% of the VCL 2 revision's. Identical shapes make up 1.06% of the mesh parts, down from 4.46%. Reused leaf meshes still account for many parts. The technical tests also exercise both endpoints of every control separately. Some combinations can fail a derived constraint or create interference.
 
 ## How it is built
 
@@ -53,7 +53,7 @@ I traced the outer silhouette and passage by hand in [comparison settings](../ex
 | Uninterrupted width at row 839, target 343 px | 262 px | 316 px |
 | RMS error of pendant and two banner emblems | 40.98 px | 12.22 px |
 | Colour error on common foreground | 0.2561 | 0.2343 |
-| Gradient disagreement | 0.8564 | 0.8526 |
+| Gradient disagreement | 0.8564 | 0.8528 |
 | Weighted loss over frame and five regions | 0.5213 | 0.4091 |
 
 The VCL 2 source measured 0.4086 loss and 0.8888 intersection over union. The millimetre shifts described [above](#how-it-is-built) account for the difference.
@@ -87,10 +87,10 @@ jq '[.trials[].evaluation | {loss,blocked,opening_sections}]' "$d/report.json"
 | Opening control | Weighted loss | Decision |
 |---|---:|---|
 | 3.54 m | 0.4091 | Keep the current source |
-| 3.58 m | 0.4159 | Passes the guards but increases the loss |
+| 3.58 m | 0.4160 | Passes the guards but increases the loss |
 | 3.64 m | 0.4266 | Worsens the spacing error between emblems beyond 5 px |
-| 3.68 m | 0.4343 | Same spacing failure |
-| 3.50 m | 0.4042 | Improves the score but worsens all three opening widths |
+| 3.68 m | 0.4344 | Same spacing failure |
+| 3.50 m | 0.4041 | Improves the score but worsens all three opening widths |
 
 The last trial would win with the width guard removed. With the allowed increase in absolute width error set to zero, its three errors grow from 5, 17 and 27 px to 8, 22 and 32 px. VRE proposes no edit. This protects the measured rows during ranking. A direct edit still needs inspection.
 

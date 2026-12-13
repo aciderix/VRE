@@ -44,13 +44,20 @@ v=target/release/vre
 "$v" assembly examples/gate-v2.json '{"tolerance_m":0.02,"detail":"full"}'
 ```
 
-The analysis of the [gate revision](gate-v2.md) takes about one second on the test machine. Thirteen of the 852 mesh parts rest on the ground. The piers, towers, steps, arch, dial, meridian and their braces and bearings form one anchored component. 4,634 pairs pass the box test, and 1,935 of them meet. Of these, 1,827 cross, mostly where a carved detail is embedded in its stone. That is why crossings need declared intent before they can count as defects. The 79 floating parts form 65 groups:
+The analysis of the [gate revision](gate-v2.md) takes about one second on the test machine. Thirteen of the 852 mesh parts rest on the ground. The piers, towers, steps, arch, dial, meridian and their braces and bearings form one anchored component. 4,636 pairs pass the box test, and 1,943 of them meet. Of these, 1,833 cross, mostly where a carved detail is embedded in its stone. That is why crossings need declared intent before they can count as defects. The 77 floating parts form 63 groups:
 
 - 56 fallen leaves hover 2.5 mm to 3.4 cm above the treads and beds.
 - 21 vine leaves lie 2.3 mm to 5.9 cm from the nearest part.
-- Both banner hems, `west_hem` and `east_hem`, float 17.8 mm from their embroidery. A hem belongs to its cloth, so this is a construction defect.
 
 At a 20 mm tolerance eight parts remain: five clematis leaves and three fallen leaves.
+
+### Correct a floating part
+
+The first analysis found two more groups. Both banner hems, `west_hem` and `east_hem`, floated 17.8 mm from their embroidery, a construction defect, since a hem belongs to its cloth. The gilt cord ran 2 to 3 cm in front of the wavy cloth and 1.5 cm in front of the point. Its recipe now gives each line the depth of the cloth beneath it, sampled on the compiled banner, plus the cord's radius. A short ramp climbs onto the thicker point. `assembly` reports both hems anchored. They touch the point and cross the cloth by less than a millimetre where it slopes. The east hem follows because the pier is mirrored.
+
+![Left, the west banner with its hem floating in front of the cloth; right, the corrected hem, same parallel view](artwork/gate-hem.png)
+
+Against the concept, the silhouette, opening and landmark measures are unchanged. The weighted loss falls from 0.40914 to 0.40909, and the gradient disagreement rises from 0.8526 to 0.8528. The trial losses move by at most 0.0001.
 
 The first study, [gate.json](../examples/gate.json), has 149 floating parts in 123 groups.
 
