@@ -14,6 +14,12 @@ VRE is a 3D workshop designed for AI agents and human artists. An agent should b
 
 VRE rendered this gallery from the editable examples. The [reference inventory](docs/reference-targets.md) distinguishes these images from the five external art targets, records the lessons from SVG & 3D Design and lists what to inspect next on each model.
 
+### Revise the Observatory Gate
+
+![Original gate, revised gate at the same camera and a second view in clay](docs/artwork/gate-revision.png)
+
+The [gate study](docs/gate-v2.md) keeps the original PNG and both editable sources. VRE measures the passage between the piers, identifies its borders and can reject a higher-scoring edit that makes the opening less faithful. The [two-view critique](examples/gate-v2.review.json) records remaining problems with the guardians, lighting and stonework.
+
 ### Fit the camera to an original image
 
 [Compare the owl and its reference](docs/artwork/automaton-landmarks.png) or [repeat the five registration trials](docs/registration.md). VRE can [compare perspective and orthographic cameras](docs/perspective.md), then measure the distance between named features under a fixed view. Withheld points favor the new framing on the sanctuary and flag a regression on the pendant. A review checkpoint preserves the original PNG, editable project, decision and both camera views.

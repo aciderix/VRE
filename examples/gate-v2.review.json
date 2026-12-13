@@ -1,0 +1,304 @@
+{
+  "accept": false,
+  "passes": 3,
+  "assessment": {
+    "revision": 0,
+    "reference_id": "objectifs-gate",
+    "standard": "benchmark",
+    "cameras": [
+      {
+        "width": 1254,
+        "height": 1254,
+        "yaw": -18,
+        "pitch": 3.2,
+        "zoom": 1.0,
+        "target": [
+          -0.12,
+          3.98,
+          0
+        ],
+        "span": 10.95,
+        "mode": "beauty",
+        "exposure_ev": 0.28,
+        "key_light": [
+          -0.49,
+          0.68,
+          0.59
+        ],
+        "ground_shadow": true,
+        "transparent": false,
+        "fov_y_deg": 31
+      },
+      {
+        "width": 820,
+        "height": 820,
+        "yaw": 59,
+        "pitch": 16,
+        "zoom": 1.0,
+        "target": [
+          -0.12,
+          3.54,
+          0
+        ],
+        "span": 12.85,
+        "mode": "clay",
+        "exposure_ev": 0.28,
+        "key_light": [
+          -0.49,
+          0.68,
+          0.59
+        ],
+        "ground_shadow": true,
+        "transparent": false,
+        "fov_y_deg": 31
+      }
+    ],
+    "features": [
+      {
+        "name": "Observatory Gate",
+        "parts": [],
+        "ratings": {
+          "composition": {
+            "grade": 2,
+            "previous": 1,
+            "observation": "The low lanterns clear the capitals and the pendant ends in the right band. The passage remains narrow at the plinths.",
+            "region": {
+              "view": 0,
+              "bounds_px": [
+                438,
+                739,
+                864,
+                1012
+              ]
+            },
+            "reference": "The stair landing remains visible on both sides of the passage.",
+            "edit": "Recess the inside of the eastern plinth while holding the external elevation and the dial fixed."
+          },
+          "identity": {
+            "grade": 2,
+            "previous": 2,
+            "observation": "The arc, hanging instrument and four lights read clearly. The seated figures still resemble small cats.",
+            "region": {
+              "view": 0,
+              "bounds_px": [
+                333,
+                747,
+                480,
+                888
+              ]
+            },
+            "reference": "Two slender heraldic guardians with swept manes sit just below the banners.",
+            "edit": "Shape one curled neck, long muzzle and raised forepaw before mirroring."
+          },
+          "color": {
+            "grade": 2,
+            "previous": 1,
+            "observation": "Blue windows now flank the entrance. The high illumination on the stone reads as even bands.",
+            "region": {
+              "view": 0,
+              "bounds_px": [
+                117,
+                479,
+                305,
+                927
+              ]
+            },
+            "reference": "Amber light shows through the cool frames. Stone darkens at the ground.",
+            "edit": "Separate the lantern core from the tinted panes and test both under a grazing light."
+          },
+          "volume": {
+            "grade": 2,
+            "previous": 2,
+            "observation": "The clay view separates the watchtowers and shows real courses. Both braces terminate abruptly at the lower towers.",
+            "region": {
+              "view": 1,
+              "bounds_px": [
+                441,
+                312,
+                705,
+                627
+              ]
+            },
+            "reference": "The sloping ribs taper into the lantern capitals. Hidden joints are unconstrained.",
+            "edit": "Blend each brace into a corbel at its foot and verify the joint in profile."
+          },
+          "detail": {
+            "grade": 1,
+            "previous": 1,
+            "observation": "Ivy follows the west pier, but the hard paving and scattered pebbles repeat at a uniform scale.",
+            "region": {
+              "view": 0,
+              "bounds_px": [
+                82,
+                918,
+                766,
+                1159
+              ]
+            },
+            "reference": "Moss, eroded joints and small fallen leaves break up the leading edge.",
+            "edit": "Work on a single stair joint. Round one chipped corner and cluster moss into the recess before repeating it."
+          }
+        }
+      },
+      {
+        "name": "Dial and suspension",
+        "parts": [
+          "eye",
+          "sun",
+          "weight",
+          "ecliptic",
+          "rim"
+        ],
+        "ratings": {
+          "composition": {
+            "grade": 3,
+            "previous": 2,
+            "observation": "The sun and suspended gem land within a few pixels of the indicated centres. Both read at gallery scale."
+          },
+          "identity": {
+            "grade": 2,
+            "previous": 2,
+            "observation": "The orbit sits on the face of the dial. Its high point crowds a ray and the lower right pivot.",
+            "region": {
+              "view": 0,
+              "bounds_px": [
+                554,
+                81,
+                844,
+                407
+              ]
+            },
+            "reference": "The meridian is clearly separated from alternating large and small rays.",
+            "edit": "Test meridian clearance at the two pivots and shorten one set of rays."
+          },
+          "color": {
+            "grade": 2,
+            "previous": 1,
+            "observation": "Blue enamel separates the rays. The central jewel is still blue and dark near its crown.",
+            "region": {
+              "view": 0,
+              "bounds_px": [
+                637,
+                191,
+                764,
+                319
+              ]
+            },
+            "reference": "A light turquoise cabochon catches a broad cool reflection.",
+            "edit": "Use a paler turquoise crown and inspect specular falloff at a second light angle."
+          },
+          "volume": {
+            "grade": 2,
+            "previous": 2,
+            "observation": "The raised front arc now clears the backing. Its ends are embedded in two bearings and the opening around each pin is unresolved.",
+            "region": {
+              "view": 1,
+              "bounds_px": [
+                222,
+                124,
+                424,
+                318
+              ]
+            },
+            "reference": "The ring reads as a separate bent strip. Depth behind the dial is a design choice.",
+            "edit": "Cut a socket where each end meets the bearing and check its clearance in profile."
+          },
+          "detail": {
+            "grade": 2,
+            "previous": 1,
+            "observation": "The chain has a repeated linked accent and the clasp is readable. The minute marks still repeat too evenly."
+          }
+        }
+      },
+      {
+        "name": "West guardian",
+        "parts": [
+          "west_lynx",
+          "west_lynx_tail"
+        ],
+        "ratings": {
+          "composition": {
+            "grade": 2,
+            "previous": 1,
+            "observation": "The shorter banner leaves headroom. The paws and shoulder are still too low.",
+            "region": {
+              "view": 0,
+              "bounds_px": [
+                347,
+                706,
+                475,
+                888
+              ]
+            },
+            "reference": "The animal fills the triangular space below the pennant.",
+            "edit": "Raise the seat with a low plinth and check the new paw support."
+          },
+          "identity": {
+            "grade": 1,
+            "previous": 1,
+            "observation": "The round head and two spikes lack a long brow and a turning neck.",
+            "region": {
+              "view": 0,
+              "bounds_px": [
+                365,
+                736,
+                470,
+                873
+              ]
+            },
+            "reference": "The guardian has a long heraldic profile and an arched neck.",
+            "edit": "Resculpt the head and neck together and preserve the paw contacts."
+          },
+          "color": {
+            "grade": 2,
+            "previous": 2,
+            "observation": "Warm metal stands out against the stone but most of the ears merge into it.",
+            "region": {
+              "view": 0,
+              "bounds_px": [
+                374,
+                748,
+                459,
+                869
+              ]
+            },
+            "reference": "There is a dark contour between the gold crest and the carved recess.",
+            "edit": "Darken the back plate and relight the ears."
+          },
+          "volume": {
+            "grade": 1,
+            "previous": 1,
+            "observation": "There is little negative space between the forelimbs and the chest.",
+            "region": {
+              "view": 0,
+              "bounds_px": [
+                367,
+                790,
+                457,
+                883
+              ]
+            },
+            "reference": "The bent foreleg and thin tail enclose separate small spaces.",
+            "edit": "Separate one foreleg with a tapered sweep and measure clearance to the chest."
+          },
+          "detail": {
+            "grade": 1,
+            "previous": 1,
+            "observation": "The curl at the tail reads better than the incised face or paws.",
+            "region": {
+              "view": 0,
+              "bounds_px": [
+                363,
+                757,
+                462,
+                890
+              ]
+            },
+            "reference": "The silhouette carries a raised mane and distinct toes.",
+            "edit": "Prototype a swept tuft and a recessed paw crease in a close view."
+          }
+        }
+      }
+    ]
+  }
+}
