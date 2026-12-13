@@ -13,7 +13,7 @@ use vre_core::{Change, Error, Project, Result};
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Settle {
-    /// Declared parts to lower, 1 to 256. Each moves with its descendants.
+    /// Declared parts to lower, 1 to 32. Each moves with its descendants.
     pub parts: Vec<String>,
     /// Largest drop in metres, above 0 and at most 1. Default 0.1.
     #[serde(default = "max_drop")]
@@ -35,7 +35,7 @@ fn clearance() -> f64 {
     0.0005
 }
 
-const MAX_PARTS: usize = 256;
+const MAX_PARTS: usize = 32;
 const EPSILON: f64 = 1e-7;
 
 struct Triangle {
@@ -111,7 +111,11 @@ fn gaps(moving: &[DVec3; 3], fixed: &[DVec3; 3]) -> Option<(f64, DVec3, f64)> {
 }
 
 enum Outcome {
-    Drop { gap: f64, support: usize, point: DVec3 },
+    Drop {
+        gap: f64,
+        support: usize,
+        point: DVec3,
+    },
     Touching(usize),
     NoSupport,
 }
@@ -186,18 +190,26 @@ pub fn propose(project: &Project, settle: &Settle) -> Result<Value> {
         return Err(Error::range(format!("parts needs 1 to {MAX_PARTS} IDs")).with_target("parts"));
     }
     if !(settle.max_drop_m > 0. && settle.max_drop_m <= 1.) {
-        return Err(Error::range("max_drop_m must be above 0 and at most 1").with_target("max_drop_m"));
+        return Err(
+            Error::range("max_drop_m must be above 0 and at most 1").with_target("max_drop_m")
+        );
     }
     if !(0.0..=0.01).contains(&settle.clearance_m) || settle.clearance_m >= settle.max_drop_m {
-        return Err(Error::range("clearance_m must be from 0 to 0.01 and below max_drop_m")
-            .with_target("clearance_m"));
+        return Err(
+            Error::range("clearance_m must be from 0 to 0.01 and below max_drop_m")
+                .with_target("clearance_m"),
+        );
     }
     let doc = project.document();
     let values = doc.values()?;
     let instances = doc.instances(&values)?;
     let scene = project.scene()?;
-    let index: BTreeMap<&str, usize> =
-        scene.parts.iter().enumerate().map(|(i, p)| (p.id.as_str(), i)).collect();
+    let index: BTreeMap<&str, usize> = scene
+        .parts
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (p.id.as_str(), i))
+        .collect();
     let mut children: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for (i, part) in scene.parts.iter().enumerate() {
         if let Some(&parent) = part.parent.as_deref().and_then(|p| index.get(p)) {
@@ -210,7 +222,11 @@ pub fn propose(project: &Project, settle: &Settle) -> Result<Value> {
         for face in &mesh.indices {
             let Some(corners) = face
                 .iter()
-                .map(|&i| mesh.positions.get(i as usize).map(|v| DVec3::from_array(v.map(f64::from))))
+                .map(|&i| {
+                    mesh.positions
+                        .get(i as usize)
+                        .map(|v| DVec3::from_array(v.map(f64::from)))
+                })
                 .collect::<Option<Vec<_>>>()
             else {
                 continue;
@@ -252,9 +268,15 @@ pub fn propose(project: &Project, settle: &Settle) -> Result<Value> {
             continue;
         }
         let (gap, support, point) = match first_contact(&triangles, &moving, settle.max_drop_m) {
-            Outcome::Drop { gap, support, point } => (gap, support, point),
+            Outcome::Drop {
+                gap,
+                support,
+                point,
+            } => (gap, support, point),
             Outcome::Touching(other) => {
-                skipped.push(json!({"id": id, "reason": "touching", "support": scene.parts[other].id}));
+                skipped.push(
+                    json!({"id": id, "reason": "touching", "support": scene.parts[other].id}),
+                );
                 continue;
             }
             Outcome::NoSupport => {
@@ -305,64 +327,60 @@ mod tests {
 
     fn project(parts: Value) -> Project {
         let doc: vre_core::Document = serde_json::from_value(json!({
-            "version": 1, "id": "yard", "name": "Yard", "brief": "",
+            "version": 2, "id": "yard", "name": "Yard", "brief": "",
             "parts": parts
         }))
         .unwrap();
         Project::new(doc).unwrap()
     }
 
-    fn slab(id: &str, y: f64, extra: Value) -> Value {
-        let mut part = json!({"id": id, "name": id,
-            "shape": {"kind": "box", "size": [1.0, 0.2, 1.0]}, "position": [0, y, 0]});
+    /// A block `w` wide and `h` high above its origin, extruded in depth.
+    fn block(id: &str, w: f64, h: f64, position: Value, extra: Value) -> Value {
+        let mut part = json!({"id": id, "name": id, "position": position,
+            "shape": {"kind": "extrude", "depth": w,
+                "profile": [[-w / 2., 0.], [w / 2., 0.], [w / 2., h], [-w / 2., h]]}});
         if let (Some(target), Some(fields)) = (part.as_object_mut(), extra.as_object()) {
             target.extend(fields.clone());
         }
         part
     }
 
+    fn settle(parts: &[&str]) -> Settle {
+        Settle {
+            parts: parts.iter().map(|p| (*p).to_owned()).collect(),
+            max_drop_m: 0.1,
+            clearance_m: 0.0005,
+        }
+    }
+
     #[test]
     fn a_floating_part_comes_to_rest_and_the_edit_round_trips() {
         let mut yard = project(json!([
-            slab("ground", 0.0, json!({})),
-            // 5 cm above the ground's top face, turned and under a raised parent.
+            block("ground", 1.0, 0.2, json!([0, 0, 0]), json!({})),
             {"id": "frame", "name": "Frame", "position": [0, 0.3, 0], "rotation": [0, 30, 0]},
-            slab("leaf", "=0.0 + 0.0".parse::<String>().map(|_| 0.0).unwrap(), json!({"parent": "frame",
-                "shape": {"kind": "box", "size": [0.2, 0.02, 0.2]}, "position": [0.1, "=-0.04", 0]})),
-            // Lands on the leaf if both are listed: settled against the current scene.
-            slab("lamp", 1.0, json!({"shape": {"kind": "box", "size": [0.1, 0.1, 0.1]}, "position": [3, 1, 0]})),
+            // 5 cm above the ground's top, under a turned parent.
+            block("leaf", 0.2, 0.02, json!([0.1, "=-0.05", 0]), json!({"parent": "frame"})),
+            // Nothing lies below it.
+            block("lamp", 0.1, 0.1, json!([3, 1, 0]), json!({})),
         ]));
-        let report = propose(
-            &yard,
-            &Settle {
-                parts: vec!["leaf".into(), "lamp".into()],
-                max_drop_m: 0.1,
-                clearance_m: 0.0005,
-            },
-        )
-        .unwrap();
+        let report = propose(&yard, &settle(&["leaf", "lamp"])).unwrap();
         let moved = &report["moved"][0];
-        assert_eq!(moved["id"], "leaf");
+        assert_eq!(moved["id"], "leaf", "{report}");
         assert_eq!(moved["support"], "ground");
-        assert!((moved["gap_m"].as_f64().unwrap() - 0.05).abs() < 1e-5, "{report}");
+        assert!(
+            (moved["gap_m"].as_f64().unwrap() - 0.05).abs() < 1e-5,
+            "{report}"
+        );
         assert_eq!(report["skipped"][0]["id"], "lamp");
         assert_eq!(report["skipped"][0]["reason"], "no_support");
         let edit: Edit = serde_json::from_value(report["edit"].clone()).unwrap();
-        // The expression keeps its form and gains the drop.
         let Change::Put { part } = &edit.changes[0] else {
             panic!("{report}")
         };
-        assert_eq!(part.position[1], json!("=-0.04 - 0.0495"));
+        // The expression keeps its form and gains the drop.
+        assert_eq!(part.position[1], json!("=-0.05 - 0.0495"), "{report}");
         edit.commit(&mut yard).unwrap();
-        let again = propose(
-            &yard,
-            &Settle {
-                parts: vec!["leaf".into()],
-                max_drop_m: 0.1,
-                clearance_m: 0.0005,
-            },
-        )
-        .unwrap();
+        let again = propose(&yard, &settle(&["leaf"])).unwrap();
         assert_eq!(again["skipped"][0]["reason"], "resting", "{again}");
         let gap = again["skipped"][0]["gap_m"].as_f64().unwrap();
         assert!((gap - 0.0005).abs() < 1e-5, "{gap}");
@@ -371,58 +389,26 @@ mod tests {
     #[test]
     fn touching_parts_stay_and_bad_arguments_name_their_field() {
         let yard = project(json!([
-            slab("ground", 0.0, json!({})),
-            slab("post", 0.15, json!({"shape": {"kind": "box", "size": [0.1, 0.1, 0.1]}})),
+            block("ground", 1.0, 0.2, json!([0, 0, 0]), json!({})),
+            block("post", 0.1, 0.1, json!([0, 0.15, 0]), json!({})),
         ]));
-        let report = propose(
-            &yard,
-            &Settle {
-                parts: vec!["post".into()],
-                max_drop_m: 0.1,
-                clearance_m: 0.0005,
-            },
-        )
-        .unwrap();
+        let report = propose(&yard, &settle(&["post"])).unwrap();
         assert_eq!(report["skipped"][0]["reason"], "touching", "{report}");
         assert_eq!(report["edit"], Value::Null);
-        for (settle, field) in [
-            (
-                Settle {
-                    parts: vec![],
-                    max_drop_m: 0.1,
-                    clearance_m: 0.0,
-                },
-                "parts",
-            ),
-            (
-                Settle {
-                    parts: vec!["post".into()],
-                    max_drop_m: 0.0,
-                    clearance_m: 0.0,
-                },
-                "max_drop_m",
-            ),
-            (
-                Settle {
-                    parts: vec!["post".into()],
-                    max_drop_m: 0.1,
-                    clearance_m: 0.02,
-                },
-                "clearance_m",
-            ),
+        let mut empty = settle(&[]);
+        let mut flat = settle(&["post"]);
+        flat.max_drop_m = 0.;
+        let mut wide = settle(&["post"]);
+        wide.clearance_m = 0.02;
+        for (args, field) in [
+            (&mut empty, "parts"),
+            (&mut flat, "max_drop_m"),
+            (&mut wide, "clearance_m"),
         ] {
-            let error = propose(&yard, &settle).unwrap_err();
+            let error = propose(&yard, args).unwrap_err();
             assert_eq!(error.target.as_deref(), Some(field), "{error:?}");
         }
-        let missing = propose(
-            &yard,
-            &Settle {
-                parts: vec!["ghost".into()],
-                max_drop_m: 0.1,
-                clearance_m: 0.0,
-            },
-        )
-        .unwrap_err();
+        let missing = propose(&yard, &settle(&["ghost"])).unwrap_err();
         assert_eq!(missing.code, vre_core::ErrorCode::NotFound);
         assert_eq!(missing.target.as_deref(), Some("ghost"));
     }

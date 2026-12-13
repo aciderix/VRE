@@ -17,6 +17,7 @@ pub mod reference;
 pub mod render;
 pub mod repair;
 pub mod review;
+pub mod settle;
 pub mod tools;
 
 pub fn relic() -> Result<vre_core::Project> {
@@ -103,6 +104,7 @@ pub fn schemas() -> Value {
         "camera":schemars::schema_for!(render::Camera),
         "clearance":schemars::schema_for!(clearance::Clearance),
         "assembly":schemars::schema_for!(assembly::Query),
+        "settle":schemars::schema_for!(settle::Settle),
         "assessment":schemars::schema_for!(assessment::Assessment),
         "review":schemars::schema_for!(assessment::Record),
         "repair":schemars::schema_for!(repair::Repair),

@@ -27,6 +27,7 @@ const HELP: &str = r#"VRE — agent-native 3D workshop
   vre register PROJECT REFERENCE.png REGISTRATION.json [SHEET.png]
   vre compare PROJECT REFERENCE.png SETTINGS.json [SHEET.png]
   vre clearance PROJECT SETTINGS.json | vre assembly PROJECT [QUERY]
+  vre settle PROJECT SETTINGS
   vre assess PROJECT ASSESSMENT.json
   vre review PROJECT REVIEW.json | vre reviews PROJECT [QUERY]
   vre repair PROJECT PASS.json | vre revert PROJECT
@@ -173,7 +174,7 @@ fn run(args: &[String]) -> Result<Value> {
             let edit: vre::Edit = read_json(Path::new(edit))?;
             return update(path, |project| edit.commit(project));
         }
-        ("inspect" | "critique" | "editability" | "reviews" | "assembly", query)
+        ("inspect" | "critique" | "editability" | "reviews" | "assembly" | "settle", query)
             if query.len() <= 1 =>
         {
             let args = query.first().map_or(Ok(json!({})), |q| json_argument(q))?;

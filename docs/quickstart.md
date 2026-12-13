@@ -143,6 +143,7 @@ Branch on `code`: `invalid_input`, `invalid_document`, `not_found`, `already_exi
 | `compare PROJECT REFERENCE.png SETTINGS.json [SHEET.png]` | [Compare a registered reference](refinement.md), test proposed changes and protect approved regions. |
 | `clearance PROJECT SETTINGS.json` | Measure the nearest surface points of two named mesh parts in metres. |
 | `assembly PROJECT [QUERY]` | [Check the whole assembly](assembly.md): parts that touch or cross, parts on the ground and floating groups with their nearest gap. |
+| `settle PROJECT SETTINGS` | [Propose lowering](assembly.md#lower-floating-parts-onto-their-support) up to 32 floating parts along −Y onto the first surface below, as an edit to preview and apply. |
 | `assess PROJECT ASSESSMENT.json` | Check an agent or artist's five-criterion critique in two views. |
 | `review PROJECT REVIEW.json` | [Store a located critique](review-loop.md) with the project and compare it with the accepted review. |
 | `repair PROJECT PASS.json` | Try one hypothesis with one or two changes on a blocked cell of the latest review. It commits only if its checks pass. |

@@ -419,6 +419,12 @@ pub fn catalog(export: bool) -> Vec<Tool> {
             "Contact graph of the whole assembly: mesh parts whose surfaces touch or cross within a tolerance, the parts on the ground at the lowest point, and floating groups with no chain of contacts to it, each with its nearest gap. Measured geometry, not declared joints."
         ),
         tool!(
+            "settle",
+            crate::settle::Settle,
+            READ,
+            "Propose an edit lowering declared parts along -Y until each rests on the first surface below, with a small clearance. Preview, then apply."
+        ),
+        tool!(
             "inlay",
             crate::annotation::Inlay,
             READ,
@@ -648,6 +654,7 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                 "assess" => crate::assessment::assess(&project, &decode(args)?)?,
                 "clearance" => crate::clearance::measure(&project.scene()?, &decode(args)?)?,
                 "assembly" => crate::assembly::analyze(&project.scene()?, &decode(args)?)?,
+                "settle" => crate::settle::propose(&project, &decode(args)?)?,
                 "register" => {
                     let Register {
                         settings,

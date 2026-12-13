@@ -69,6 +69,20 @@ The [sanctuary](../examples/sanctuary.json) shows why the measurement alone is n
 
 The relic, guardian, automaton, plume and portal each form a single anchored component.
 
+## Lower floating parts onto their support
+
+`settle` turns a floating part into a proposed correction for any model. Pass up to 32 declared part IDs, for example from `floating.largest`. Each part moves with its descendants along −Y until its first contact with another mesh part. The drop is computed exactly from the triangles: where a vertex of one lies above or below the other, and where their edges cross in plan.
+
+| Field | Unit, range | Default | Meaning |
+|---|---|---|---|
+| `parts` | 1–32 IDs | required | Declared parts to lower. |
+| `max_drop_m` | m, above 0 up to 1 | 0.1 | A part with nothing below within this distance stays. |
+| `clearance_m` | m, 0–0.01 | 0.0005 | Gap left above the support, a touch for `assembly` at its default tolerance. |
+
+Run `vre settle PROJECT SETTINGS`, `vre call PROJECT settle SETTINGS` or the MCP tool `settle`. The result holds an `edit` to preview and apply, and undo reverses it. `moved` gives each part's drop, its measured gap, its support and the contact point. `skipped` gives a reason: `touching` (the part already crosses the named part), `resting`, `no_support`, `no_mesh` or `repeated`. A declaration that builds several parts through `repeat` or `mirror` is skipped, because one offset cannot fit every copy. A position given as an expression or a `$key` gains the offset as an expression. A part driven by a control keeps the offset at the control's other values. An unknown ID fails with `not_found`, and a value out of range fails with `out_of_range`. In both cases `target` names the culprit.
+
+On the gate, the 56 floating fallen leaves take two calls of 28. 36 leaves come down by 2.5 mm to 5.2 cm onto 22 different supports. The other 20 cross another floating leaf in pairs and are skipped as `touching`. Settling such pairs as one rigid group is not implemented yet. The proposal has not been applied to `examples/gate-v2.json` yet.
+
 ## Limits
 
 - A part wholly inside another has no surface contact and reports as floating. Containment is untested.
