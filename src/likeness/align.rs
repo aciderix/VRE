@@ -20,6 +20,9 @@ pub(crate) struct Fit2 {
     pub points: usize,
     pub inliers_before: f64,
     pub inliers_after: f64,
+    /// Mean squared distance in place and after the shift and size.
+    pub cost_before: f64,
+    pub cost_after: f64,
     /// Another shift at least 3 pixels away fits almost as well.
     pub ambiguous: bool,
     /// The best shift or size lies on the edge of the search.
@@ -31,6 +34,12 @@ impl Fit2 {
     /// Usable for a correction: enough agreement and a unique optimum.
     pub fn reliable(&self) -> bool {
         !self.ambiguous && !self.at_limit && self.inliers_after >= 0.5
+    }
+
+    /// The part fits clearly better shifted than in place, by the same
+    /// margin that makes a second optimum ambiguous.
+    pub fn significant(&self) -> bool {
+        self.cost_before > self.cost_after + 0.5
     }
 }
 
@@ -115,7 +124,7 @@ pub(crate) fn align(
                 .then(a.0.length().total_cmp(&b.0.length()))
         })
         .expect("the search grid holds the origin");
-    let inliers_before = target.cost(points, c, V::ZERO, V::ONE).1;
+    let (cost_before, inliers_before) = target.cost(points, c, V::ZERO, V::ONE);
     let (mut t, mut s) = (t1, V::ONE);
     let mut best = target.cost(points, c, t, s).0;
     let limit = radius + 1.;
@@ -169,7 +178,7 @@ pub(crate) fn align(
             t[axis] = 0.;
         }
     }
-    let inliers_after = target.cost(points, c, t, s).1;
+    let (cost_after, inliers_after) = target.cost(points, c, t, s);
     // A size at the end of its range means the search ran out, not a fit.
     let clamped = (0..2).any(|axis| s[axis] <= 0.81 || s[axis] >= 1.24);
     Ok(Some(Fit2 {
@@ -180,6 +189,8 @@ pub(crate) fn align(
         points: points.len(),
         inliers_before,
         inliers_after,
+        cost_before,
+        cost_after,
         ambiguous,
         at_limit: clamped || t.length() > radius - 0.5,
         centroid: c,

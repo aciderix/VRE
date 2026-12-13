@@ -10,7 +10,10 @@ use vre_core::{Change, Node, Project, Scene};
 pub(crate) struct PartMove {
     pub part: usize,
     pub move_m: [Option<f64>; 3],
+    /// Two or more views agree on the move.
     pub confirmed: bool,
+    /// At least one view fits clearly better shifted than in place.
+    pub significant: bool,
     pub impact: f64,
 }
 
@@ -53,7 +56,11 @@ pub(crate) fn propose(
         .iter()
         .map(|p| (p.id.as_str(), p.parent.as_deref()))
         .collect();
-    let confirmed: Vec<&PartMove> = moves.iter().filter(|m| m.confirmed).collect();
+    // Parts in place agree with their group; only significant moves move.
+    let confirmed: Vec<&PartMove> = moves
+        .iter()
+        .filter(|m| m.confirmed && m.significant)
+        .collect();
     // Confirmed parts per declared ancestor, and every measured part there.
     let mut members: BTreeMap<&str, Vec<&PartMove>> = BTreeMap::new();
     let mut measured: BTreeMap<&str, usize> = BTreeMap::new();
@@ -65,7 +72,7 @@ pub(crate) fn propose(
         while let Some(id) = at {
             if declared.contains_key(id) {
                 *measured.entry(id).or_default() += 1;
-                if m.confirmed {
+                if m.confirmed && m.significant {
                     members.entry(id).or_default().push(m);
                 }
             }

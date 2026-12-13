@@ -861,21 +861,34 @@ fn comparison(
             unreliable += 1;
             continue;
         }
-        let seen: Vec<Seen> = reliable
-            .iter()
-            .map(|(v, f)| Seen {
-                camera: &solution.cameras[*v],
-                render_scale: measured[*v].render_scale,
-                fit: f,
-            })
-            .collect();
-        let correction = align::combine(&seen, placement.unit_m);
-        let offset_px = reliable
-            .iter()
-            .map(|(v, f)| f.offset.length() / measured[*v].render_scale)
-            .fold(0., f64::max);
+        // Combine a set of views; they confirm a move when they measure more
+        // than it needs and still agree, within a quarter of the move. One
+        // view locked onto a neighbour's edges contradicts the others.
+        let assess = |set: &[&&(usize, &Fit2)]| {
+            let seen: Vec<Seen> = set
+                .iter()
+                .map(|(v, f)| Seen {
+                    camera: &solution.cameras[*v],
+                    render_scale: measured[*v].render_scale,
+                    fit: f,
+                })
+                .collect();
+            let correction = align::combine(&seen, placement.unit_m);
+            let offset_px = set
+                .iter()
+                .map(|(v, f)| f.offset.length() / measured[*v].render_scale)
+                .fold(0., f64::max);
+            let residual = correction.residual_px.iter().copied().fold(0., f64::max);
+            let confirmed = set.len() >= 2
+                && correction.surplus > 0
+                && residual <= (0.25 * offset_px).max(0.75);
+            (correction, offset_px, residual, confirmed)
+        };
+        let all: Vec<&&(usize, &Fit2)> = reliable.iter().collect();
+        let (correction, offset_px, residual, confirmed) = assess(&all);
+        let used = &reliable;
         // Misplaced outline length times shift: the area that disagrees.
-        let impact: f64 = reliable
+        let impact: f64 = used
             .iter()
             .map(|(v, f)| {
                 let s = measured[*v].render_scale;
@@ -888,11 +901,6 @@ fn comparison(
             .flatten()
             .map(|s| s.ln().abs())
             .fold(0., f64::max);
-        // Two views that agree on one move confirm it.
-        let residual = correction.residual_px.iter().copied().fold(0., f64::max);
-        let confirmed = reliable.len() >= 2
-            && correction.surplus > 0
-            && residual <= (2. * request.tolerance_px).max(1.5);
         let views: Vec<Value> = fits
             .iter()
             .map(|(v, f)| {
@@ -900,23 +908,27 @@ fn comparison(
                 json!({"view": measured[*v].id, "offset_px": xy((f.offset / s).to_array()),
                     "scale": xy(f.scale.to_array()), "determined": f.determined,
                     "inliers_before": round(f.inliers_before), "inliers_after": round(f.inliers_after),
+                    "cost_before": round(f.cost_before), "cost_after": round(f.cost_after), "significant": f.significant(),
                     "points": f.points, "reliable": f.reliable(), "ambiguous": f.ambiguous, "at_limit": f.at_limit})
             })
             .collect();
+        let significant = used.iter().any(|(_, f)| f.significant());
         moves.push(PartMove {
             part: *part,
             move_m: correction.move_m,
             confirmed,
+            significant,
             impact,
         });
         parts.push((
-            (confirmed, impact),
+            (confirmed && significant, impact),
             size,
             json!({
                 "id": names[*part],
                 "parent": scene.parts[*part].parent,
-                "views": reliable.len(),
+                "views": used.len(),
                 "confirmed": confirmed,
+                "significant": significant,
                 "impact_px2": round(impact),
                 "offset_px": round(offset_px),
                 "move_m": correction.move_m.map(|m| m.map(|v| round(v * 1000.) / 1000.)),
@@ -932,7 +944,8 @@ fn comparison(
             .then(b.0.1.total_cmp(&a.0.1))
             .then(b.1.total_cmp(&a.1))
     });
-    let confirmed = parts.iter().filter(|p| p.0.0).count();
+    let actionable = parts.iter().filter(|p| p.0.0).count();
+    let confirmed = parts.iter().filter(|p| p.2["confirmed"] == true).count();
 
     // Landmarks bound to parts.
     let mut anchor_rows = Vec::new();
@@ -1065,6 +1078,7 @@ fn comparison(
         "views": views,
         "measured_parts": parts.len(),
         "confirmed_parts": confirmed,
+        "misplaced_parts": actionable,
         "unreliable_parts": unreliable,
         "parts": part_rows,
         "next_offset": (offset.saturating_add(limit) < parts.len()).then_some(offset.saturating_add(limit)),
@@ -1129,12 +1143,14 @@ pub fn report(
         } else {
             4 * 1024
         };
+        // Fitted cameras place outline parts within about a pixel, so
+        // shorter moves are noise rather than corrections.
         propose::propose(
             project,
             &scene,
             &moves,
             tolerance_m.max(metres_per_px),
-            0.5 * tolerance_m,
+            tolerance_m,
             budget,
         )
     };

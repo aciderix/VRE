@@ -1005,3 +1005,319 @@ fn the_cube_assembly_is_compared_with_its_construction_views() {
     assert!(data["confirmed_parts"].as_u64().unwrap() > 0);
     assert_eq!(std::fs::read(project).unwrap(), before);
 }
+
+/// Six views of a scene side by side on a pale sheet, as a reference
+/// workspace whose outlines view_mask's segmentation approved.
+fn six_views(
+    scene: &vre_core::Scene,
+    size: u32,
+) -> (
+    vre_core::views::Workspace,
+    std::collections::BTreeMap<String, vre::views::Raster>,
+) {
+    use serde_json::json;
+    let mut lo = [f32::INFINITY; 3];
+    let mut hi = [f32::NEG_INFINITY; 3];
+    for mesh in scene.parts.iter().filter_map(|p| p.mesh.as_ref()) {
+        for p in &mesh.positions {
+            for i in 0..3 {
+                lo[i] = lo[i].min(p[i]);
+                hi[i] = hi[i].max(p[i]);
+            }
+        }
+    }
+    let centre: [f32; 3] = std::array::from_fn(|i| (lo[i] + hi[i]) / 2.);
+    let extent = (0..3).map(|i| hi[i] - lo[i]).fold(0., f32::max);
+    let views = [
+        ("front", 0., 0.),
+        ("rear", 180., 0.),
+        ("right", 90., 0.),
+        ("left", -90., 0.),
+        ("top", 0., 90.),
+        ("base", 0., -90.),
+    ];
+    let width = size * views.len() as u32;
+    let mut rgba = vec![[0u8; 4]; (width * size) as usize];
+    for (i, &(_, yaw, pitch)) in views.iter().enumerate() {
+        let camera = Camera {
+            width: size,
+            height: size,
+            yaw,
+            pitch,
+            target: Some(centre),
+            span: Some(extent * 1.2),
+            mode: Mode::Beauty,
+            transparent: true,
+            ..Camera::default()
+        };
+        let frame = render(scene, &camera).unwrap();
+        for (k, p) in frame.rgba.as_chunks::<4>().0.iter().enumerate() {
+            let (x, y) = (k as u32 % size, k as u32 / size);
+            let a = f32::from(p[3]) / 255.;
+            let mix = |c: u8| (f32::from(c) * a + 244. * (1. - a)).round() as u8;
+            rgba[(y * width + i as u32 * size + x) as usize] =
+                [mix(p[0]), mix(p[1]), mix(p[2]), 255];
+        }
+    }
+    let raster = vre::views::Raster {
+        width,
+        height: size,
+        rgba,
+    };
+    let mut ws = vre_core::views::Workspace::new("examples").unwrap();
+    ws.sources.push(
+        serde_json::from_value(
+            json!({"id": "sheet", "file": "sheet.png", "sha256": "0".repeat(64),
+            "size_px": [width, size], "kind": "sheet"}),
+        )
+        .unwrap(),
+    );
+    for (i, &(id, yaw, pitch)) in views.iter().enumerate() {
+        let window = [i as u32 * size, 0, (i as u32 + 1) * size, size];
+        let (data, ..) = vre::vision::report(&raster, window, &Default::default()).unwrap();
+        ws.views.push(
+            serde_json::from_value(
+                json!({"id": id, "source": "sheet", "window_px": window, "role": "fit",
+                "camera": {"yaw_deg": yaw, "pitch_deg": pitch}, "silhouette": data["silhouette"]}),
+            )
+            .unwrap(),
+        );
+    }
+    (
+        ws,
+        std::collections::BTreeMap::from([("sheet".to_string(), raster)]),
+    )
+}
+
+/// Every example agrees with renders of itself. A well-measured part moved
+/// in the model alone is found, confirmed, and moved back by the proposal.
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn every_example_agrees_with_its_own_views_and_returns_a_moved_part() {
+    use serde_json::{Value, json};
+    use vre::likeness;
+    use vre_core::Control;
+    let size = 256;
+    let mut failures = Vec::new();
+    let (mut recovered, mut attempted) = (0, 0);
+    for name in [
+        "relic",
+        "portal",
+        "plume",
+        "guardian",
+        "automaton",
+        "gate",
+        "gate-v2",
+        "sanctuary",
+        "cube/assembly",
+    ] {
+        let started = std::time::Instant::now();
+        let project = Project::load(Path::new(&format!("examples/{name}.json"))).unwrap();
+        let scene = project.scene().unwrap();
+        let (ws, rasters) = six_views(&scene, size);
+        let full: likeness::Request = serde_json::from_value(json!({"detail": "full"})).unwrap();
+        let (own, _) = likeness::report(&project, &ws, &rasters, &full, &Control::new()).unwrap();
+        let score = own["score"].clone();
+        if std::env::var("VRE_LIKENESS_DEBUG").is_ok() {
+            let parts = own["parts"].as_array().unwrap();
+            let moved: Vec<String> = own["proposal"]["moves"]
+                .as_array()
+                .map(|m| {
+                    m.iter()
+                        .map(|m| {
+                            let id = m["node"].as_str().unwrap_or("?");
+                            let detail = m["parts"]
+                                .as_array()
+                                .unwrap()
+                                .iter()
+                                .filter_map(|p| p.as_str())
+                                .filter_map(|p| parts.iter().find(|r| r["id"] == p))
+                                .map(|r| {
+                                    let pv = r["per_view"].as_array().unwrap();
+                                    let gain: f64 = pv
+                                        .iter()
+                                        .filter(|v| v["reliable"] == true)
+                                        .map(|v| {
+                                            v["inliers_after"].as_f64().unwrap()
+                                                - v["inliers_before"].as_f64().unwrap()
+                                        })
+                                        .fold(0., f64::max);
+                                    format!("{}px gain {:.2}", r["offset_px"], gain)
+                                })
+                                .collect::<Vec<_>>()
+                                .join(",");
+                            format!("{id}[{detail}]")
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            eprintln!("{name} self proposal: {}", moved.join(" "));
+            if let Some(hull) = parts.iter().find(|r| r["id"] == "hull") {
+                eprintln!("{name} self hull: {hull}");
+            }
+        }
+        let n = |v: &Value| v.as_f64().unwrap_or(f64::NAN);
+        // The best-measured confirmed part that the proposal could move.
+        let doc = project.document();
+        let candidate = own["parts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|p| p["confirmed"] == true)
+            .filter_map(|p| {
+                let id = p["id"].as_str()?;
+                let node = doc.parts.iter().find(|n| n.id == id)?;
+                let literal = node.position.iter().all(Value::is_number);
+                let leaf = !doc.parts.iter().any(|c| c.parent.as_deref() == Some(id));
+                let points: u64 = p["per_view"]
+                    .as_array()?
+                    .iter()
+                    .filter_map(|v| v["points"].as_u64())
+                    .sum();
+                (literal
+                    && leaf
+                    && node.repeat.is_none()
+                    && node.mirror.is_none()
+                    && p["views"].as_u64()? >= 3)
+                    .then_some((points, id.to_string()))
+            })
+            .max();
+        let mut row = format!(
+            "{name:14} parts {:4} | own IoU {:.3} outline {:.2} px edge F {:.3} | measured {} confirmed {}",
+            scene.parts.iter().filter(|p| p.mesh.is_some()).count(),
+            n(&score["iou"]),
+            n(&score["outline_rms_px"]),
+            n(&score["edge_f"]),
+            own["measured_parts"],
+            own["confirmed_parts"],
+        );
+        if n(&score["iou"]) < 0.93 || n(&score["outline_rms_px"]) > 1.0 || n(&score["edge_f"]) < 0.7
+        {
+            failures.push(format!("{name}: self agreement {score}"));
+        }
+        // A model compared with its own views needs no correction.
+        if !own["proposal"]["edit"].is_null() {
+            failures.push(format!("{name}: proposes {}", own["proposal"]["moves"]));
+        }
+        let Some((_, id)) = candidate else {
+            eprintln!("{row} | no movable confirmed part");
+            continue;
+        };
+        // Shift it 4 px right and 3 px up in the front view.
+        let k = f64::from(size)
+            / f64::from(
+                (0..3)
+                    .map(|i| {
+                        let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
+                        for p in scene
+                            .parts
+                            .iter()
+                            .filter_map(|p| p.mesh.as_ref())
+                            .flat_map(|m| &m.positions)
+                        {
+                            lo = lo.min(p[i]);
+                            hi = hi.max(p[i]);
+                        }
+                        hi - lo
+                    })
+                    .fold(0., f32::max)
+                    * 1.2,
+            );
+        let shift = glam::Vec3::new((4. / k) as f32, (3. / k) as f32, 0.);
+        let mut moved_doc = doc.clone();
+        let node = moved_doc.parts.iter_mut().find(|n| n.id == id).unwrap();
+        let local = match &node.parent {
+            Some(p) => doc
+                .world_transform(p)
+                .unwrap()
+                .inverse()
+                .transform_vector3(shift),
+            None => shift,
+        };
+        for i in 0..3 {
+            node.position[i] = json!(node.position[i].as_f64().unwrap() + f64::from(local[i]));
+        }
+        let mut moved = Project::new(moved_doc).unwrap();
+        // Keep the placement of the first comparison, as the guide advises.
+        let pinned: likeness::Request = serde_json::from_value(json!({"detail": "full",
+            "frame": {"centre_m": own["frame"]["centre_m"], "unit_m": own["frame"]["unit_m"]}}))
+        .unwrap();
+        let full = pinned;
+        let (found, _) = likeness::report(&moved, &ws, &rasters, &full, &Control::new()).unwrap();
+        let row_of = |data: &Value| {
+            data["parts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|p| p["id"] == id)
+                .cloned()
+        };
+        let measured = row_of(&found);
+        if std::env::var("VRE_LIKENESS_DEBUG").is_ok() {
+            eprintln!(
+                "{name} {id} shift {shift:?} k {k}: {:#}",
+                measured.clone().unwrap_or_default()
+            );
+        }
+        let error_px = measured.as_ref().map(|p| {
+            let m = p["move_m"].as_array().unwrap();
+            let truth = [-shift.x, -shift.y, 0.];
+            (0..3)
+                .filter_map(|i| m[i].as_f64().map(|v| (v - f64::from(truth[i])) * k))
+                .map(|d| d * d)
+                .sum::<f64>()
+                .sqrt()
+        });
+        row += &format!(
+            " | moved {id}: error {:.2} px",
+            error_px.unwrap_or(f64::NAN)
+        );
+        // Compare, apply the proposal and compare again, as an agent would.
+        let mut current = found;
+        let mut rounds = 0;
+        let mut left = row_of(&current).map_or(f64::NAN, |p| n(&p["offset_px"]));
+        while rounds < 3 && left.partial_cmp(&1.) != Some(std::cmp::Ordering::Less) {
+            let edit = current["proposal"]["edit"].clone();
+            if edit.is_null() {
+                break;
+            }
+            if std::env::var("VRE_LIKENESS_DEBUG").is_ok() {
+                eprintln!(
+                    "{name} round {rounds} moves {}",
+                    current["proposal"]["moves"]
+                );
+            }
+            let edit: vre::Edit = serde_json::from_value(edit).unwrap();
+            edit.commit(&mut moved).unwrap();
+            rounds += 1;
+            current = likeness::report(&moved, &ws, &rasters, &full, &Control::new())
+                .unwrap()
+                .0;
+            left = row_of(&current).map_or(0., |p| n(&p["offset_px"]));
+            if std::env::var("VRE_LIKENESS_DEBUG").is_ok() {
+                eprintln!(
+                    "{name} after round {rounds}: {}",
+                    row_of(&current).unwrap_or_default()
+                );
+            }
+        }
+        // The truth: how far the part still is from where it belongs.
+        let at = |d: &vre_core::Document| d.world_transform(&id).unwrap().w_axis.truncate();
+        let truly = f64::from((at(moved.document()) - at(doc)).length()) * k;
+        row += &format!(
+            " | after {rounds} rounds {truly:.2} px off (reported {left:.2}), IoU {:.3} | {:.1} s",
+            n(&current["score"]["iou"]),
+            started.elapsed().as_secs_f64()
+        );
+        eprintln!("{row}");
+        // Corrections never take a part further from where it belongs.
+        if truly > 5.01 {
+            failures.push(format!("{name}: {id} moved further, {truly:.2} px off"));
+        }
+        recovered += usize::from(truly <= 1.5);
+        attempted += 1;
+    }
+    eprintln!("{recovered} of {attempted} moved parts returned within 1.5 px");
+    assert!(2 * recovered >= attempted, "{recovered} of {attempted}");
+    assert!(failures.is_empty(), "{failures:#?}");
+}
