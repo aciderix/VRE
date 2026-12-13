@@ -136,6 +136,7 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [ADR 0020](docs/decisions/0020-visual-hull.md) — a visual hull from approved silhouettes with per-view evidence.
 - [ADR 0021](docs/decisions/0021-image-features-and-correspondence.md) — internal image features and cross-view point checks.
 - [ADR 0022](docs/decisions/0022-camera-refinement.md) — refining a camera using known or triangulated points.
+- [ADR 0023](docs/decisions/0023-projected-part-dimensions.md) — fitting one shared control to measured part spans in several fixed views.
 - [December 2026 audit](docs/audits/2026-12-12-audit.md) — independent verification of the prototype and the plan that followed, in French.
 
 ## Roadmap at a glance
