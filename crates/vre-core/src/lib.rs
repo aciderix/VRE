@@ -1,5 +1,6 @@
 //! VRE's editable document and checked evaluation boundary. All world coordinates
 //! are in metres, right-handed, with +Y up and the front camera on +Z.
+mod control;
 mod dependencies;
 mod error;
 pub mod expr;
@@ -17,6 +18,7 @@ mod storage;
 mod vcl;
 pub mod view;
 
+pub use control::{Control, Progress};
 pub use error::{Error, ErrorCode, Result};
 pub use instances::{Along, Instance, Mirror, Rename, Repeat, Spacing};
 pub use modifiers::{Axis, Modifier};

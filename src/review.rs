@@ -229,6 +229,12 @@ fn distance(a: &Trial, b: &Trial) -> (usize, usize) {
 /// Compile independent branches in pairs, preserving the original candidate order.
 /// A rejected candidate remains visible alongside the other results.
 pub fn explore(doc: &Document, search: &Search) -> Result<Value> {
+    explore_with(doc, search, &vre_core::Control::new())
+}
+
+/// [`explore`], reporting each pair of variants to `control` and stopping
+/// between them once it is cancelled.
+pub fn explore_with(doc: &Document, search: &Search, control: &vre_core::Control) -> Result<Value> {
     if !(1..=8).contains(&search.variants.len())
         || search.variants.iter().any(|v| {
             !(1..=8).contains(&v.len()) || v.iter().any(|(k, x)| k.len() > 80 || !x.is_finite())
@@ -240,7 +246,13 @@ pub fn explore(doc: &Document, search: &Search) -> Result<Value> {
     let cameras = cameras(&scene)?;
     let baseline = sample(&scene, &cameras, vec![])?;
     let mut trials = Vec::new();
+    let total = search.variants.len() as u64;
     for pair in search.variants.chunks(2) {
+        control.step(
+            format!("variants {} of {}", trials.len() + 1, total),
+            trials.len() as u64,
+            Some(total),
+        )?;
         std::thread::scope(|scope| {
             let other = pair
                 .get(1)

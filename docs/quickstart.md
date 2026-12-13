@@ -122,7 +122,7 @@ A failed command exits with status 1 and prints `{"error": {...}}` on stderr. MC
 {"error":{"code":"out_of_range","message":"change 0: rise = 0.05 is outside its declared range [0.002, 0.02] m","target":"rise","hint":"choose a value inside the range, or widen it with a describe change","details":{"value":0.05,"min":0.002,"max":0.02,"unit":"m"}}}
 ```
 
-Branch on `code`: `invalid_input`, `invalid_document`, `not_found`, `already_exists`, `out_of_range`, `limit_exceeded`, `stale_revision`, `conflict`, `busy`, `precondition`, `unsupported_version`, `integrity`, `io` or `internal`. `target` names the part, parameter, material, recipe, tool or path at fault when one is known. Treat a code you do not recognize like `invalid_input`.
+Branch on `code`: `invalid_input`, `invalid_document`, `not_found`, `already_exists`, `out_of_range`, `limit_exceeded`, `stale_revision`, `conflict`, `busy`, `precondition`, `unsupported_version`, `integrity`, `io`, `internal` or `cancelled`. `target` names the part, parameter, material, recipe, tool or path at fault when one is known. Treat a code you do not recognize like `invalid_input`.
 
 ## See, correct and compare
 
@@ -173,9 +173,11 @@ The [fixture](../examples/reconstruction.json) supplies labeled masks, optical-a
 
 ## Connect an agent
 
-Run `target/debug/vre mcp PROJECT [OUTPUT.glb]` as a child process using MCP over stdio. The host chooses both paths; tool arguments never contain paths. A missing project can be initialized with the `create` tool. An existing project opens on the first query. Supplying the export path enables `export_glb`. The process accepts one JSON-RPC message per line, up to 8 MiB. Requests are synchronous.
+Run `target/debug/vre mcp PROJECT [OUTPUT.glb]` as a child process using MCP over stdio. The host chooses both paths; tool arguments never contain paths. A missing project can be initialized with the `create` tool. An existing project opens on the first query. Supplying the export path enables `export_glb`. The process accepts one JSON-RPC message per line, up to 8 MiB. One worker answers requests in arrival order, so an edit commits before a later call reads. Meanwhile `ping` is answered at once. A `notifications/cancelled` stops a long tool call at its next step, or before it starts, and the cancelled call gets no answer. A call that carries a `progressToken` receives `notifications/progress` as its work advances. `compare` with trials, `explore`, `assembly` and `editability` with `probe` report steps.
 
 The server returns short workflow instructions at initialization and marks each tool with MCP hints: read-only, destructive or idempotent. Begin with `summary`, which lists the declared parameters. Read only what you need: `inspect` and `critique` return bounded summaries; ask `detail` `parts` with `offset` and `limit` for pages and `full` only when necessary. `source` returns selected VCL nodes, materials, recipes and derived quantities with a page of the outline; fetch a node before replacing it with `put`. `affects` tells which derived quantities and parts a control reaches before you preview a change. Preview an edit, then call `render` with that edit in `preview` to see an uncommitted PNG. Apply at the same revision. After `stale_revision` read the summary and plan again; after `busy` or `conflict`, retry. `history` shows the retained states and the journal. To close the [review loop](review-loop.md), `review` stores a located critique, `repair` tries a bounded correction, and `revert` restores the accepted state after a regression.
+
+Run long read-only work in the background with `start` (`{"tool":"compare","arguments":{...}}`). It returns a `task_id` at once. `task` reports its stage and progress. Once the task finishes, `task` returns the result, the revision it read and `stale` if the project has moved on, and it can wait up to 30 seconds with `wait_ms`. `cancel` stops the task at its next step, and nothing is written. Task IDs last as long as the server process. [ADR 0016](decisions/0016-progress-cancellation-and-background-tasks.md) records the design.
 
 | Resource | Content |
 |---|---|
@@ -186,7 +188,7 @@ The server returns short workflow instructions at initialization and marks each 
 
 The journal attributes MCP edits to `mcp:CLIENT/VERSION` from the client's `clientInfo`, CLI edits to `VRE_ACTOR` or `cli`, and Studio edits to `studio`. On the largest example every default response stays under 16 KiB. `vre call PROJECT TOOL ARGUMENTS` runs the same tools from a shell, and a test checks that both surfaces return the same data.
 
-The [Python smoke test](../scripts/mcp_smoke.py) drives the server with the official SDK on disposable paths: discovery, hints including those of the review tools, resources, creation, registration, preview, picking, comparison, assessment, structured errors, undo, redo, attribution, delivery proofs and export digest checks. CI runs it on every push.
+The [Python smoke test](../scripts/mcp_smoke.py) drives the server with the official SDK on disposable paths: discovery, hints including those of the review tools, resources, creation, registration, preview, picking, comparison, assessment, structured errors, undo, redo, attribution, delivery proofs, export digest checks, progress notifications and a background task. CI runs it on every push.
 
 ```sh
 python3 -m venv /tmp/vre-client

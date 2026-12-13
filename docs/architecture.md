@@ -250,7 +250,7 @@ All important edits should be represented as typed operations. An operation shou
 
 Operations should create a history record. The system should support undo, redo, branchable revisions, diffs, and replay for the subset of operations that can be made deterministic. The prototype keeps 32 snapshot states for undo and an append-only journal of 256 events that records each commit, undo, redo, review, repair pass and revert with its base revision, operations, actor and time. Recording a review or a rejected pass adds an event without a new revision. Branches and replay remain to be built.
 
-Long-running jobs belong in a task graph with dependency tracking, progress, cancellation, and resumable checkpoints where practical.
+Long-running jobs belong in a task graph with dependency tracking, progress, cancellation, and resumable checkpoints where practical. The prototype has progress, cancellation and background tasks in the shared tool layer ([ADR 0016](decisions/0016-progress-cancellation-and-background-tasks.md)). The graph, dependencies and checkpoints remain to be built.
 
 ## 8. Inference and external tools
 

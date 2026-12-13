@@ -26,6 +26,12 @@ pub struct Host<'a> {
     pub export: Option<&'a Path>,
     /// Journal attribution, for example `cli` or `mcp:CLIENT`.
     pub actor: &'a str,
+    /// Progress and cancellation of this call. Long tools report steps to
+    /// it and stop at the next step once it is cancelled.
+    pub control: vre_core::Control,
+    /// Background tasks of a long-lived host. `None` where tasks cannot
+    /// outlive the call, as in the one-shot CLI.
+    pub tasks: Option<&'a crate::tasks::Tasks>,
 }
 
 /// A tool result: JSON data and any PNG images it produced.
@@ -33,6 +39,8 @@ pub struct Host<'a> {
 pub struct Output {
     pub data: Value,
     pub images: Vec<Vec<u8>>,
+    /// The project revision a read-only tool worked on.
+    pub revision: Option<u64>,
 }
 
 /// Behaviour hints, mirrored in MCP tool annotations.
@@ -287,8 +295,15 @@ const READ: Hints = Hints {
     idempotent: true,
 };
 
-/// All tools. `export_glb` is listed only when the host chose a destination.
+/// All tools of a one-shot host. `export_glb` is listed only when the host
+/// chose a destination.
 pub fn catalog(export: bool) -> Vec<Tool> {
+    catalog_with(export, false)
+}
+
+/// All tools, with `start`, `task` and `cancel` when the host keeps
+/// background tasks.
+pub fn catalog_with(export: bool, tasks: bool) -> Vec<Tool> {
     macro_rules! tool {
         ($name:literal, $ty:ty, $hints:expr, $help:literal) => {
             Tool {
@@ -497,6 +512,26 @@ pub fn catalog(export: bool) -> Vec<Tool> {
             "Verify the brief and write the chosen GLB profile at this revision. A blocked delivery leaves the destination intact."
         ));
     }
+    if tasks {
+        list.push(tool!(
+            "start",
+            crate::tasks::Start,
+            write(false, false),
+            "Run a read-only tool in the background, such as compare with trials. Returns a task ID at once; read it with task, stop it with cancel."
+        ));
+        list.push(tool!(
+            "task",
+            crate::tasks::Query,
+            READ,
+            "A background task's stage and progress; once finished, its result, revision and whether the project has moved on (stale). wait_ms waits up to 30 s."
+        ));
+        list.push(tool!(
+            "cancel",
+            crate::tasks::Cancel,
+            write(false, true),
+            "Stop a background task at its next step. Nothing is written."
+        ));
+    }
     list
 }
 
@@ -597,6 +632,7 @@ pub fn call(host: &Host, name: &str, args: Value) -> Result<Output> {
 
 fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
     let mut images = Vec::new();
+    let mut revision = None;
     let data = match name {
         "create" => {
             let project = Project::new(decode(args)?)?;
@@ -624,8 +660,29 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
             let repair: crate::repair::Repair = decode(args)?;
             host.update_with(|project| crate::repair::run(project, &repair))?
         }
+        "start" | "task" | "cancel" => {
+            let tasks = host.tasks.ok_or_else(|| {
+                Error::precondition(
+                    "background tasks need a long-lived host such as `vre mcp`; run the tool directly",
+                )
+                .with_target(name)
+            })?;
+            match name {
+                "start" => tasks.start(host, decode(args)?)?,
+                "task" => {
+                    let output = tasks.status(&decode(args)?)?;
+                    images.extend(output.images);
+                    output.data
+                }
+                _ => {
+                    let crate::tasks::Cancel { task_id } = decode(args)?;
+                    tasks.cancel(&task_id)?
+                }
+            }
+        }
         _ => {
             let project = Project::load(host.project)?;
+            revision = Some(project.revision());
             let doc = project.document();
             match name {
                 "summary" => {
@@ -667,7 +724,9 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                 }
                 "assess" => crate::assessment::assess(&project, &decode(args)?)?,
                 "clearance" => crate::clearance::measure(&project.scene()?, &decode(args)?)?,
-                "assembly" => decode::<crate::assembly::Request>(args)?.check(&project)?,
+                "assembly" => {
+                    decode::<crate::assembly::Request>(args)?.check_with(&project, &host.control)?
+                }
                 "settle" => crate::settle::propose(&project, &decode(args)?)?,
                 "register" => {
                     let Register {
@@ -691,8 +750,13 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                         include_sheet,
                     } = decode(args)?;
                     let png = decode_png(&png_base64)?;
-                    let comparison =
-                        crate::reference::compare(&project, &png, &settings, include_sheet)?;
+                    let comparison = crate::reference::compare_with(
+                        &project,
+                        &png,
+                        &settings,
+                        include_sheet,
+                        &host.control,
+                    )?;
                     images.extend(comparison.sheet_png);
                     comparison.report
                 }
@@ -714,13 +778,13 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                 }
                 "editability" => {
                     let q: crate::editability::Query = decode(args)?;
-                    crate::editability::report(doc, &project.scene()?, &q)?
+                    crate::editability::report_with(doc, &project.scene()?, &q, &host.control)?
                 }
                 "critique" => {
                     let q: CritiqueQuery = decode(args)?;
                     query::critique(crate::review::critique(doc)?, &q)?
                 }
-                "explore" => crate::review::explore(doc, &decode(args)?)?,
+                "explore" => crate::review::explore_with(doc, &decode(args)?, &host.control)?,
                 "age" => json!(Edit {
                     revision: project.revision(),
                     label: "Rain and high-water patina".into(),
@@ -763,7 +827,11 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
             }
         }
     };
-    Ok(Output { data, images })
+    Ok(Output {
+        data,
+        images,
+        revision,
+    })
 }
 
 #[cfg(test)]

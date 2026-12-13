@@ -674,3 +674,107 @@ fn delivery_previews_checks_and_guards_the_previous_export() {
     assert_eq!(approved["bytes"], std::fs::metadata(out).unwrap().len());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// A long call reports progress and stops when the client cancels it. The
+/// cancelled call gets no answer, the server stays responsive, the same call
+/// then runs to completion, and the project is never written.
+#[test]
+fn mcp_progress_and_cancellation_leave_the_project_unchanged() {
+    use std::io::{BufRead, BufReader};
+    let dir = temp("mcp-cancel");
+    let path = dir.join("gate.vre");
+    let path = path.to_str().unwrap();
+    cli(&["open", "examples/gate-v2.json", path], true);
+    let before = std::fs::read(path).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_vre"))
+        .args(["mcp", path])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let probe = json!({"jsonrpc":"2.0","id":7,"method":"tools/call","params":{
+        "name":"editability","arguments":{"probe":true},"_meta":{"progressToken":"probe"}}});
+    writeln!(stdin, "{probe}").unwrap();
+    let progress = loop {
+        let message: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+        assert_ne!(
+            message["id"], 7,
+            "the call finished before it could be cancelled"
+        );
+        if message["method"] == "notifications/progress" {
+            break message["params"].clone();
+        }
+    };
+    assert_eq!(progress["progressToken"], "probe");
+    let done = progress["progress"].as_u64().unwrap();
+    assert!(done >= 1 && done < progress["total"].as_u64().unwrap());
+    assert!(progress["message"].as_str().unwrap().starts_with("probe "));
+    let cancel = json!({"jsonrpc":"2.0","method":"notifications/cancelled",
+        "params":{"requestId":7,"reason":"test"}});
+    writeln!(stdin, "{cancel}").unwrap();
+    writeln!(stdin, "{}", json!({"jsonrpc":"2.0","id":8,"method":"ping"})).unwrap();
+    writeln!(stdin, "{}", call(9, "editability", json!({"probe": true}))).unwrap();
+    drop(stdin);
+    let mut answered = Vec::new();
+    let mut retry = Value::Null;
+    for line in lines {
+        let message: Value = serde_json::from_str(&line.unwrap()).unwrap();
+        if let Some(id) = message["id"].as_u64() {
+            answered.push(id);
+            if id == 9 {
+                retry = message;
+            }
+        }
+    }
+    assert!(child.wait().unwrap().success());
+    assert_eq!(answered, [8, 9], "the cancelled call must not be answered");
+    assert_eq!(retry["result"]["isError"], false);
+    let text = retry["result"]["content"][0]["text"].as_str().unwrap();
+    let report: Value = serde_json::from_str(text).unwrap();
+    assert!(report["controls"]["count"].as_u64().unwrap() > 0);
+    assert_eq!(std::fs::read(path).unwrap(), before);
+}
+
+/// Background tasks need a long-lived host: the one-shot CLI says so.
+#[test]
+fn cli_refuses_background_tasks() {
+    let error = cli(
+        &[
+            "call",
+            "examples/portal.json",
+            "start",
+            r#"{"tool":"summary"}"#,
+        ],
+        false,
+    );
+    assert_eq!(error["error"]["code"], "precondition");
+    assert_eq!(error["error"]["target"], "start");
+}
+
+/// An export stopped by the operating system leaves no file behind, and
+/// running it again delivers the GLB.
+#[test]
+fn an_interrupted_export_leaves_nothing_and_runs_again() {
+    let dir = temp("interrupted");
+    let out = dir.join("gate.glb");
+    let out_str = out.to_str().unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_vre"))
+        .args(["export", "examples/gate-v2.json", out_str])
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    if child.try_wait().unwrap().is_none() {
+        child.kill().unwrap();
+        child.wait().unwrap();
+        let left: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
+        assert!(left.is_empty(), "{left:?}");
+    } else {
+        child.wait().unwrap();
+    }
+    cli(&["export", "examples/gate-v2.json", out_str], true);
+    let glb = std::fs::read(&out).unwrap();
+    assert_eq!(&glb[..4], b"glTF");
+}

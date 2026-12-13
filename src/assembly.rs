@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use vre_core::{Error, Relation, Result, Scene};
+use vre_core::{Control, Error, Relation, Result, Scene};
 
 /// Check a project revision or the scene produced by an uncommitted edit.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
@@ -22,11 +22,16 @@ pub struct Request {
 
 impl Request {
     pub fn check(&self, project: &vre_core::Project) -> Result<Value> {
+        self.check_with(project, &Control::new())
+    }
+
+    /// [`Request::check`] under a progress and cancellation control.
+    pub fn check_with(&self, project: &vre_core::Project, control: &Control) -> Result<Value> {
         let scene = match &self.preview {
             Some(edit) => edit.preview(project)?,
             None => project.scene()?,
         };
-        let mut report = analyze(&scene, &self.query)?;
+        let mut report = analyze_with(&scene, &self.query, control)?;
         report["revision"] = json!(project.revision());
         report["preview"] = json!(self.preview.is_some());
         Ok(report)
@@ -292,6 +297,13 @@ struct Graph {
 }
 
 fn measure(scene: &Scene, tolerance: f64) -> Graph {
+    match measure_with(scene, tolerance, &Control::new()) {
+        Ok(graph) => graph,
+        Err(_) => unreachable!("a control nobody holds is never cancelled"),
+    }
+}
+
+fn measure_with(scene: &Scene, tolerance: f64, control: &Control) -> Result<Graph> {
     let mut skipped = 0;
     let nodes: Vec<Node> = scene
         .parts
@@ -328,6 +340,9 @@ fn measure(scene: &Scene, tolerance: f64) -> Graph {
                 continue;
             }
             candidates += 1;
+            if candidates % 64 == 0 {
+                control.step("contact pairs", candidates as u64, None)?;
+            }
             let (a, b) = (i.min(j), i.max(j));
             let (contact, tested) = if work < WORK {
                 clearance::contact(
@@ -372,7 +387,7 @@ fn measure(scene: &Scene, tolerance: f64) -> Graph {
             anchored[component[i]] = true;
         }
     }
-    Graph {
+    Ok(Graph {
         nodes,
         links,
         ground,
@@ -382,7 +397,7 @@ fn measure(scene: &Scene, tolerance: f64) -> Graph {
         work,
         skipped,
         candidates,
-    }
+    })
 }
 
 /// Preserve each existing contract through artistic repair. Compare by
@@ -422,6 +437,12 @@ pub(crate) fn regressions(before: &Scene, after: &Scene) -> Vec<Value> {
 /// Measure the contact graph of `scene` and report it at the requested
 /// detail. Never changes the project.
 pub fn analyze(scene: &Scene, query: &Query) -> Result<Value> {
+    analyze_with(scene, query, &Control::new())
+}
+
+/// [`analyze`], reporting contact pairs to `control` and stopping between
+/// pairs once it is cancelled.
+pub fn analyze_with(scene: &Scene, query: &Query, control: &Control) -> Result<Value> {
     let tolerance = query.tolerance_m;
     if !(0.0..=0.05).contains(&tolerance) {
         return Err(Error::range("tolerance_m must be from 0 to 0.05 m").with_target("tolerance_m"));
@@ -429,7 +450,7 @@ pub fn analyze(scene: &Scene, query: &Query) -> Result<Value> {
     if !(1..=MAX_LIMIT).contains(&query.limit) {
         return Err(Error::range(format!("limit must be 1..={MAX_LIMIT}")).with_target("limit"));
     }
-    let mut graph = measure(scene, tolerance);
+    let mut graph = measure_with(scene, tolerance, control)?;
     let full = query.detail == Detail::Full;
     let (relations, _) = joint_report(scene, &mut graph, full);
     let Graph {

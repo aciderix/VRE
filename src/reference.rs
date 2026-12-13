@@ -1,5 +1,6 @@
 //! Compare registered reference pixels with current or proposed VRE geometry.
 //! Measurements are camera dependent. The editable source and history stay intact.
+use vre_core::Control;
 use vre_core::{Change, Error, Project, Result, Scene};
 mod contours;
 mod image;
@@ -458,6 +459,20 @@ pub struct Comparison {
 /// Render from one registered camera, compare against PNG bytes supplied by
 /// the caller, and optionally return a visual diagnostic. Never writes files.
 pub fn compare(project: &Project, png: &[u8], spec: &Review, sheet: bool) -> Result<Comparison> {
+    compare_with(project, png, spec, sheet, &Control::new())
+}
+
+/// [`compare`], reporting the baseline and each trial to `control` and
+/// stopping between renders once it is cancelled.
+pub fn compare_with(
+    project: &Project,
+    png: &[u8],
+    spec: &Review,
+    sheet: bool,
+    control: &Control,
+) -> Result<Comparison> {
+    let renders = 1 + spec.candidates.len() as u64 + u64::from(spec.preview.is_some());
+    control.step("baseline render", 0, Some(renders))?;
     let hash = spec.verify(project, png)?;
     let target = Target::read(png, spec)?;
     let scene = project.scene()?;
@@ -521,6 +536,11 @@ pub fn compare(project: &Project, png: &[u8], spec: &Review, sheet: bool) -> Res
         });
     }
     for (index, edit) in edits.iter().enumerate() {
+        control.step(
+            format!("trial {} of {}", index + 1, edits.len()),
+            index as u64 + 1,
+            Some(renders),
+        )?;
         let trial = edit.preview(project).and_then(|next| {
             let p = capture(&next)?;
             let mut eval = spec.evaluate(&target, &p, &baseline, &next)?;

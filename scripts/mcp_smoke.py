@@ -170,6 +170,23 @@ async def exercise(session, export):
     check(compact["sha256"] == preview["sha256"] == hashlib.sha256(export.read_bytes()).hexdigest(),
           "export differed from the inspected package")
     check(compact["bytes"] < len(data), "expected a smaller indexed relic")
+    # Long work: progress through the SDK, then the same work as a background task.
+    check({"start", "task", "cancel"} <= tools, "missing task tools")
+    check(hints["task"].readOnlyHint and not hints["start"].readOnlyHint, "wrong task hints")
+    steps = []
+
+    async def progressed(progress, total, message):
+        steps.append((progress, total, message))
+
+    probed = await session.call_tool("editability", {"probe": True}, progress_callback=progressed)
+    check(not probed.isError, "probed editability failed")
+    check(steps and all(a[0] < b[0] for a, b in zip(steps, steps[1:])), f"progress must rise: {steps}")
+    check(steps[-1][1] and steps[-1][2].startswith("probe "), f"progress lacks total or stage: {steps}")
+    started = await call("start", {"tool": "editability", "arguments": {"probe": True}})
+    finished = await call("task", {"task_id": started["task_id"], "wait_ms": 30000})
+    check(finished["status"] == "completed" and finished["stale"] is False, f"task: {finished}")
+    check(finished["result"]["controls"]["count"] > 0, "task result lacks the report")
+    await call("task", {"task_id": "t0-0"}, expect_error="unknown task")
     print(f"MCP {handshake.protocolVersion}: {len(tools)} tools, "
           f"{stats['triangles']} triangles, {len(data)} GLB bytes")
 

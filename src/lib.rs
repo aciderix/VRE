@@ -18,6 +18,7 @@ pub mod render;
 pub mod repair;
 pub mod review;
 pub mod settle;
+pub mod tasks;
 pub mod tools;
 mod vertical;
 

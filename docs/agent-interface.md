@@ -245,6 +245,8 @@ Long-running work should:
 
 Keep task status separate from operation success. A task may complete successfully while emitting quality warnings that require review.
 
+The prototype implements the first four points and the last, as [ADR 0016](decisions/0016-progress-cancellation-and-background-tasks.md) records. Long tools report their stage and progress, MCP progress notifications included, and stop at their next step when cancelled. In the MCP server, `start`, `task` and `cancel` run read-only tools in the background under a stable task ID. A finished task reports whether the project has moved on since its result. Partial outputs and checkpoints remain to be built.
+
 ## 11. Human approval and risk
 
 Not all edits need confirmation. However, the system should make risk explicit.

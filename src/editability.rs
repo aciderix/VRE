@@ -10,6 +10,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use vre_core::Control;
 use vre_core::{Document, Error, Result, Scene};
 
 /// Limits for the budget. The defaults are the benchmark limits.
@@ -143,6 +144,17 @@ fn changed_parts(base: &Scene, other: &Scene) -> usize {
 
 /// Measure `doc`, compiled as `scene`, against `query.budget`.
 pub fn report(doc: &Document, scene: &Scene, query: &Query) -> Result<Value> {
+    report_with(doc, scene, query, &Control::new())
+}
+
+/// [`report`], reporting each probed control to `control` and stopping
+/// between builds once it is cancelled.
+pub fn report_with(
+    doc: &Document,
+    scene: &Scene,
+    query: &Query,
+    control: &Control,
+) -> Result<Value> {
     let source = serde_json::to_value(doc).map_err(|e| Error::internal(e.to_string()))?;
     let source_bytes = compact_len(&source);
     let triangles_of: BTreeMap<&str, usize> = scene
@@ -216,7 +228,9 @@ pub fn report(doc: &Document, scene: &Scene, query: &Query) -> Result<Value> {
     let mut inert: Vec<String> = unused.iter().map(|k| (*k).clone()).collect();
     let mut probed = Vec::new();
     if query.probe {
-        for key in doc.parameters.keys() {
+        let total = doc.parameters.len() as u64;
+        for (index, key) in doc.parameters.keys().enumerate() {
+            control.step(format!("probe {key}"), index as u64, Some(total))?;
             if dependencies[key].is_empty() {
                 continue;
             }

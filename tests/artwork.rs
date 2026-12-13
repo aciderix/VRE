@@ -143,6 +143,8 @@ fn default_agent_responses_stay_small_on_the_largest_scene() {
         project: &path,
         export: None,
         actor: "test",
+        control: vre_core::Control::new(),
+        tasks: None,
     };
     for (name, args) in [
         ("summary", serde_json::json!({})),
@@ -553,4 +555,82 @@ fn gate_delivery_catches_both_profile_and_geometry_regressions() {
             .unwrap()
             < 3.4
     );
+}
+
+/// The longest native operation, a comparison with four trials on the gate,
+/// runs as a background task. It reports each render, stops between renders
+/// when cancelled and writes nothing, runs again to completion, and reports
+/// once the project has moved on, so its revision no longer accepts edits.
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn a_long_comparison_runs_as_a_task_cancels_and_reports_stale_results() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use serde_json::json;
+    let dir = std::env::temp_dir().join(format!("vre-task-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("gate.vre");
+    let _ = std::fs::remove_file(&path);
+    let project = Project::load(Path::new("examples/gate-v2.json")).unwrap();
+    vre_core::ProjectFile::create(&path, &project).unwrap();
+    let before = std::fs::read(&path).unwrap();
+    let tasks = vre::tasks::Tasks::new();
+    let host = vre::tools::Host {
+        project: &path,
+        export: None,
+        actor: "test",
+        control: vre_core::Control::new(),
+        tasks: Some(&tasks),
+    };
+    let call = |name: &str, args: serde_json::Value| vre::tools::call(&host, name, args);
+    let png = STANDARD.encode(std::fs::read("references/gate.png").unwrap());
+    let mut settings: serde_json::Value =
+        read_json(Path::new("examples/gate-v2.compare.json")).unwrap();
+    settings["candidates"] =
+        json!([{"opening":3.58},{"opening":3.64},{"opening":3.68},{"opening":3.50}]);
+    let start = |settings: &serde_json::Value| {
+        let args = json!({"settings": settings, "png_base64": png});
+        let started = call("start", json!({"tool": "compare", "arguments": args})).unwrap();
+        started.data["task_id"].as_str().unwrap().to_owned()
+    };
+    let id = start(&settings);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(120);
+    let progress = loop {
+        let status = call("task", json!({"task_id": id})).unwrap().data;
+        if status["progress"]["done"].as_u64().unwrap_or(0) >= 1 {
+            break status["progress"].clone();
+        }
+        assert_eq!(status["status"], "working", "{status}");
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
+    assert_eq!(progress["total"], 5, "{progress}");
+    assert_eq!(progress["stage"], "trial 1 of 4");
+    call("cancel", json!({"task_id": id})).unwrap();
+    let stopped = call("task", json!({"task_id": id, "wait_ms": 30000}))
+        .unwrap()
+        .data;
+    assert_eq!(stopped["status"], "cancelled", "{stopped}");
+    assert_eq!(std::fs::read(&path).unwrap(), before);
+
+    settings["candidates"] = json!([{"opening":3.58}]);
+    let id = start(&settings);
+    let done = call("task", json!({"task_id": id, "wait_ms": 30000}))
+        .unwrap()
+        .data;
+    assert_eq!(done["status"], "completed", "{done}");
+    assert_eq!(done["revision"], 0);
+    assert_eq!(done["stale"], false);
+    assert_eq!(done["result"]["trials"].as_array().unwrap().len(), 1);
+
+    let nudge = |revision: u64| {
+        json!({"revision": revision, "label": "Shorter suspension",
+            "changes": [{"op": "set", "key": "pendulum", "value": 0.6}]})
+    };
+    call("apply", nudge(0)).unwrap();
+    let later = call("task", json!({"task_id": id})).unwrap().data;
+    assert_eq!(later["stale"], true, "{later}");
+    assert_eq!(later["current_revision"], 1);
+    // An edit planned on the task's result is refused.
+    let refused = call("apply", nudge(0)).unwrap_err();
+    assert_eq!(refused.code, vre_core::ErrorCode::StaleRevision);
 }

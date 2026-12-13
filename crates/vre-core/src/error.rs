@@ -43,6 +43,8 @@ pub enum ErrorCode {
     Io,
     /// An unexpected internal failure. Report it with the request that caused it.
     Internal,
+    /// The caller cancelled the operation. Nothing was written; run it again for a result.
+    Cancelled,
 }
 
 impl ErrorCode {
@@ -62,6 +64,7 @@ impl ErrorCode {
             Self::Integrity => "integrity",
             Self::Io => "io",
             Self::Internal => "internal",
+            Self::Cancelled => "cancelled",
         }
     }
 }

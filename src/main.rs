@@ -90,6 +90,8 @@ fn tool(path: &Path, name: &str, args: Value) -> Result<vre::tools::Output> {
         project: path,
         export: None,
         actor: &actor,
+        control: vre_core::Control::new(),
+        tasks: None,
     };
     vre::tools::call(&host, name, args)
 }
@@ -373,6 +375,8 @@ fn run(args: &[String]) -> Result<Value> {
                 project: path,
                 export: Some(Path::new(out)),
                 actor: "cli",
+                control: vre_core::Control::new(),
+                tasks: None,
             };
             Ok(vre::tools::call(
                 &host,
