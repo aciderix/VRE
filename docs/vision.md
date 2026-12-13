@@ -75,6 +75,8 @@ The [five visual targets](reference-targets.md#five-art-targets) set an artistic
 
 ### Reconstruction-led creation
 
+The [mechanical cube](native-multiview.md) defines a new autonomy test. One agent should be able to interpret multiple views, make design decisions and correct the resulting model with VRE alone. Rust performs the repeatable measurements and geometric search. Additional vision models remain optional.
+
 The user supplies one or more photographs, concept images, screenshots, or a video. VRE analyzes what is visible, infers the 3D structure, and produces an editable scene or asset.
 
 Reconstruction-led creation should preserve evidence and uncertainty. The system should not silently invent hidden geometry and label it as reconstructed truth.

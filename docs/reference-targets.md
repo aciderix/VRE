@@ -16,6 +16,10 @@ The table follows the original presentation order. Each row links to the VRE stu
 
 Use the [source documents and cameras](benchmarks.md) to reproduce the current baseline. The [camera registration experiment](registration.md) reports landmark errors for all five. No study has passed an artistic benchmark against the supplied images.
 
+## Multi-view target
+
+The [Mechanical Cube](native-multiview.md) adds eight views of one subject. The [view record](../references/cube/views.json) contains manual windows, orientation hints, feature locations and a proposed construction/evaluation split. It is a planning fixture, separate from the single-image registration records. The original sheet is pending attachment.
+
 ## What travels with a clone
 
 | Material | Repository coverage |

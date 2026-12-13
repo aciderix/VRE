@@ -260,6 +260,8 @@ Support explicit apply policies such as automatic, preview-required, or approval
 
 ## 12. Model independence
 
+In the [native multi-view test](native-multiview.md), the host agent supplies interpretation and chooses edits. Supply stable view IDs, crop transforms, camera assumptions, part correspondences and per-view error summaries on demand. A fit task accepts only construction views. A separate evaluation task scores the frozen revision. Both must work with external model adapters disabled.
+
 Do not hard-code tool behavior around one model provider or one agent framework.
 
 - Use JSON-schema-compatible typed contracts.

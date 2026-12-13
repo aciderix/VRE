@@ -20,6 +20,10 @@ Run `cargo run --release --locked --example gallery` to regenerate the portraits
 
 The [editability baseline](editability.md#baseline-of-the-examples) measures how much of each source its controls can change. Run `cargo test --release --locked --test artwork -- --ignored` for the full-resolution checks. Each scene must fit the supplied camera, preserve its parts through [GLB delivery](delivery.md) and produce an identical re-export. The test checks edge orientation, manifold edges and the two-sided flag on open meshes. The shrine uses open sheets for leaves, flowers and roof corners. Inspect joints and intersections separately before fabrication.
 
+## Additional planned benchmark
+
+The [Mechanical Cube](native-multiview.md) tests reconstruction of one object across eight views. Its source is a reference sheet. The gallery above remains the baseline for the five existing VRE models.
+
 ## Observatory Gate — High Noon
 
 See the [VCL 4 revision and matched-camera measurements](gate-v2.md). The original study below remains available for comparison.

@@ -188,7 +188,7 @@ Use several test categories:
 
 ### Benchmark projects
 
-Use these five briefs throughout development. Each project adds a different artistic challenge. The table describes target exercises. Consult the [quickstart](quickstart.md) for available examples and the [roadmap](roadmap.md) for dependencies.
+Retain the five original art briefs and add the mechanical cube for multi-view reconstruction. Each project adds a different artistic challenge. The table describes target exercises. Consult the [quickstart](quickstart.md) for available examples and the [roadmap](roadmap.md) for dependencies.
 
 | Project | First milestone | Creative challenge | Evidence to collect |
 |---|---|---|---|
@@ -196,6 +196,7 @@ Use these five briefs throughout development. Each project adds a different arti
 | Observatory Gate | M2 | Give monumental stonework a coherent rhythm. Project relief along an arch while protecting its openings. | Compare the opening and relief in silhouette and grazing light. Show that a stroke leaves hidden faces untouched. |
 | Stone Guardian | M2 | Combine organic volumes with carved stone. Keep expression legible when proportions change. | Compare coarse and fine sculpts, check protected regions and inspect the converted mesh. |
 | Ancient Automaton | M3 | Develop distinct mechanical assemblies under a common brief. Make joints, weight and attachment legible. | Compare branches at equal scale. Check contacts and clearances, then edit a selected component independently. |
+| [Mechanical Cube](native-multiview.md) | M4–M5 | Fit one editable assembly to six views without another model. | Freeze the candidate, report both obliques independently, test an infeasible edit and verify export. |
 | Abandoned Sanctuary | M6 | Unify architecture, objects and natural growth through scale, construction, exposure, wear and lighting. | Compare several camera distances, explain a local weathering decision and verify delivery budgets. |
 
 For the optional sanctuary solstice experiment, design apertures that project a constellation at a specified sun angle. Record the target, receiver, sun direction and tolerance before tuning. Compare the projected marks at the target angle and at neighboring angles. Report any ambiguity and the edits required to achieve the effect.

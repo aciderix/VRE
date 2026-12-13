@@ -6,7 +6,7 @@ The Reconstruction Engine turns visual evidence into a structured, editable 3D i
 
 Inputs may include:
 - one image;
-- several photographs of the same object;
+- separate views or a contact sheet of the same object, including design illustrations and photographs;
 - a turntable sequence;
 - a video;
 - a collection of scene photographs;
@@ -76,7 +76,7 @@ Proposed flow:
 
 A monocular depth model may provide relative depth. Metric-depth variants or external scale references are needed when physical dimensions matter. Even metric depth at visible pixels does not automatically reconstruct hidden surfaces or exact object boundaries.
 
-Possible initial model adapters include Depth Anything V2 for monocular depth and SAM 2 for promptable masks. These are replaceable capabilities, not hard-coded project dependencies.
+The native path accepts agent annotations and geometric image analysis. Later comparison experiments may use Depth Anything V2 or SAM 2 through optional adapters.
 
 ### One-image output policy
 
@@ -91,7 +91,9 @@ If a complete object is required, the agent may request or artistically design t
 
 ## 5. Multi-view reconstruction
 
-When several views depict the same object, VRE should estimate shared geometry and camera relationships.
+The [Mechanical Cube study](native-multiview.md) is the first planned native multi-view test. Start with agent-confirmed view labels, masks and landmarks. Fit compatible projections, intersect silhouette cones or parallel prisms and preserve a support map. Fit named controls across views, keeping the held-out observations separate. A view sheet may contain inconsistent drawings of the same part. Surface these conflicts before fusing anything.
+
+The following broader capture pipeline also covers photographs, video and prepared observations.
 
 Candidate steps:
 1. group images by object and capture sequence;
@@ -105,7 +107,7 @@ Candidate steps:
 9. convert relevant geometry to editable components;
 10. preserve view-to-surface evidence links.
 
-Potential backends:
+Optional research backends after the native baseline include
 - **VGGT** for feed-forward multi-view camera, point-map, depth, and track inference;
 - **COLMAP** for traditional Structure-from-Motion and Multi-View Stereo workflows;
 - depth and segmentation models as complementary sources of evidence.

@@ -14,6 +14,10 @@ VRE is a 3D workshop designed for AI agents and human artists. An agent should b
 
 VRE rendered this gallery from the editable examples. The [reference inventory](docs/reference-targets.md) distinguishes these images from the five external art targets, records the lessons from SVG & 3D Design and lists what to inspect next on each model.
 
+### Next benchmark · one object from eight views
+
+The [Mechanical Cube plan](docs/native-multiview.md) adds a multi-view reconstruction exercise. One host agent interprets the references and directs edits. VRE will measure contours, estimate a shared volume, fit editable parts and check two withheld angles using local Rust tools. This path requires no additional AI model. The [roadmap](docs/roadmap.md#next-steps) separates planned work from working prototypes.
+
 ### Revise the Observatory Gate
 
 ![Original gate, revised gate at the same camera and a second view in clay](docs/artwork/gate-revision.png)
@@ -96,7 +100,7 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 | Data contracts | Versioned JSON VCL and shared typed operations |
 | Project storage | Versioned project manifest, scene data, geometry assets, references, previews, and operation history |
 | Geometry | Separate mesh, curve, volume/SDF, and procedural subsystems |
-| Vision inference | Replaceable model adapters and isolated workers |
+| Visual evidence | Native geometric analysis and agent annotations. Optional model adapters for later experiments. |
 | Reconstruction | Multi-view geometry, depth estimation, segmentation, point-cloud fusion |
 | Delivery | glTF/GLB first, with additional formats through import/export adapters |
 
@@ -124,6 +128,7 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [ADR 0012](docs/decisions/0012-vcl-repetition-and-symmetry.md) — VCL version 3: repeated parts, mirrored twins, arc paths and counted controls.
 - [ADR 0013](docs/decisions/0013-assembly-contacts-and-relations.md) — VCL 4 contact checks, semantic roles and per-part provenance.
 - [ADR 0014](docs/decisions/0014-delivery-requirements-and-indexed-glb.md) — VCL 5 delivery briefs and indexed GLB.
+- [ADR 0015](docs/decisions/0015-native-multiview.md) — a native multi-view workflow for one host agent.
 - [December 2026 audit](docs/audits/2026-12-12-audit.md) — independent verification of the prototype and the plan that followed, in French.
 
 ## Roadmap at a glance
@@ -137,7 +142,7 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 | M6 | Test what caused a visible change, prepare production assets and maintain artistic coherence across the Abandoned Sanctuary. |
 | M7–M8 | Review work in VRE Studio and transfer projects between applications and machines. |
 
-See the [implementation sequence](docs/roadmap.md#first-implementation-sequence) and [five benchmark projects](docs/quality-and-evaluation.md#benchmark-projects).
+See the [implementation sequence](docs/roadmap.md#first-implementation-sequence) and [benchmark projects](docs/quality-and-evaluation.md#benchmark-projects).
 
 ## Research and interoperability references
 

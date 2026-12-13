@@ -4,7 +4,7 @@ The [quickstart](quickstart.md) covers the runnable prototype. This document des
 
 ## 1. Architectural intent
 
-VRE is a Rust-first application with a modular core and replaceable intelligence backends.
+VRE is a Rust-first application with a modular core. [ADR 0015](decisions/0015-native-multiview.md) places native multi-view reconstruction before optional model integration. The host agent labels features and judges the design. VRE owns local image measurements, camera hypotheses, silhouette fusion, constrained optimization and inspection.
 
 Rust owns the project model, scene graph, geometry orchestration, typed operations, history, validation, storage, agent interfaces, CLI, and desktop host. Specialized machine-learning models may initially run in isolated workers or external runtimes. Their outputs cross a versioned boundary and do not become the canonical project representation.
 
@@ -59,7 +59,7 @@ Each interface uses the same Rust operations. An edit made through MCP must have
 +------------------------------------------------------+
                           |
 +------------------------------------------------------+
-|       External model workers and native libraries    |
+|        Optional adapters for external research       |
 | VGGT · depth · segmentation · SfM/MVS · GPU backends |
 +------------------------------------------------------+
 ```
@@ -254,7 +254,9 @@ Long-running jobs belong in a task graph with dependency tracking, progress, can
 
 ## 8. Inference and external tools
 
-Machine-learning inference is an adapter boundary.
+The [native reference workflow](native-multiview.md) must run end to end without an inference adapter. Preserve a source digest, crop-to-sheet transform, camera assumptions, visible regions and evaluation role for each view. Cache derived masks and volumes against their inputs. Recompute affected projections when a camera, mask or part changes. Keep held-out resources outside the fit task.
+
+Machine-learning inference is an optional adapter boundary.
 
 Define capabilities rather than binding the application to a model name. Example capabilities:
 - image segmentation;
@@ -332,7 +334,7 @@ Before choosing a large set of dependencies, create focused spikes for:
 3. **Scene model:** stable IDs, hierarchy, component metadata, serialization.
 4. **Operations:** preview/apply/undo semantics and history storage.
 5. **Agent access:** typed operation schemas, MCP transport, and context summaries.
-6. **Inference adapter:** a worker returning a typed depth map, segmentation mask, or camera/point result.
+6. **Native visual evidence.** Register a sheet and intersect masks with known cameras. Verify projection against held-out views. Defer the typed inference adapter experiment until the native path has a measured baseline.
 
 Record the results in Architecture Decision Records. Avoid locking the project to a crate based on popularity alone; benchmark compatibility, maintenance, licensing, and the actual operations VRE needs.
 

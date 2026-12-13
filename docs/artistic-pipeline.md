@@ -290,6 +290,8 @@ A technically valid model can still fail an artistic review. A visually appealin
 
 ## 14. Reference-driven artistic refinement
 
+For a [multi-view sheet](native-multiview.md), block out the common mass first. Trace a defining profile in one view, constrain its depth in another and protect adjoining surfaces. Test tangent continuity (G1) or curvature continuity (G2) where the intended join is smooth. Preserve deliberate creases. Use a clay pass to check the silhouette and recess depth before introducing emissive trim, brushed metal or patina.
+
 When starting from a reference, the agent should state its intended relationship to the source:
 - faithful reconstruction;
 - style-preserving enhancement;
