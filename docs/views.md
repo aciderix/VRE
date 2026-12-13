@@ -174,7 +174,7 @@ Use `compare_views` to measure how closely the project resembles its references,
 | `contrast` | 1–255 | 22 | Minimum edge contrast, the same in both images. |
 | `tolerance_px` | 0.5–8 source pixels | 1.5 | Distance within which edges agree and beyond which the outline counts as wrong. |
 | `search_px` | 2–32 source pixels | 8 | Largest part shift searched. |
-| `max_px` | 64–2048 | 1024 | Longest rendered side per view. Larger crops are reduced. |
+| `max_px` | 64–1024 | 1024 | Longest rendered side per view. Larger crops are reduced. |
 | `panel_px` | 96–512 | 256 | Longest side of each panel of the returned sheet. |
 | `preview` | edit | none | Measure this revision-bound edit instead of the current revision. A stale revision fails with `stale_revision`. |
 | `detail` | `summary`, `parts`, `full` | `summary` | Every view with its 3 worst runs and regions and the 12 first parts; a page of parts with their views; or everything. |

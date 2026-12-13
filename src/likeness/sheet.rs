@@ -32,6 +32,59 @@ pub(crate) struct Panel {
     pub marks: Vec<(V, Option<V>)>,
 }
 
+impl Panel {
+    /// Resample to at most `longest` pixels per side, so a comparison of
+    /// many large views keeps only small panels until the sheet is drawn.
+    pub fn shrink(self, longest: usize) -> Self {
+        let k = longest as f64 / self.w.max(self.h) as f64;
+        if k >= 1. {
+            return self;
+        }
+        let (w, h) = (
+            ((self.w as f64 * k).round() as usize).max(1),
+            ((self.h as f64 * k).round() as usize).max(1),
+        );
+        let source = |x: usize, y: usize| {
+            let sx = (((x as f64 + 0.5) / k) as usize).min(self.w - 1);
+            let sy = (((y as f64 + 0.5) / k) as usize).min(self.h - 1);
+            sy * self.w + sx
+        };
+        let mut reference = Vec::with_capacity(4 * w * h);
+        let mut model = Vec::with_capacity(4 * w * h);
+        let mut reference_mask = Vec::with_capacity(w * h);
+        let mut model_mask = Vec::with_capacity(w * h);
+        for y in 0..h {
+            for x in 0..w {
+                let i = source(x, y);
+                reference.extend_from_slice(&self.reference[4 * i..4 * i + 4]);
+                model.extend_from_slice(&self.model[4 * i..4 * i + 4]);
+                reference_mask.push(self.reference_mask[i]);
+                model_mask.push(self.model_mask[i]);
+            }
+        }
+        Self {
+            id: self.id,
+            w,
+            h,
+            reference,
+            model,
+            reference_mask,
+            model_mask,
+            dots: self.dots.into_iter().map(|(p, c)| (p * k, c)).collect(),
+            arrows: self
+                .arrows
+                .into_iter()
+                .map(|(a, b)| (a * k, b * k))
+                .collect(),
+            marks: self
+                .marks
+                .into_iter()
+                .map(|(a, b)| (a * k, b.map(|b| b * k)))
+                .collect(),
+        }
+    }
+}
+
 struct Canvas {
     w: usize,
     h: usize,

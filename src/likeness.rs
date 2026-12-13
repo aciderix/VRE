@@ -64,7 +64,7 @@ pub struct Request {
     pub search_px: f64,
     /// Longest rendered side per view.
     #[serde(default = "max_px")]
-    #[schemars(range(min = 64, max = 2048))]
+    #[schemars(range(min = 64, max = 1024))]
     pub max_px: u32,
     /// Longest side of a sheet panel.
     #[serde(default = "panel_px")]
@@ -136,9 +136,9 @@ impl Request {
                 "search_px must be 2 to 32",
             ),
             (
-                (64..=2048).contains(&self.max_px),
+                (64..=1024).contains(&self.max_px),
                 "max_px",
-                "max_px must be 64 to 2048",
+                "max_px must be 64 to 1024",
             ),
             (
                 (96..=512).contains(&self.panel_px),
@@ -359,6 +359,8 @@ struct Measured {
     window: [u32; 4],
     size: [usize; 2],
     panel: sheet::Panel,
+    /// Panel pixels per render pixel.
+    panel_scale: f64,
 }
 
 struct Inputs<'a> {
@@ -701,7 +703,9 @@ fn measure(
             dots,
             arrows,
             marks: Vec::new(),
-        },
+        }
+        .shrink(request.panel_px as usize),
+        panel_scale: (f64::from(request.panel_px) / w.max(h) as f64).min(1.),
     })
 }
 
@@ -940,7 +944,7 @@ pub fn compare(
         anchor_rows.push((
             worst,
             json!({
-                "landmark": mark, "part": names[*part], "views": per_view, "max_error_px": round(worst),
+                "landmark": mark, "part": names[*part], "views": per_view, "max_error_px": (!per_view.is_empty()).then(|| round(worst)),
                 "part_centre_m": centre.map(|v| round(v * 1000.) / 1000.),
                 "target_m": target.map(|t| t.map(|v| round(v * 1000.) / 1000.)),
                 "move_m": target.map(|t| std::array::from_fn::<_, 3, _>(|i| round((t[i] - centre[i]) * 1000.) / 1000.)),
@@ -953,7 +957,7 @@ pub fn compare(
                     V::new(
                         (p[0] - f64::from(m.window[0])) * m.render_scale,
                         (p[1] - f64::from(m.window[1])) * m.render_scale,
-                    )
+                    ) * m.panel_scale
                 };
                 let predicted = camera.project(relative(*centre));
                 m.panel
