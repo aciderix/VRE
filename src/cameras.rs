@@ -80,9 +80,48 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
+/// One fitted parallel camera.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Fitted {
+    pub id: String,
+    pub yaw_deg: f64,
+    pub pitch_deg: f64,
+    /// Pixels per relative unit.
+    pub scale: f64,
+    /// Where the box's centre falls, in source pixels.
+    pub centre_px: [f64; 2],
+}
+
+impl Fitted {
+    /// The view's right and up vectors, as in the renderer.
+    pub fn axes(&self) -> ([f64; 3], [f64; 3]) {
+        let (sy, cy) = self.yaw_deg.to_radians().sin_cos();
+        let (sp, cp) = self.pitch_deg.to_radians().sin_cos();
+        ([cy, 0., -sy], [-sy * sp, cp, -cy * sp])
+    }
+
+    /// A point of the box's frame, in relative units, in source pixels.
+    pub fn project(&self, p: [f64; 3]) -> [f64; 2] {
+        let (right, up) = self.axes();
+        [
+            self.centre_px[0] + self.scale * dot(right, p),
+            self.centre_px[1] - self.scale * dot(up, p),
+        ]
+    }
+
+    /// The direction from the subject toward the eye.
+    pub fn eye(&self) -> [f64; 3] {
+        let (sy, cy) = self.yaw_deg.to_radians().sin_cos();
+        let (sp, cp) = self.pitch_deg.to_radians().sin_cos();
+        [sy * cp, sp, cy * cp]
+    }
+}
+
 /// The fitted box and scales, and each view's residuals.
 #[derive(Debug)]
 pub struct Solution {
+    /// One camera per view, in the order of the observations.
+    pub cameras: Vec<Fitted>,
     /// Width, height and depth, the largest 1. `None` where no view sees it.
     pub sides: [Option<f64>; 3],
     /// Pixels per unit, by group.
@@ -180,6 +219,7 @@ pub fn solve(observations: &[Observation], tolerance: f64) -> Result<Solution> {
         *k *= largest;
     }
     let mut views = Vec::new();
+    let mut cameras = Vec::new();
     let mut inconsistent = Vec::new();
     let mut squares = 0.;
     for (i, o) in observations.iter().enumerate() {
@@ -201,6 +241,13 @@ pub fn solve(observations: &[Observation], tolerance: f64) -> Result<Solution> {
             (o.bounds_px[0] + o.bounds_px[2]) / 2.,
             (o.bounds_px[1] + o.bounds_px[3]) / 2.,
         ];
+        cameras.push(Fitted {
+            id: o.id.clone(),
+            yaw_deg: o.yaw_deg,
+            pitch_deg: o.pitch_deg,
+            scale: k,
+            centre_px: centre,
+        });
         views.push(json!({
             "id": o.id, "group": o.group, "yaw_deg": o.yaw_deg, "pitch_deg": o.pitch_deg,
             "projection": "parallel", "scale_px_per_unit": k, "centre_px": centre,
@@ -209,6 +256,7 @@ pub fn solve(observations: &[Observation], tolerance: f64) -> Result<Solution> {
         }));
     }
     Ok(Solution {
+        cameras,
         sides: std::array::from_fn(|k| seen[k].then_some(sides[k])),
         scales: groups.into_iter().zip(scales).collect(),
         views,
