@@ -1,12 +1,14 @@
 # Register a visual reference and keep a review checkpoint
 
-An agent can identify a feature in the original PNG, link it to a mesh in an editable assembly and ask VRE to fit an orthographic camera. Withhold a few landmarks to check the estimate. The image defines a visual goal. Real dimensions, the pose of hidden parts and the cause of a mismatch remain open questions.
+An agent can identify a feature in the original PNG, link it to a mesh in an editable assembly and ask VRE to fit an orthographic or [perspective camera](perspective.md). Withhold a few landmarks to check the estimate. The image defines a visual goal. Real dimensions, the pose of hidden parts and the cause of a mismatch remain open questions.
 
 ![Owl concept and fitted VRE model with annotated displacements](artwork/automaton-landmarks.png)
 
 The **left** panel shows the reference. The **right** panel shows VRE's render. Rings mark annotated positions, crosses mark projected model positions and lines connect them. Cyan points influence the fit. Amber points are reserved for checking it. Inspect the eyes and the winder at the base separately. A camera that aligns one can still leave the other displaced.
 
 ## Five independent trials
+
+These are the initial orthographic results with a border applied after fitting. See the [follow-up experiment](perspective.md) for a constrained border, seven perspective choices and measured distances between landmarks.
 
 The [original files and annotations](reference-targets.md) pair each study with a different image. An agent marked correspondences by eye in each supplied PNG. The seed uses each study's existing camera settings at the PNG dimensions. Both columns report root mean square distance in original pixels before and after the fit. The control points belong to the same image and share its perspective. They do not measure performance on a second photograph.
 
@@ -43,12 +45,12 @@ Check the proposed framing visually. Keep the same `compare.json` for later geom
 Use `vre register PROJECT REFERENCE.png REGISTRATION.json [SHEET.png]`, MCP `register` or Rust `vre::reference::register`. Rust `diagnose` also returns a plain render and an annotated sheet. The MCP request contains `settings`, `png_base64` and optional `include_sheet` (default false). PNG bytes travel inline without a path. The whole request must fit the 8 MiB line limit. The `registration` schema is part of `vre schema` and `vre://schema`.
 
 - Set `version` to 1. Supply `source`, `rights` and `intent` as nonblank strings of at most 1,024 bytes each. A source label is never opened. Describe unknown terms explicitly.
-- `review` uses the [PNG comparison settings](refinement.md#compare-a-png). Include the project `asset` ID, `reference_id`, lowercase `sha256` of the exact PNG file, initial camera, mask and optional crops. Supply no edit preview or candidates during registration. Add trials to the returned `comparison` later. VRE checks image identity on both calls. Wrong project, changed bytes, invalid masks and mismatched dimensions fail before evaluation.
+- `review` uses the [PNG comparison settings](refinement.md#compare-a-png). Include the project `asset` ID, `reference_id`, lowercase `sha256` of the exact PNG file, initial camera, mask and optional crops. Supply no edit preview, candidates or nested tracking during registration. Add trials to the returned `comparison` later. VRE checks image identity on both calls. Wrong project, changed bytes, invalid masks and mismatched dimensions fail before evaluation.
 - `search_deg` gives yaw and pitch half ranges about the seed, 0–90° and 0–60° respectively. Seed yaw must be within ±360° and the entire pitch interval within ±90°. Zero locks that angle. Optional nonnegative integer `padding_px` must be below half the shorter dimension. Omit it to permit cropping. The examples request 8 px around the entire assembly.
 - Supply 4–64 landmarks with distinct model positions, image positions and nonblank names up to 80 bytes. Each `part` identifies an existing mesh. Each `fraction` specifies XYZ coordinates from 0 to 1 in its world-axis bounding box, defaulting to the center. For example, four stones on one repeated mesh use four different fractions. The point can lie in empty space. `visible_part_pixels` counts the mesh's visible pixels and cannot establish visibility of that exact point.
 - `pixel` is a continuous coordinate from the top left. The first pixel center is [0.5, 0.5]. Set `check_only` to true to exclude a landmark from fitting. At least four fitting correspondences must remain and span a non-collinear shape on both sides.
 
-At each pose VRE solves translation and positive uniform magnification by least squares. It searches up to 17 × 17 poses, then refines locally in 12 rounds. The optional border is applied at the selected pose by adjusting scale and translation. No roll, perspective estimation, segmentation, landmark detection or physical calibration is involved. A poor annotation can bias the entire solution.
+Without `lens_trials_deg` or `review.camera.fov_y_deg`, VRE solves translation and positive uniform magnification by least squares. It searches up to 17 × 17 poses, then refines locally in 12 rounds. The optional border is applied at the selected pose by adjusting scale and translation. For perspective estimates or optional landmark `spans`, follow the [lens and tracking guide](perspective.md#register-and-track-a-feature). VRE does not estimate roll, segment the image, identify landmarks automatically or infer physical calibration. A poor annotation can bias the entire solution.
 
 The report includes the revision, source and intent, fitted `comparison`, each observed and projected position, per-point errors, RMS values and warnings. Missing check points yield null check errors. Inspect boundary hits, competing coarse poses within 1 px RMS at least 10° apart, hidden parts and worsening errors. The search cannot certify a unique solution. Registration keeps the project untouched. Only an explicitly requested CLI sheet is replaced. Discard a fit to undo it.
 

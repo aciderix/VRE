@@ -319,3 +319,61 @@ fn original_references_match_and_report_holdout_failures() {
         );
     }
 }
+
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn lens_trials_compare_the_same_border_and_report_persistent_span_errors() {
+    for name in ["relic", "automaton", "gate", "guardian", "sanctuary"] {
+        let project = Project::load(Path::new(&format!("examples/{name}.json"))).unwrap();
+        let mut spec: vre::reference::Registration =
+            read_json(Path::new(&format!("references/{name}.json"))).unwrap();
+        let png = std::fs::read(format!("references/{name}.png")).unwrap();
+        spec.lens_trials_deg = vec![12., 20., 28., 36., 45., 55., 65.];
+        let result = vre::reference::register(&project, &png, &spec).unwrap();
+        assert_eq!(result.lens_trials.len(), 8);
+        let baseline = &result.lens_trials[0];
+        assert_eq!(baseline.camera.fov_y_deg, None);
+        assert!(result.fit_rms_px <= baseline.fit_rms_px);
+        assert!(result.spans.iter().any(|s| s.check_only));
+        let delta = result.check_delta_vs_orthographic_px.unwrap();
+        assert_eq!(
+            result.warnings.iter().any(|w| w.contains("worsened check")),
+            delta > 0.
+        );
+        match name {
+            "relic" => assert!(delta > 2.),
+            "sanctuary" => {
+                assert!(delta < -15. && result.check_rms_px.unwrap() < 60.);
+                let lanterns = result
+                    .spans
+                    .iter()
+                    .find(|s| s.landmarks == ["western_cage", "eastern_cage"])
+                    .unwrap();
+                assert!(lanterns.check_only && lanterns.delta_range_px[1] < -90.);
+            }
+            "gate" => assert!(baseline.selected),
+            "automaton" | "guardian" => assert!(result.spans[0].delta_range_px[0] > 30.),
+            _ => unreachable!(),
+        }
+        let scene = project.scene().unwrap();
+        for trial in result.lens_trials {
+            assert_eq!(trial.spans_px.len(), spec.spans.len());
+            let frame = render(
+                &scene,
+                &Camera {
+                    mode: Mode::Ids,
+                    ..trial.camera
+                },
+            )
+            .unwrap();
+            let (w, h) = (frame.width as usize, frame.height as usize);
+            let pad = spec.padding_px.unwrap() as usize;
+            assert!(frame.silhouette().any(|on| on));
+            assert!(
+                frame.silhouette().enumerate().all(|(i, on)| !on
+                    || ((pad..w - pad).contains(&(i % w)) && (pad..h - pad).contains(&(i / w)))),
+                "{name} clipped"
+            );
+        }
+    }
+}

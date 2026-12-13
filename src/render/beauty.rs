@@ -119,7 +119,9 @@ impl<'a> Rig<'a> {
     // than the local sampling radius cannot cast a dark fringe.
     fn accessibility(&self, raster: &Raster, x: i32, y: i32, depth: f32, n: Vec3) -> f32 {
         let v = raster.view;
-        let radius = (self.extent * v.scale * 0.055).clamp(6., 180.);
+        let scale = v.scale_at(depth);
+        let radius = (self.extent * scale * 0.055).clamp(6., 180.);
+        let center = v.unproject(x as u32, y as u32, depth);
         let mut sum = 0.;
         for (i, d) in self.disk.iter().enumerate() {
             let [dx, dy] = (*d * radius + d.normalize() * 1.4)
@@ -131,7 +133,14 @@ impl<'a> Rig<'a> {
                 continue;
             }
             let z = raster.hits[(sy * v.width + sx) as usize].depth;
-            let p = Vec3::new(dx as f32, -(dy as f32), (z - depth) * v.scale);
+            if !z.is_finite() {
+                continue;
+            }
+            let p = if v.distance.is_some() {
+                v.to_view(v.unproject(sx, sy, z) - center) * scale
+            } else {
+                Vec3::new(dx as f32, -(dy as f32), (z - depth) * scale)
+            };
             let d2 = p.length_squared();
             if d2 < radius * radius && d2 > 0. {
                 let cos = n.dot(p) / d2.sqrt();
@@ -156,7 +165,11 @@ impl<'a> Rig<'a> {
             let backdrop = Vec3::new(0.005, 0.007, 0.012) + t * Vec3::new(0.041, 0.048, 0.066);
             if let Some(y0) = self.ground {
                 let p = v.unproject(x, y, 0.);
-                let floor = p + v.eye * ((y0 - p.y) / v.eye.y);
+                let ray = v.to_world(v.toward_eye(x, y, Vec2::ZERO));
+                if ray.y <= 0.0001 || v.distance.is_some_and(|d| v.center.y + v.eye.y * d <= y0) {
+                    return backdrop;
+                }
+                let floor = p + ray * ((y0 - p.y) / ray.y);
                 let d2 = (floor - v.center).length_squared() / self.extent.powi(2);
                 if d2 < 3. {
                     let distance = self.shadow.view.project(floor);
@@ -198,8 +211,9 @@ impl<'a> Rig<'a> {
             }
             None => face.normal,
         };
+        let eye = v.toward_eye(x, y, Vec2::ZERO);
         let mut n = v.to_view(world_normal);
-        if n.z < 0. {
+        if n.dot(eye) < 0. {
             n = -n;
         }
         let ao = self.accessibility(raster, x as i32, y as i32, hit.depth, n);
@@ -224,8 +238,9 @@ impl<'a> Rig<'a> {
         };
         let direct = ndl * visibility;
         let gloss = 1. - rough;
-        let edge = (1. - n.z.clamp(0., 1.)).powi(4);
-        let r = 2. * n.z * n - Vec3::Z;
+        let cosine = n.dot(eye);
+        let edge = (1. - cosine.clamp(0., 1.)).powi(4);
+        let r = 2. * cosine * n - eye;
         let warm = Vec3::new(1.11, 0.99, 0.87);
         let cool = Vec3::new(0.64, 0.81, 1.1);
         let fresnel = Vec3::splat(0.042)
@@ -243,7 +258,7 @@ impl<'a> Rig<'a> {
         if let Some(crystal) = &finish.crystal {
             // Trace through the same component. Open sheets and rays that
             // exceed the internal reflection budget fall back to the far dome.
-            let ray = crystal.exit(point, -v.eye, v.to_world(n), face.triangle);
+            let ray = crystal.exit(point, -v.to_world(eye), v.to_world(n), face.triangle);
             let transmitted = ray.map(|d| v.to_view(d)).unwrap_or(-r);
             let back = studio(transmitted, rough * 0.65, self.key, 1.);
             let scatter = base
@@ -324,7 +339,12 @@ pub(super) fn capture(scene: &Scene, center: &Raster, settings: &Camera) -> Resu
     ];
     for (dx, dy) in OFFSETS {
         let mut v = center.view;
-        v.center += (v.right * dx + v.up * dy) / v.scale;
+        if v.distance.is_some() {
+            // Shift the sample on the sensor, keeping a single pinhole.
+            v.jitter = Vec2::new(dx, -dy);
+        } else {
+            v.center += (v.right * dx + v.up * dy) / v.scale;
+        }
         let raster = Raster::new(scene, v)?;
         std::thread::scope(|scope| {
             for (i, chunk) in sum.chunks_mut(size).enumerate() {

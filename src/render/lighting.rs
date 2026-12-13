@@ -1,11 +1,13 @@
 //! A camera-relative studio rig for judging form under repeatable lighting.
 //! Orthographic viewing and directional lights keep the BRDF constant per
-//! flat face. Only shadow visibility needs to be evaluated per pixel.
+//! flat face. A pinhole camera needs a separate reflection at each pixel.
 use super::{Camera, Mode, Raster, View, rgb};
 use glam::Vec3;
 use vre_core::{Material, Result, Scene};
 
-pub(super) struct Studio {
+pub(super) struct Studio<'a> {
+    scene: &'a Scene,
+    key: Vec3,
     faces: Vec<Lighting>,
     shadow: Raster,
     clay: bool,
@@ -18,8 +20,12 @@ struct Lighting {
 }
 
 impl Lighting {
-    fn new(surface: &Material, normal: Vec3, light: Vec3, clay: bool) -> Self {
-        let n = if normal.z < 0. { -normal } else { normal };
+    fn new(surface: &Material, normal: Vec3, eye: Vec3, light: Vec3, clay: bool) -> Self {
+        let n = if normal.dot(eye) < 0. {
+            -normal
+        } else {
+            normal
+        };
         let (color, metal, rough) = if clay {
             (Vec3::splat(0.52), 0., 0.74)
         } else {
@@ -32,13 +38,14 @@ impl Lighting {
         let diffuse = color * (1. - metal);
         let specular = Vec3::splat(0.04).lerp(color, metal);
         let gloss = 1. - rough;
-        let reflection = 2. * n.z * n - Vec3::Z;
+        let cosine = n.dot(eye);
+        let reflection = 2. * cosine * n - eye;
         let ndl = n.dot(light).clamp(0., 1.);
         // Broad sky and floor fill plus a pair of tall softboxes. The strip
         // reflections give polished surfaces a readable contour.
         let sky = (0.5 + 0.5 * reflection.y).clamp(0., 1.);
         let strips = (reflection.x.abs().powi(8) + 0.4 * reflection.y.max(0.).powi(6)) * gloss;
-        let rim = (1. - n.z).powi(3);
+        let rim = (1. - cosine).powi(3);
         let env = 0.13 + 0.55 * sky * sky + 1.15 * strips + 0.38 * rim;
         let fill = 0.22 + 0.09 * n.y + 0.18 * n.x.max(0.);
         let cool = if clay {
@@ -60,8 +67,8 @@ impl Lighting {
     }
 }
 
-impl Studio {
-    pub fn new(scene: &Scene, raster: &Raster, mode: Mode) -> Result<Self> {
+impl<'a> Studio<'a> {
+    pub fn new(scene: &'a Scene, raster: &Raster, mode: Mode) -> Result<Self> {
         let view = raster.view;
         let clay = mode == Mode::Clay;
         let key = Vec3::new(-0.49, 0.62, 0.66).normalize();
@@ -75,19 +82,26 @@ impl Studio {
             ..Camera::default()
         };
         let shadow = Raster::new(scene, View::new(scene, &camera)?)?;
-        let faces = raster
-            .faces
-            .iter()
-            .map(|face| {
-                Lighting::new(
-                    &scene.parts[face.part].material,
-                    view.to_view(face.normal),
-                    key,
-                    clay,
-                )
-            })
-            .collect();
+        let faces = if view.distance.is_some() {
+            Vec::new()
+        } else {
+            raster
+                .faces
+                .iter()
+                .map(|face| {
+                    Lighting::new(
+                        &scene.parts[face.part].material,
+                        view.to_view(face.normal),
+                        Vec3::Z,
+                        key,
+                        clay,
+                    )
+                })
+                .collect()
+        };
         Ok(Self {
+            scene,
+            key,
             faces,
             shadow,
             clay,
@@ -131,7 +145,18 @@ impl Studio {
             return rgb(Vec3::new(0.032, 0.047, 0.082) + t * Vec3::new(0.125, 0.174, 0.213));
         }
         let point = view.unproject(x, y, sample.depth);
-        let lit = &self.faces[sample.face as usize];
+        let lit = if view.distance.is_some() {
+            let face = &raster.faces[sample.face as usize];
+            &Lighting::new(
+                &self.scene.parts[face.part].material,
+                view.to_view(face.normal),
+                view.toward_eye(x, y, glam::Vec2::ZERO),
+                self.key,
+                self.clay,
+            )
+        } else {
+            &self.faces[sample.face as usize]
+        };
         let linear = lit.ambient + lit.key * self.visibility(point, lit.bias);
         // Roll off high radiance and approximate display gamma.
         let c = linear / (Vec3::splat(0.8) + 0.4 * linear);

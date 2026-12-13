@@ -70,7 +70,7 @@ target/debug/vre source garden.vre edited.json
 - `vre schema` emits JSON Schemas for VCL, concrete shapes, edits, capture data, cameras, errors and other inputs. Validation resolves expressions before checking each concrete shape. Scene compilation checks references and geometry. An invalid edit leaves the current project intact.
 - `vre new FILE ID NAME` starts an empty assembly. An [edit](../examples/refine.json) carries the current revision, a label and 1–512 ordered operations. Use `define` for a new control, `set` for its value, `describe` for its unit, range and purpose, `derive` for a [derived quantity](#compute-from-other-controls), `undefine` to remove an unused control or derived quantity, `upgrade` to raise the VCL version, `put` for a named node, `remove` for deletion, `material` or `recipe` for a definition and `brief` to revise the brief. Changes validate together, so descendants can be reparented in the same edit.
 - `vre history FILE [LIMIT]` lists the retained states and the latest journal entries, 32 by default. The undo window keeps 32 states and the journal 256 events; `dropped_states` and `dropped_events` count what each has discarded. Revision numbers increase on commit, undo and redo. An edit after undo replaces the abandoned future. Writes use a synced sibling file followed by rename. Inputs and saved history have a 32 MiB limit. `source` extracts the active VCL document.
-- Projects use format 2. VRE migrates a format 1 project when it reads it and writes format 2 on the next save. Newer or unknown versions fail with `unsupported_version`.
+- Projects use format 3. VRE migrates projects in formats 1 and 2 on load and writes format 3 on the next save. This version stores reviews, repair passes and an accepted baseline. Newer or unknown versions fail with `unsupported_version`.
 
 ### Declare a control
 
@@ -137,7 +137,7 @@ Branch on `code`: `invalid_input`, `invalid_document`, `not_found`, `already_exi
 | `pick PROJECT 384 344` | Visible part, triangle, world position and normal at a pixel. |
 | `stroke PROJECT 384 344 0.02 0.001` | Proposed edit displacing vertices near the hit along its normal. Redirect to JSON and preview before applying. |
 | `inlay PROJECT examples/inlay.json` | Propose an editable [raised trim](inlay.md) along a visible pixel path on the gate. |
-| `register PROJECT REFERENCE.png REGISTRATION.json [SHEET.png]` | [Estimate framing](registration.md) and report errors on withheld landmarks. |
+| `register PROJECT REFERENCE.png REGISTRATION.json [SHEET.png]` | [Estimate framing](registration.md), [test fields of view](perspective.md) and measure errors on withheld landmarks and named spans. |
 | `checkpoint PROJECT PNG REGISTRATION.json DECISION.json NEW_DIRECTORY` | [Preserve the editable revision](registration.md#save-and-reopen-a-review), reviewer decision, source and camera views. |
 | `restore DIRECTORY NEW.vre` | Check the stored evidence and recover the project in a new file. |
 | `compare PROJECT REFERENCE.png SETTINGS.json [SHEET.png]` | [Compare a registered reference](refinement.md), test proposed changes and protect approved regions. |
@@ -153,7 +153,7 @@ Branch on `code`: `invalid_input`, `invalid_document`, `not_found`, `already_exi
 
 QUERY and ARGUMENTS are inline JSON starting with `{` or the path of a JSON file. Fractional numbers in results carry `f32` precision, about seven significant digits.
 
-Camera JSON accepts width and height from 1 to 2048 pixels, yaw and pitch in degrees, zoom, optional target and vertical span in metres. Modes are `shaded`, [`beauty`](beauty.md), `clay`, `silhouette`, `wireframe`, `depth`, `normals` and `ids`. Pixel coordinates start at the upper left. Pass the same camera file as the final argument to render, pick and stroke. Strokes act on existing vertices in the selected component. Subdivide coarse faces before making a small mark. See [delivery](delivery.md) for UVs, baking and GLB round trips.
+Camera JSON accepts width and height from 1 to 2048 pixels, yaw and pitch in degrees, zoom, optional target and vertical span in metres. Omit `fov_y_deg` for parallel projection or set it to 5–110° for [perspective](perspective.md). Modes are `shaded`, [`beauty`](beauty.md), `clay`, `silhouette`, `wireframe`, `depth`, `normals` and `ids`. Pixel coordinates start at the upper left. Pass the same camera file as the final argument to render, pick and stroke. Strokes act on existing vertices in the selected component. Subdivide coarse faces before making a small mark. See [delivery](delivery.md) for UVs, baking and GLB round trips.
 
 ## Reconstruct from measured or estimated depth
 

@@ -47,6 +47,13 @@
     22,
     15
   ],
+  "spans": [
+    ["left_pupil", "right_pupil"],
+    ["left_foot_cuff", "right_foot_cuff"],
+    ["gear_minute_boss", "winder_boss"],
+    ["garnet", "bob"],
+    ["bob", "gear_second_boss"]
+  ],
   "landmarks": [
     {
       "name": "left_pupil",

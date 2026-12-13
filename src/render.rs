@@ -39,7 +39,7 @@ impl Frame {
         let view = self.raster.view;
         Camera {
             target: Some(view.center.to_array()),
-            span: Some(view.height as f32 * self.camera.zoom / view.scale),
+            span: Some(view.span),
             ..self.camera.clone()
         }
     }
@@ -91,16 +91,21 @@ impl Frame {
             return Ok(None);
         };
         let view = self.raster.view;
-        let nz = hit.normal.dot(view.eye);
+        let ray = view.to_world(view.toward_eye(x, y, offset));
+        let nz = hit.normal.dot(ray);
         if nz.abs() < 0.1 {
             return Err(vre_core::Error::precondition(format!(
                 "grazing surface at [{x}, {y}], change camera angle"
             )));
         }
-        let lateral = (offset.x * view.right - offset.y * view.up) / view.scale;
+        let lateral = (offset.x * view.right - offset.y * view.up) / view.scale_at(hit.depth);
         let dz = -lateral.dot(hit.normal) / nz;
-        hit.point += lateral + dz * view.eye;
-        hit.depth += dz;
+        hit.point += lateral + dz * ray;
+        hit.depth += if view.distance.is_some() {
+            dz * ray.dot(view.eye)
+        } else {
+            dz
+        };
         Ok(Some(hit))
     }
 
@@ -117,6 +122,7 @@ impl Frame {
             "position_m": hit.point.to_array(),
             "normal": hit.normal.to_array(),
             "depth_from_target_m": hit.depth,
+            "meters_per_pixel": 1. / self.raster.view.scale_at(hit.depth),
         }))
     }
 
@@ -155,6 +161,9 @@ impl Frame {
             "camera": self.fixed_camera(),
             "target_m": view.center.to_array(),
             "meters_per_pixel": 1. / view.scale,
+            "projection":if view.distance.is_some() {"perspective"} else {"orthographic"},
+            "eye_distance_m": view.distance,
+            "effective_fov_y_deg":view.distance.map(|d|2.*(view.height as f32/(2.*d*view.scale)).atan().to_degrees()),
             "covered_pixels": covered,
             "parts": parts,
         })

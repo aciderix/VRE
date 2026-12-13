@@ -83,6 +83,12 @@ async def exercise(session, export):
     check(aligned["comparison"]["sha256"] == hashlib.sha256(data).hexdigest(),
           "registered a different source")
     check(aligned["fit_rms_px"] < aligned["seed_rms_px"], "camera fit failed")
+    record["lens_trials_deg"] = [20, 36]
+    record["spans"] = [["star", "cap_gem"]]
+    lenses = await call("register", registration)
+    check(len(lenses["lens_trials"]) == 3 and lenses["spans"][0]["check_only"],
+          "missing lens or held-out proportion measurements")
+    check(lenses["check_delta_vs_orthographic_px"] > 0, "missing lens regression")
     record["review"]["sha256"] = "0" * 64
     await call("register", registration, expect_error="SHA-256")
     check(await call("summary") == created, "registration changed the project")
@@ -94,9 +100,9 @@ async def exercise(session, export):
     }
     preview = await call("preview", edit)
     check(preview["changed"] == ["star"], "unexpected preview targets")
-    camera = {"width": 128, "height": 128}
+    camera = {"width": 128, "height": 128, "fov_y_deg": 35}
     frame = await call("render", {"camera": camera, "preview": edit})
-    check(frame["covered_pixels"] > 0, "empty preview")
+    check(frame["covered_pixels"] > 0 and frame["projection"] == "perspective", "empty or misprojected preview")
     check((await call("pick", {"camera": camera, "pixel": [64, 64]}))["hit"], "pick missed")
     check(await read("vre://source") == baseline, "preview modified the source")
 

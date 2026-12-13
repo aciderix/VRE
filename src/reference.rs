@@ -5,7 +5,8 @@ mod image;
 mod metrics;
 mod registration;
 pub use registration::{
-    Alignment, Diagnostic, Landmark, Registration, Residual, diagnose, register,
+    Alignment, Diagnostic, Landmark, LensTrial, Registration, Residual, SpanMeasurement, Tracking,
+    diagnose, register,
 };
 mod spaces;
 #[cfg(test)]
@@ -84,6 +85,9 @@ pub struct Review {
     /// Pixel dimensions must match the PNG. The current framing is locked for trials.
     pub camera: Camera,
     pub mask: Mask,
+    /// Re-evaluate the annotated features under this fixed camera on each edit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tracking: Option<Tracking>,
     #[serde(default)]
     pub objective: Objective,
     /// Up to eight named details with optional protection.
@@ -148,6 +152,19 @@ impl Review {
         }
         if !matches!(self.camera.mode, Mode::Beauty | Mode::Shaded | Mode::Clay) {
             return Err("use a shaded, beauty or clay camera for comparison".into());
+        }
+        if let Some(tracking) = &self.tracking {
+            if self.camera.target.is_none()
+                || self.camera.span.is_none()
+                || self.sha256.is_none()
+                || self.asset.is_none()
+            {
+                return Err(
+                    Error::invalid("tracking requires a fixed camera, asset and SHA-256")
+                        .with_target("tracking"),
+                );
+            }
+            tracking.validate()?;
         }
         match self.mask {
             Mask::Alpha { threshold: 0 } => return Err("alpha threshold must be positive".into()),
@@ -311,7 +328,13 @@ impl Review {
         } else {
             Value::Null
         };
+        let tracking = self
+            .tracking
+            .as_ref()
+            .map(|t| t.measure(scene, &self.camera, &picture.owner))
+            .transpose()?;
         Ok(Evaluation {
+            tracking,
             first_check,
             loss: total / weight,
             full,
@@ -324,6 +347,8 @@ impl Review {
 
 #[derive(Serialize)]
 struct Evaluation {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tracking: Option<registration::Tracked>,
     first_check: Value,
     loss: f64,
     full: Metrics,
@@ -459,7 +484,19 @@ pub fn compare(project: &Project, png: &[u8], spec: &Review, sheet: bool) -> Res
     for (index, edit) in edits.iter().enumerate() {
         let trial = edit.preview(project).and_then(|next| {
             let p = capture(&next)?;
-            let eval = spec.evaluate(&target, &p, &baseline, &next)?;
+            let mut eval = spec.evaluate(&target, &p, &baseline, &next)?;
+            if let (Some(limit), Some(before), Some(after)) = (
+                spec.tracking.as_ref().and_then(|t| t.max_span_increase_px),
+                &initial.tracking,
+                &eval.tracking,
+            ) {
+                for (a, b) in before.spans.iter().zip(&after.spans) {
+                    if b.delta_px.abs() > a.delta_px.abs() + limit {
+                        eval.blocked
+                            .push(format!("span({},{})", a.landmarks[0], a.landmarks[1]));
+                    }
+                }
+            }
             Ok((p, crate::diff(&scene, &next), eval))
         });
         let (p, diff, eval) = match trial {

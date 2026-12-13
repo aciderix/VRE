@@ -118,11 +118,16 @@ fn preview_revision_and_invalid_controls_are_not_silently_ignored() {
 }
 
 fn annotated_panel() -> (Project, Registration, Vec<u8>) {
+    annotated_projection(None)
+}
+
+fn annotated_projection(fov_y_deg: Option<f32>) -> (Project, Registration, Vec<u8>) {
     let (project, mut review, _) = fixture();
     review.candidates.clear();
     review.asset = Some(project.document().id.clone());
     let scene = project.scene().unwrap();
     let expected = Camera {
+        fov_y_deg,
         yaw: 23.,
         pitch: -12.,
         span: Some(1.13),
@@ -166,6 +171,8 @@ fn annotated_panel() -> (Project, Registration, Vec<u8>) {
             intent: "align the tile".into(),
             review,
             search_deg: [45., 25.],
+            lens_trials_deg: vec![],
+            spans: vec![],
             padding_px: None,
             landmarks,
         },
@@ -284,4 +291,160 @@ fn checkpoint_validates_each_artifact_and_restores_history() {
     std::fs::remove_file(dir.join("manifest.json")).unwrap();
     assert!(checkpoint::verify(&dir).is_err());
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn perspective_registration_recovers_pose_without_fitting_held_points() {
+    let (project, mut spec, png) = annotated_projection(Some(45.));
+    spec.lens_trials_deg = vec![20., 45., 70.];
+    let fit = register(&project, &png, &spec).unwrap();
+    assert_eq!(fit.lens_trials.len(), 4);
+    assert!(fit.lens_trials[2].selected);
+    assert_eq!(fit.lens_trials.iter().filter(|t| t.selected).count(), 1);
+    let c = &fit.comparison.camera;
+    assert_eq!(c.fov_y_deg, Some(45.));
+    assert!((c.yaw - 23.).abs() < 0.01 && (c.pitch + 12.).abs() < 0.01);
+    assert!(fit.fit_rms_px < 0.001 && fit.check_rms_px.unwrap() < 0.001);
+    assert!(fit.lens_trials[0].fit_rms_px > 0.1);
+    assert!(
+        compare(&project, &png, &fit.comparison, false)
+            .unwrap()
+            .report["baseline"]["loss"]
+            .as_f64()
+            .unwrap()
+            < 0.01
+    );
+    spec.landmarks[4].pixel = [1., 2.];
+    let held = register(&project, &png, &spec).unwrap();
+    assert_eq!(&held.comparison.camera, c);
+    assert!(held.check_rms_px.unwrap() > 30.);
+    spec.lens_trials_deg.clear();
+    spec.review.camera.fov_y_deg = Some(45.);
+    let fixed = register(&project, &png, &spec).unwrap();
+    assert_eq!(fixed.lens_trials.len(), 1);
+    assert_eq!(&fixed.comparison.camera, c);
+    assert_eq!(project.revision(), 0);
+}
+
+#[test]
+fn lens_search_rejects_ambiguous_or_unbounded_settings() {
+    let (project, mut spec, png) = annotated_panel();
+    for invalid in [
+        vec![2.],
+        vec![111.],
+        vec![30., 30.],
+        vec![f32::NAN],
+        (10..19).map(|d| d as f32).collect(),
+    ] {
+        spec.lens_trials_deg = invalid;
+        assert!(
+            register(&project, &png, &spec)
+                .unwrap_err()
+                .message
+                .contains("lens trials")
+        );
+    }
+    spec.review.camera.fov_y_deg = Some(30.);
+    spec.lens_trials_deg = vec![10.];
+    assert!(
+        register(&project, &png, &spec)
+            .unwrap_err()
+            .message
+            .contains("orthographic seed")
+    );
+}
+
+#[test]
+fn span_diagnostics_do_not_steer_registration() {
+    let (project, mut spec, png) = annotated_projection(Some(45.));
+    spec.lens_trials_deg = vec![45., 70.];
+    let initial = register(&project, &png, &spec).unwrap();
+    let pair = ["corner0".to_string(), "corner4".to_string()];
+    spec.spans = vec![pair.clone()];
+    let fit = register(&project, &png, &spec).unwrap();
+    assert_eq!(fit.comparison.camera, initial.comparison.camera);
+    let replay = compare(&project, &png, &fit.comparison, false)
+        .unwrap()
+        .report;
+    let measured = &replay["baseline"]["tracking"];
+    assert_eq!(measured["check_rms_px"], json!(fit.check_rms_px));
+    assert_eq!(
+        measured["spans"][0]["delta_px"],
+        json!(fit.spans[0].delta_px)
+    );
+    assert_eq!(measured["landmarks"], json!(fit.landmarks));
+    let span = &fit.spans[0];
+    assert!(!span.check_only);
+    assert!(span.delta_px.abs() < 0.001);
+    for trial in &fit.lens_trials {
+        let d = trial.spans_px[0] - span.observed_px;
+        assert!((span.delta_range_px[0]..=span.delta_range_px[1]).contains(&d));
+    }
+    assert!(span.delta_range_px[1] - span.delta_range_px[0] > 0.01);
+    spec.lens_trials_deg.clear();
+    let reversed = [pair[1].clone(), pair[0].clone()];
+    for invalid in [
+        vec![["missing".into(), "corner4".into()]],
+        vec![["corner0".into(), "corner0".into()]],
+        vec![pair.clone(), reversed],
+        vec![pair; 65],
+    ] {
+        spec.spans = invalid;
+        assert!(
+            register(&project, &png, &spec)
+                .unwrap_err()
+                .message
+                .contains("span")
+        );
+    }
+}
+
+#[test]
+fn tracked_spans_block_an_improving_edit_that_shrinks_a_tile() {
+    let (project, mut review, png) = fixture();
+    review.candidates.clear();
+    review.asset = Some(project.document().id.clone());
+    review.sha256 = Some(sha256(&png));
+    let end = |name: &str, x: f64| Landmark {
+        name: name.into(),
+        part: "tile".into(),
+        fraction: [x, 0.5, 0.5],
+        pixel: [48. + (0.2 + 0.4 * x) * 64. / 1.5, 32.],
+        check_only: true,
+    };
+    review.tracking = Some(Tracking {
+        landmarks: vec![end("west", 0.), end("east", 1.)],
+        spans: vec![["west".into(), "east".into()]],
+        max_span_increase_px: Some(1.),
+    });
+    let mut tile = project.document().parts[0].clone();
+    tile.scale[0] = json!(0.7);
+    review.preview = Some(Edit {
+        revision: 0,
+        label: "Move and shrink".into(),
+        changes: vec![
+            Change::Set {
+                key: "x".into(),
+                value: 0.4,
+            },
+            Change::Put {
+                part: Box::new(tile),
+            },
+        ],
+    });
+    let report = compare(&project, &png, &review, false).unwrap().report;
+    let trial = &report["trials"][0]["evaluation"];
+    assert!(trial["loss"].as_f64().unwrap() < report["baseline"]["loss"].as_f64().unwrap());
+    assert!(trial["tracking"]["spans"][0]["delta_px"].as_f64().unwrap() < -5.);
+    assert_eq!(trial["blocked"], json!(["span(west,east)"]));
+    assert!(report["proposed_edit"].is_null());
+    review.tracking.as_mut().unwrap().max_span_increase_px = None;
+    let allowed = compare(&project, &png, &review, false).unwrap().report;
+    assert_eq!(allowed["selected_trial"], 0);
+    assert_eq!(project.revision(), 0);
+    review.tracking.as_mut().unwrap().max_span_increase_px = Some(-1.);
+    assert!(compare(&project, &png, &review, false).is_err());
+    review.tracking.as_mut().unwrap().max_span_increase_px = None;
+    review.camera.span = None;
+    assert!(compare(&project, &png, &review, false).is_err());
 }

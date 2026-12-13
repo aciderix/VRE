@@ -52,6 +52,13 @@
     22,
     15
   ],
+  "spans": [
+    ["west_high_tip", "east_high_tip"],
+    ["west_wing_lantern", "east_wing_lantern"],
+    ["west_lynx", "east_lynx"],
+    ["sun", "weight"],
+    ["west_sunburst", "east_sunburst"]
+  ],
   "landmarks": [
     {
       "name": "west_high_tip",

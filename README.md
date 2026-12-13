@@ -16,7 +16,7 @@ VRE rendered this gallery from the editable examples. The [reference inventory](
 
 ### Fit the camera to an original image
 
-[Compare the owl and its reference](docs/artwork/automaton-landmarks.png) or [repeat the five registration trials](docs/registration.md). VRE uses named landmarks to estimate an orthographic camera. Withheld points expose a regression on the sanctuary. A review checkpoint preserves the original PNG, editable project, decision and both camera views.
+[Compare the owl and its reference](docs/artwork/automaton-landmarks.png) or [repeat the five registration trials](docs/registration.md). VRE can [compare perspective and orthographic cameras](docs/perspective.md), then measure the distance between named features under a fixed view. Withheld points favor the new framing on the sanctuary and flag a regression on the pendant. A review checkpoint preserves the original PNG, editable project, decision and both camera views.
 
 ### Try a local repair
 
@@ -109,6 +109,7 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [ADR 0007](docs/decisions/0007-reference-to-asset-loop.md) — the reference-to-asset review loop adapted from SVG & 3D Design.
 - [ADR 0008](docs/decisions/0008-vcl-expressions-and-derived-quantities.md) — VCL version 2: expressions, derived quantities and the dependency graph.
 - [ADR 0009](docs/decisions/0009-stored-reviews-and-repair-passes.md) — stored reviews, the accepted baseline and bounded repair passes.
+- [ADR 0010](docs/decisions/0010-perspective-and-landmark-spans.md) — perspective, landmark distances and fixed-camera edit checks.
 - [December 2026 audit](docs/audits/2026-12-12-audit.md) — independent verification of the prototype and the plan that followed, in French.
 
 ## Roadmap at a glance

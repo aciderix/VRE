@@ -32,7 +32,7 @@ The CLI command `vre inlay PROJECT SETTINGS.json`, the MCP tool `inlay` and the 
 
 | Field | Meaning |
 |---|---|
-| `camera` | Orthographic camera used for sketching. Supply the camera from the render report to keep framing fixed. Sampling uses nearest triangle coverage regardless of shading. |
+| `camera` | Orthographic or [perspective camera](perspective.md) used for sketching. Supply the camera from the render report to keep framing fixed. Sampling uses nearest triangle coverage regardless of shading. |
 | `target` | ID of the visible supporting part. Only this part may lie under the centerline. |
 | `id`, `name` | Unused child part ID and its display name. Standard [VCL naming limits](quickstart.md) apply. |
 | `material` | Existing VCL material ID for the wire. |

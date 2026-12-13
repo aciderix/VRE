@@ -1,7 +1,7 @@
-//! Orthographic projection and two-sided triangle rasterization, shared by
+//! Camera projection and two-sided triangle rasterization, shared by
 //! diagnostic captures, exact picking and the directional shadow map.
 use glam::{DVec3, Vec2, Vec3};
-use vre_core::{Result, Scene, err};
+use vre_core::{Error, Result, Scene, err};
 
 use super::Camera;
 
@@ -11,6 +11,10 @@ pub(crate) struct View {
     pub height: u32,
     pub center: Vec3,
     pub scale: f32,
+    pub span: f32,
+    /// Eye to target in metres. None means parallel rays.
+    pub distance: Option<f32>,
+    pub jitter: Vec2,
     pub right: Vec3,
     pub up: Vec3,
     pub eye: Vec3,
@@ -32,6 +36,9 @@ impl View {
             height: camera.height,
             center: Vec3::ZERO,
             scale: 1.,
+            span: 1.,
+            distance: None,
+            jitter: Vec2::ZERO,
             near: 0.,
             far: 0.,
         };
@@ -52,14 +59,38 @@ impl View {
             return Err("a render needs geometry with nonzero extent".into());
         }
         let aspect = camera.width as f32 / camera.height as f32;
-        let span = camera.span.unwrap_or(1.12 * size.y.max(size.x / aspect));
-        view.scale = camera.height as f32 * camera.zoom / span;
         view.center = camera
             .target
             .map(Vec3::from)
             .unwrap_or_else(|| view.to_world((hi + lo) * 0.5));
         view.near = hi.z - view.center.dot(eye);
         view.far = lo.z - view.center.dot(eye);
+        let mut span = camera.span.unwrap_or(1.12 * size.y.max(size.x / aspect));
+        if let Some(fov) = camera.fov_y_deg {
+            let slope = (fov.to_radians() * 0.5).tan();
+            if camera.span.is_none() {
+                // In camera coordinates |y| <= (distance-z) * tan(fov/2).
+                // Fit every vertex at unit zoom, including the ones nearest the eye.
+                let mut distance = (view.near.max(0.) * 1.01).max(size.max_element() * 0.001);
+                for mesh in scene.parts.iter().filter_map(|p| p.mesh.as_ref()) {
+                    for &xyz in &mesh.positions {
+                        let p = view.to_view(Vec3::from(xyz) - view.center);
+                        distance =
+                            distance.max(p.z + 1.12 * p.y.abs().max(p.x.abs() / aspect) / slope);
+                    }
+                }
+                span = distance * (2. * slope);
+            }
+            let distance = span / (2. * slope);
+            if !distance.is_finite() || distance <= 0. || view.near >= distance * 0.9999 {
+                return Err(Error::precondition("geometry reaches the camera plane")
+                    .with_target("span")
+                    .with_hint("increase span or move the camera back"));
+            }
+            view.distance = Some(distance);
+        }
+        view.span = span;
+        view.scale = camera.height as f32 * camera.zoom / span;
         if !view.scale.is_finite() || view.scale <= 0. || !view.center.is_finite() {
             return Err("invalid camera framing".into());
         }
@@ -74,20 +105,46 @@ impl View {
         Vec3::new(p.dot(self.right), p.dot(self.up), p.dot(self.eye))
     }
 
+    /// Pixels per metre on a plane parallel to the image at this depth.
+    pub fn scale_at(self, depth: f32) -> f32 {
+        match self.distance {
+            Some(d) => self.scale / (1. - depth / d),
+            None => self.scale,
+        }
+    }
+
+    fn pixel(self, x: u32, y: u32, offset: Vec2) -> Vec2 {
+        let p = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) + offset + self.jitter;
+        Vec2::new(
+            p.x - self.width as f32 * 0.5,
+            self.height as f32 * 0.5 - p.y,
+        )
+    }
+
+    /// Unit vector from the sample to the camera in its orthonormal basis.
+    pub fn toward_eye(self, x: u32, y: u32, offset: Vec2) -> Vec3 {
+        match self.distance {
+            None => Vec3::Z,
+            Some(d) => (-self.pixel(x, y, offset) / (self.scale * d))
+                .extend(1.)
+                .normalize(),
+        }
+    }
+
     /// Z remains in metres relative to the target, increasing toward the eye.
     pub fn project(self, world: Vec3) -> Vec3 {
         let p = self.to_view(world - self.center);
+        let scale = self.scale_at(p.z);
         Vec3::new(
-            self.width as f32 * 0.5 + p.x * self.scale,
-            self.height as f32 * 0.5 - p.y * self.scale,
+            self.width as f32 * 0.5 + p.x * scale - self.jitter.x,
+            self.height as f32 * 0.5 - p.y * scale - self.jitter.y,
             p.z,
         )
     }
 
     pub fn unproject(self, x: u32, y: u32, depth: f32) -> Vec3 {
-        let px = x as f32 + 0.5 - self.width as f32 * 0.5;
-        let py = self.height as f32 * 0.5 - (y as f32 + 0.5);
-        self.center + self.to_world(Vec3::new(px / self.scale, py / self.scale, depth))
+        let at = self.pixel(x, y, Vec2::ZERO) / self.scale_at(depth);
+        self.center + self.to_world(at.extend(depth))
     }
 }
 
@@ -139,6 +196,15 @@ impl Raster {
                 .iter()
                 .map(|&xyz| view.project(xyz.into()))
                 .collect();
+            if vertices
+                .iter()
+                .any(|v| !v.is_finite() || view.distance.is_some_and(|d| v.z >= 0.9999 * d))
+            {
+                return Err(Error::precondition(
+                    "invalid projected geometry, check camera distance and span",
+                )
+                .with_target(&object.id));
+            }
             for (triangle, &indices) in mesh.indices.iter().enumerate() {
                 let [i, j, k] = indices.map(|i| i as usize);
                 if i.max(j).max(k) >= vertices.len() {
@@ -191,6 +257,12 @@ impl Raster {
         let dy = DVec3::new(c.x - b.x, a.x - c.x, b.x - a.x) / area;
         let border = DVec3::new(dx.x.hypot(dy.x), dx.y.hypot(dy.y), dx.z.hypot(dy.z)) * 0.64;
         let z = DVec3::new(a.z, b.z, c.z);
+        // Edge coverage stays in screen space. Depth and attributes use the
+        // barycentric coordinates on the original triangle before projection.
+        let reciprocal = self
+            .view
+            .distance
+            .map(|d| (DVec3::splat(d as f64) - z).recip());
         let idx = self.faces.len() as u32;
         self.faces.push(face);
         for y in y0..y1 {
@@ -224,14 +296,21 @@ impl Raster {
                 if weights.min_element() < -1e-6 {
                     continue;
                 }
-                let depth = weights.dot(z) as f32;
+                let surface = match reciprocal {
+                    Some(inv) => {
+                        let w = weights.max(DVec3::ZERO) * inv;
+                        w / w.element_sum()
+                    }
+                    None => weights,
+                };
+                let depth = surface.dot(z) as f32;
                 let old = &mut self.hits[(y * self.view.width + x) as usize];
                 if depth > old.depth {
                     *old = Hit {
                         face: idx,
                         depth,
                         edge: weights.cmplt(border).any(),
-                        uv: [weights.y, weights.z].map(|x| (x * 65535. + 0.5) as u16),
+                        uv: [surface.y, surface.z].map(|x| (x * 65535. + 0.5) as u16),
                     };
                 }
             }

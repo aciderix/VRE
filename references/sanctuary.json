@@ -45,6 +45,14 @@
     22,
     15
   ],
+  "spans": [
+    ["west_finial", "east_finial"],
+    ["eaves_light-2_lamp", "eaves_light2_lamp"],
+    ["west_plinth", "east_plinth"],
+    ["bell", "seal0_seal0"],
+    ["western_cage", "eastern_cage"],
+    ["bell", "eastern_cage"]
+  ],
   "landmarks": [
     {
       "name": "west_finial",

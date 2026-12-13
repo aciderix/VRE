@@ -46,6 +46,12 @@
     22,
     15
   ],
+  "spans": [
+    ["cardinals:west", "cardinals:east"],
+    ["cardinals:north", "cardinals:south"],
+    ["loop", "drop"],
+    ["star", "cap_gem"]
+  ],
   "landmarks": [
     {
       "name": "loop",
