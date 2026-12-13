@@ -187,7 +187,7 @@ Each entry of `views` gives the render size and scale and its camera in pixels p
 - `silhouette`: `iou`, `missing_px` (reference area the model leaves uncovered), `excess_px` (model area outside the outline), and the model's signed distance along the reference outline. A positive distance means the model reaches beyond the outline, a negative one that it falls short. `worst_runs` gives the stretches beyond `tolerance_px` with their ends, length, mean and extreme in source pixels. `part` names the part that covers the stretch, or the nearest part when the model falls short.
 - `edges`: edge points more than 1.5 pixels inside each outline, from the same detector as `view_features`. An edge agrees when an edge of the other image lies within `tolerance_px` with a direction within about 34°. `recall` is the share of reference edges that the model reproduces, `precision` the share of model edges the reference shows. `missing_regions` and `extra_regions` are tiles of about an eighth of the view, ranked by the edge points without a counterpart. Each has its `share` of the tile's edges and the part found there.
 
-`parts` ranks parts that two or more views confirm first, then the others, each by `impact_px2`: the shift times the edge length, which approximates the area that disagrees. A part's rendered edges belong to the nearer surface beside each edge. Their best shift within `search_px` is refined to a sixteenth of a pixel together with its size along each image axis, from 0.8 to 1.25. A view's result is reliable when at least half of the part's edges then agree, no other shift 3 pixels away fits almost as well, and neither shift nor size reaches its limit. Reliable views combine by least squares into `move_m`, the world-axis move in metres that would bring the part onto the references, and `scale_by`, its size factor per world axis. An axis that no view constrains is null, and edges running along an image axis do not constrain it. `confirmed` means two or more views measure more image axes than the move has unknowns and still agree within `residual_px` of max(1.5, 2 × `tolerance_px`). `per_view` details each view's shift, size, agreement before and after and flags. `measured_parts`, `confirmed_parts` and `unreliable_parts` count the parts.
+`parts` ranks parts that two or more views confirm first, then the others, each by `impact_px2`: the shift times the edge length, which approximates the area that disagrees. A part's rendered edges belong to the nearer surface beside each edge. Their best shift within `search_px` is refined to a sixteenth of a pixel together with its size along each image axis, from 0.8 to 1.25. A view's result is reliable when the part shows at least 24 edge points, at least half of them then agree, no other shift 3 pixels away fits almost as well, and neither shift nor size reaches its limit. Reliable views combine by least squares into `move_m`, the world-axis move in metres that would bring the part onto the references, and `scale_by`, its size factor per world axis. An axis that no view constrains is null, and edges running along an image axis do not constrain it. `confirmed` means two or more views measure more image axes than the move has unknowns and still agree within `residual_px` of max(1.5, 2 × `tolerance_px`). `per_view` details each view's shift, size, agreement before and after and flags. `measured_parts`, `confirmed_parts` and `unreliable_parts` count the parts.
 
 `anchors` compares each bound landmark with the projected centre of its part in every view that marks it, says whether the part is visible there, and triangulates the landmark from two or more views into `target_m` and `move_m`.
 
@@ -217,14 +217,12 @@ The PNG sheet shows each view twice. On the left, the reference in grey, with un
 
 The outlines of thin parts and openwork lose pixels in the 256-pixel segmentation, which bounds the overlap below 1. Smooth surfaces such as the Portal's give fewer stable interior edges.
 
-The test then moves the best-measured part of each example 4 pixels right and 3 up and applies the proposals for up to three rounds, with the placement pinned:
+The test then moves the best-measured part of each example 4 pixels right and 3 up, with the placement pinned. It runs up to three rounds, previewing each proposal and keeping it only if the parts it moves come closer to the references:
 
-- The plume's iris, the guardian's base, the automaton's trim and the cube's carrier come back to 0.21, 0.81, 1.04 and 0.53 pixels of their true places.
-- For the relic's skirt, the gate's tread and the gate v2's votive foot, a single view measures the move or the views disagree, so nothing is confirmed and nothing moves. In those cases, a twin, a repeated motif or stairs attract one view.
-- The sanctuary's drip is not confirmed either.
-- One proposal moved a correctly placed plate of the 6-metre gate by about 2 pixels, a reminder to preview edits at the references' resolution.
+- The plume's iris, the guardian's base, the automaton's trim and the cube's carrier come back to 1.34, 0.90, 1.04 and 1.07 pixels of their true places.
+- The relic's skirt, the gate's tread, the gate v2's votive foot and the sanctuary's drip are left in place. A single view measures the move there, or a twin, a repeated motif or stairs make the views disagree, so nothing is confirmed.
 
-No round took a moved part further from its place.
+No round takes a moved part further from its place. Without the preview check, one round of the cube had pushed its carrier from 0.5 to 1.7 pixels.
 
 **Limits.** Cameras are parallel. The renderer's lighting differs from a reference's: shadows and highlights make edges that only one image shows. A repeated detail near a part can attract its alignment, which `ambiguous` flags only when the alternative fits almost as well. Moves are in world axes: convert them for a part under a rotated parent. Hidden surfaces and depth are not measured. The score measures image agreement, not artistic quality.
 
@@ -305,8 +303,25 @@ v=target/release/vre
 "$v" call examples/cube/assembly.json compare_views '{"views":["front","top"],"panel_px":512}' /tmp/front-top.png --views references/cube/views.json
 ```
 
-The [first assembly](cube-assembly.md) scores a mean silhouette intersection over union of 0.929 and an outline error of 6.2 pixels. Its interior edges agree poorly: recall 0.24, precision 0.34, F-score 0.28. The proportions explain much of the outline. Relative to the six construction views, the case is about 5% too short: `correct_by` is 0.987, 1.049 and 0.966 for width, height and depth. On the front, the model falls short of the reference outline by 6.2 pixels on average along the top, over 306 pixels, and by 5.8 pixels along the bottom. Its lower corners reach about 6 pixels too far. The side views are the weakest, at 0.90 intersection over union and 8.8 pixels. Missing detail concentrates under the front and rear lintels, where 94–97% of the reference edges of a tile have no counterpart.
+The [first assembly](cube-assembly.md) scored a mean silhouette intersection over union of 0.929 and an outline error of 6.2 pixels. Its interior edges agreed poorly: recall 0.24, precision 0.34, F-score 0.28.
 
-Of 166 parts with a reliable view, 14 are confirmed by two or more views, such as `hub_cap` at a residual of 0.016 pixels. Do not move them yet: the proportions come first. Its outline is 6.2 pixels off, so the response proposes no move yet: the proportions come first.
+The proportions explained much of the outline. Relative to the six construction views, the case was about 5% too short: `correct_by` was 0.987, 1.049 and 0.966 for width, height and depth. On the front, the model fell short of the reference outline by 6.2 pixels along the top and 5.8 along the bottom.
+
+A global scale to those factors would have stretched the round turbine and crossed four pairs of parts. The assembly now has a `case_height` control instead, described in the [cube guide](cube-assembly.md#fit-the-case-to-the-views). Previewing values from 1.04 to 1.10 with `compare_views` gives the smallest outline error near 1.075, with zero crossings, so that is its default. The case then scores:
+
+- intersection over union 0.954;
+- outline error 4.16 pixels;
+- edge F-score 0.27;
+- proportions within 1.1% of the sheet.
+
+The references' own [visual hull](#reconstruct-a-visual-hull) at resolution 96 scores 0.972 and 2.47 pixels, because the six panels are not drawn exactly to one scale. That is about the floor for any shape.
+
+What remains is shape and detail:
+
+- the corner guards reach a few pixels too far while the flanks between them fall short;
+- the front hub protrudes about 10 pixels beyond the side outline;
+- missing detail concentrates under the front and rear lintels, where 94–97% of a tile's reference edges have no counterpart.
+
+The response still proposes no move: its outline is above 3 pixels.
 
 A calibrated test compares a model with its own renders: 0.99 intersection over union, 0.5 pixels outline error and an edge F-score of 1.0. Move a two-part badge by (−3, +2, 0) cm and both parts measure that move within 2 mm. The proposal moves their group by (−2.95, +1.82, +0.18) cm. Once it is applied, the badge lies within a pixel of its references and the edge F-score is 1.0 again. A tab under a parent turned by −90° is moved along its parent's X. Make a bar 15% taller and the tool proposes a factor of 0.86, against 0.87 expected.

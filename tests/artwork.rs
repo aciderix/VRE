@@ -926,6 +926,12 @@ fn check_cube_controls(name: &str) {
             edited.set(name, bound).unwrap();
             let scene = edited.scene().unwrap();
             check(&scene);
+            // The cassette's controls leave its housing alone. The case
+            // height moves everything and is checked for joints only.
+            if name == "case_height" {
+                edited.undo().unwrap();
+                continue;
+            }
             for id in ["shell", "carrier", "seal", "liner"] {
                 let part =
                     |s: &vre_core::Scene| s.parts.iter().find(|p| p.id == id).unwrap().clone();
@@ -988,21 +994,18 @@ fn the_cube_assembly_is_compared_with_its_construction_views() {
     let score = &data["score"];
     eprintln!("cube likeness {score}, proportions {}", data["proportions"]);
     let iou = score["iou"].as_f64().unwrap();
-    assert!((0.9..0.96).contains(&iou), "{score}");
-    // The authored case is about 5% too short for the sheet's proportions.
-    let taller = data["proportions"]["correct_by"][1].as_f64().unwrap();
-    assert!((1.03..1.07).contains(&taller), "{}", data["proportions"]);
-    // The front outline falls short along the top and the bottom.
-    let runs = &data["views"][0]["silhouette"]["worst_runs"];
-    assert!(
-        runs.as_array()
-            .unwrap()
-            .iter()
-            .take(2)
-            .all(|r| r["mean_px"].as_f64().unwrap() < -4.),
-        "{runs}"
-    );
-    assert!(data["confirmed_parts"].as_u64().unwrap() > 0);
+    assert!((0.95..0.97).contains(&iou), "{score}");
+    assert!(score["outline_rms_px"].as_f64().unwrap() < 4.5, "{score}");
+    // The case height control matches the sheet's proportions within 1.5%.
+    for f in data["proportions"]["correct_by"].as_array().unwrap() {
+        assert!(
+            (f.as_f64().unwrap() - 1.).abs() <= 0.015,
+            "{}",
+            data["proportions"]
+        );
+    }
+    // The outline is still beyond the proposal threshold.
+    assert!(data["proposal"]["edit"].is_null(), "{}", data["proposal"]);
     assert_eq!(std::fs::read(project).unwrap(), before);
 }
 
@@ -1152,8 +1155,12 @@ fn every_example_agrees_with_its_own_views_and_returns_a_moved_part() {
                 })
                 .unwrap_or_default();
             eprintln!("{name} self proposal: {}", moved.join(" "));
-            if let Some(hull) = parts.iter().find(|r| r["id"] == "hull") {
-                eprintln!("{name} self hull: {hull}");
+            for m in own["proposal"]["moves"].as_array().into_iter().flatten() {
+                for id in m["parts"].as_array().unwrap() {
+                    if let Some(row) = parts.iter().find(|r| r["id"] == *id) {
+                        eprintln!("{name} self row {id}: {row}");
+                    }
+                }
             }
         }
         let n = |v: &Value| v.as_f64().unwrap_or(f64::NAN);
@@ -1287,7 +1294,41 @@ fn every_example_agrees_with_its_own_views_and_returns_a_moved_part() {
                     current["proposal"]["moves"]
                 );
             }
-            let edit: vre::Edit = serde_json::from_value(edit).unwrap();
+            // Preview first and keep the edit only if the parts it moves
+            // come closer to the references, as the guide advises.
+            let names: Vec<String> = current["proposal"]["moves"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .flat_map(|m| m["parts"].as_array().unwrap().iter())
+                .filter_map(|p| p.as_str().map(String::from))
+                .collect();
+            let offsets = |data: &Value| -> f64 {
+                names
+                    .iter()
+                    .map(|id| {
+                        data["parts"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .find(|p| p["id"] == id.as_str())
+                            .map_or(0., |p| n(&p["offset_px"]))
+                    })
+                    .sum()
+            };
+            let preview: likeness::Request = serde_json::from_value(json!({
+                "detail": "full",
+                "frame": {"centre_m": own["frame"]["centre_m"], "unit_m": own["frame"]["unit_m"]},
+                "preview": edit,
+            }))
+            .unwrap();
+            let (seen, _) =
+                likeness::report(&moved, &ws, &rasters, &preview, &Control::new()).unwrap();
+            if offsets(&seen) >= offsets(&current) {
+                break;
+            }
+            let edit: vre::Edit =
+                serde_json::from_value(current["proposal"]["edit"].clone()).unwrap();
             edit.commit(&mut moved).unwrap();
             rounds += 1;
             current = likeness::report(&moved, &ws, &rasters, &full, &Control::new())

@@ -54,7 +54,7 @@ fn model(p: Probe) -> Project {
              "shape": {"kind": "extrude", "depth": 0.3, "profile": [[0, -0.04], [0.05, -0.04], [0.05, 0.04], [0, 0.04]]}},
             {"id": "flank", "name": "Flank", "position": [-0.4, 0.1, 0], "rotation": [0, -90, 0]},
             {"id": "tab", "name": "Tab", "parent": "flank", "material": "brass", "position": [p.tab_x, 0, 0],
-             "shape": {"kind": "extrude", "depth": 0.04, "profile": [[-0.06, -0.03], [0.06, -0.03], [0.06, 0.03], [-0.06, 0.03]]}},
+             "shape": {"kind": "extrude", "depth": 0.04, "profile": [[-0.08, -0.04], [0.08, -0.04], [0.08, 0.04], [-0.08, 0.04]]}},
             {"id": "knob", "name": "Knob", "material": "dark", "position": [-0.15, 0.3, 0.05], "rotation": [-90, 0, 0],
              "shape": {"kind": "lathe", "segments": 32, "profile": [[0, 0], [0.07, 0], [0.07, 0.05], [0, 0.05]]}}
         ]

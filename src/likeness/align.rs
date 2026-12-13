@@ -31,9 +31,11 @@ pub(crate) struct Fit2 {
 }
 
 impl Fit2 {
-    /// Usable for a correction: enough agreement and a unique optimum.
+    /// Usable for a correction: enough edges and agreement and a unique
+    /// optimum. A thin sliver seen edge-on has two parallel edges a pixel
+    /// or two apart, and too few points to tell them apart.
     pub fn reliable(&self) -> bool {
-        !self.ambiguous && !self.at_limit && self.inliers_after >= 0.5
+        self.points >= 24 && !self.ambiguous && !self.at_limit && self.inliers_after >= 0.5
     }
 
     /// The part fits clearly better shifted than in place, by the same

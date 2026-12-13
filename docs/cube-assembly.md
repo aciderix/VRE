@@ -6,11 +6,20 @@
 
 This prototype joins the [rear cassette](cube-rear.md) to a chassis with eight corner protectors, four uprights, upper and lower rails, two side coolers, a maintenance hatch, a charge port and a generator face. The cyan sectors have thickness. The grille blades, bridge pieces and socket heads are individually addressable. Some details, including the small dark marks on the corner guards, are raised inserts. Cutting real slots and improving the shoulder transitions remain useful refinements.
 
-| Front | Rear and underside |
+| [Front](../examples/cube/front.camera.json) | [Rear and underside](../examples/cube/back.camera.json) |
 |---|---|
 | ![Front view in VRE](artwork/cube-assembly-front.png) | ![Reverse and underside in VRE](artwork/cube-assembly-back.png) |
 
-These are new inspection cameras. The [workspace](../references/cube/views.json) contains six construction crops on the original sheet at revision 2. Both withheld obliques and the duplicate hero image stay out of this trial. The agent authored the assembly in VCL using the construction views and image measurements. The case depth, load paths, opposing side assignment, two cap profiles, finishes and scale of 320 pixels per metre are hypotheses. The editable design has five controls. Four belong to the cassette. The fifth, `hub_radius`, sets the front cap radius in metres and the upper cap radius at 1.25 times that value. This ratio models a shared design decision. The caps have distinct positions.
+These are new inspection cameras. The [workspace](../references/cube/views.json) contains six construction crops on the original sheet at revision 2. Both withheld obliques and the duplicate hero image stay out of this trial. The agent authored the assembly in VCL using the construction views and image measurements. The case depth, load paths, opposing side assignment, two cap profiles, finishes and scale of 320 pixels per metre are hypotheses. The editable design has six controls. Four belong to the cassette. The fifth, `hub_radius`, sets the front cap radius in metres and the upper cap radius at 1.25 times that value. This ratio models a shared design decision. The caps have distinct positions. The sixth, `case_height`, sets the case's height over its square footprint, from 1.0 to 1.15. It defaults to 1.075, the value that [fits the views](#fit-the-case-to-the-views).
+
+## Fit the case to the views
+
+The first assembly was a near cube. [`compare_views`](views.md#measure-the-cube-assembly-against-its-views) measured it about 5% too short against the six construction views.
+
+- **Global scale rejected.** A global scale to the measured factors would stretch the turbine's rings into ovals. Counter-scaling them crossed the rings with their bolts and the porcelain.
+- **The control.** `case_height` therefore scales a root `case` group vertically. The `turbine` group on the front, holding the generator, wheel, rotor, bushing, hub, vanes and locks, divides by the same value. So do the roof and floor stacks along their thickness.
+- **Fitting it.** Previews from 1.04 to 1.10 kept one connected component with zero crossings. The outline error was smallest near 1.075: 4.16 pixels against 6.2 before. Intersection over union rose from 0.929 to 0.954, and the proportions came within 1.1% of the sheet.
+- **Two shortcuts rejected.** Pulling the corner guards toward the axis made the outline worse and crossed parts. Flattening the turbine gained 0.1 pixel and crossed up to 28 pairs.
 
 ## fit_views
 
@@ -78,4 +87,4 @@ cmp "$d/original.png" "$d/restored.png"
 "$v" inspect "$d/reopened.vre"
 ```
 
-At 0.05 mm tolerance, the authored version has 439 mesh parts in one connected component, 458 touching pairs, zero detected crossings and zero undetermined pairs. Each control also retains connectivity and passes those crossing checks at both endpoints tested separately. The two undo steps restore a byte-identical render. The indexed GLB reopens with 574 nodes and 43,844 triangles. Khronos validation reported zero warnings and zero errors. These checks cover geometric proximity and export integrity. Mechanical strength and printability remain untested.
+At 0.05 mm tolerance, the authored version has 439 mesh parts in one connected component, 458 touching pairs, zero detected crossings and zero undetermined pairs. Each control also retains connectivity and passes those crossing checks at both endpoints tested separately. The two undo steps restore a byte-identical render. The indexed GLB reopens with 576 nodes and 43,844 triangles. Khronos validation reported zero warnings and zero errors. These checks cover geometric proximity and export integrity. Mechanical strength and printability remain untested.
