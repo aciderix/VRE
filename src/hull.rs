@@ -446,6 +446,7 @@ pub fn reconstruct(workspace: &Workspace, request: &Request, control: &Control) 
         views: ids,
         scale: request.scale,
         tolerance: 0.03,
+        track_px: Default::default(),
     };
     let observations = cameras::observations(workspace, &fit, |view| {
         Err(Error::precondition("this view has no approved silhouette")

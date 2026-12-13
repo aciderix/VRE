@@ -14,6 +14,8 @@ use serde_json::{Value, json};
 use vre_core::views::{Role, Workspace};
 use vre_core::{Error, Result};
 
+pub(crate) mod track;
+
 /// Arguments of `fit_cameras`.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -31,6 +33,9 @@ pub struct Fit {
     #[serde(default = "tolerance")]
     #[schemars(range(min = 0.001, max = 0.2))]
     pub tolerance: f64,
+    /// Same point in two or more fitted views, keyed by ID in source pixels.
+    #[serde(default)]
+    pub track_px: std::collections::BTreeMap<String, [f64; 2]>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, serde::Serialize, JsonSchema)]

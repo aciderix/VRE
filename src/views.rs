@@ -716,7 +716,7 @@ pub struct MaskRequest {
     pub max_px: u32,
 }
 
-fn line(out: &mut [u8], w: u32, h: u32, a: [f64; 2], b: [f64; 2], colour: [u8; 4]) {
+pub(crate) fn line(out: &mut [u8], w: u32, h: u32, a: [f64; 2], b: [f64; 2], colour: [u8; 4]) {
     let steps = ((b[0] - a[0]).abs().max((b[1] - a[1]).abs()).ceil() as usize).max(1);
     for k in 0..=steps {
         let t = k as f64 / steps as f64;
@@ -805,6 +805,22 @@ pub fn mask(path: &Path, request: &MaskRequest) -> Result<(Value, Vec<u8>)> {
 /// approved silhouette is measured with default mask settings.
 pub fn fit_cameras(path: &Path, fit: &crate::cameras::Fit) -> Result<Value> {
     let workspace = load(path)?;
+    for (id, &[x, y]) in &fit.track_px {
+        let view = workspace.view(id)?;
+        if view.role != Role::Fit
+            || view.camera.is_none()
+            || (!fit.views.is_empty() && !fit.views.contains(id))
+        {
+            return Err(
+                Error::precondition("track needs a selected fit view with a camera")
+                    .with_target(id),
+            );
+        }
+        let [l, t, r, b] = view.window_px.map(f64::from);
+        if !(l..r).contains(&x) || !(t..b).contains(&y) {
+            return Err(Error::range("track point outside view window").with_target(id));
+        }
+    }
     let observations = crate::cameras::observations(&workspace, fit, |view| {
         let raster = source_raster(path, workspace.source(&view.source)?)?;
         let (data, ..) =
@@ -815,6 +831,16 @@ pub fn fit_cameras(path: &Path, fit: &crate::cameras::Fit) -> Result<Value> {
     })?;
     let solution = crate::cameras::solve(&observations, fit.tolerance)?;
     let mut report = crate::cameras::report(&solution);
+    if !fit.track_px.is_empty() {
+        let mut checked = std::collections::BTreeSet::new();
+        for camera in &solution.cameras {
+            let view = workspace.view(&camera.id)?;
+            if view.silhouette.is_some() && checked.insert(&view.source) {
+                source_raster(path, workspace.source(&view.source)?)?;
+            }
+        }
+        crate::cameras::track::check(&solution, &fit.track_px, &mut report)?;
+    }
     report["revision"] = json!(workspace.revision);
     Ok(report)
 }
@@ -938,6 +964,20 @@ pub(crate) fn call_controlled(
         "detect_views" => (propose(path, &decode(args)?)?, Vec::new()),
         "view_image" => {
             let (data, png) = crop(path, &decode(args)?)?;
+            (data, vec![png])
+        }
+        "view_features" => {
+            let request: crate::features::Request = decode(args)?;
+            let workspace = load(path)?;
+            let view = workspace.view(&request.view)?;
+            control.check()?;
+            let raster = source_raster(path, workspace.source(&view.source)?)?;
+            let (mut data, png) =
+                crate::features::report(&raster, view.window_px, &request, control)?;
+            data["source"] = json!(view.source);
+            data["role"] = json!(view.role);
+            data["workspace"] = json!(workspace.id);
+            data["revision"] = json!(workspace.revision);
             (data, vec![png])
         }
         "view_mask" => {

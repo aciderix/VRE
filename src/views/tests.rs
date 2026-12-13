@@ -387,3 +387,22 @@ fn the_cube_sheet_is_consistent_only_with_a_scale_per_view() {
         assert!((got - want).abs() < 0.005, "{side}: {got}");
     }
 }
+
+#[test]
+fn a_track_cannot_use_another_panel_or_infer_depth_from_opposite_sides() {
+    let path = Path::new("references/cube/views.json");
+    for (track, target) in [
+        (
+            json!({"front":[192,311],"front_oblique":[810,790]}),
+            "front_oblique",
+        ),
+        (json!({"front":[192,311],"rear":[192,311]}), "rear"),
+        (json!({"side_a":[909,322],"side_b":[1256,322]}), "track_px"),
+    ] {
+        let request = serde_json::from_value(json!({"scale":"view","track_px":track})).unwrap();
+        assert_eq!(
+            fit_cameras(path, &request).unwrap_err().target.as_deref(),
+            Some(target)
+        );
+    }
+}

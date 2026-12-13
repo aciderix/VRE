@@ -55,7 +55,7 @@ async def exercise(session, export):
             check(result.isError and expect_error in block.text, f"{name}: {block.text}")
             return
         check(not result.isError, f"{name}: {block.text}")
-        if name == "render" or (name == "delivery" and "proof_camera" in args):
+        if name in {"render", "view_features"} or (name == "delivery" and "proof_camera" in args):
             image = result.content[1]
             check(isinstance(image, ImageContent) and image.mimeType == "image/png", "missing PNG")
             data = base64.b64decode(image.data, validate=True)
@@ -65,6 +65,15 @@ async def exercise(session, export):
     schemas = await read("vre://schema")
     check({"requirements", "delivery", "relation", "assembly", "vcl", "shape", "edit", "inlay", "comparison", "clearance", "assessment"} <= schemas.keys(), "missing VCL schemas")
     check("visual_hull" in schemas and hints["visual_hull"].readOnlyHint, "missing hull contract")
+    check("view_features" in schemas and hints["view_features"].readOnlyHint, "missing feature contract")
+    front = await call("view_features", {"view": "front"})
+    check(front["role"] == "fit" and front["source"] == "sheet", "missing feature source")
+    check(any(abs(f["center_px"][0] - 192.313) < 2 and abs(f["center_px"][1] - 311.094) < 2
+              for f in front["features"] if "center_px" in f), "missing front hub")
+    for view in ("rear", "side_a", "side_b"):
+        face = await call("view_features", {"view": view})
+        check(any(19 < f["pitch_px"] < 23 and len(f["members"]) >= 5
+                  for f in face["features"] if f["kind"] == "parallel_run"), f"missing grille in {view}")
     hull = await call("visual_hull", {"resolution": 48})
     check(hull["view_count"] == 6 and hull["occupied"] == 84299, "unexpected cube envelope")
     check("changes" not in hull and hull["spanning"], "unexpected hull summary")

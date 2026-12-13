@@ -21,7 +21,8 @@ The workspace tools need a workspace chosen by the host. Elsewhere they fail wit
 | `detect_views` | Proposes one window per object on a source, in reading order, each matched to the existing view it covers. | No |
 | `view_image` | Returns one view's crop as a PNG, reduced to `max_px` (64–2048, default 768), with landmarks marked and the transform to source pixels. | No |
 | `view_mask` | Measures one view's subject: a mask without backdrop or soft shadows, holes, outlines as polygons in source pixels, mirror axes and an overlay PNG. | No |
-| `fit_cameras` | Fits parallel cameras and the subject's relative bounding box to views with yaw and pitch hypotheses, and reports the views the others cannot explain. | No |
+| [`view_features`](#measure-internal-features) | Locates strokes, ovals and regularly spaced edges in a view or region and overlays them on the source. | No |
+| `fit_cameras` | Fits parallel cameras and the subject's relative bounding box to views with yaw and pitch hypotheses, and optionally tests one cross-view point correspondence. | No |
 | [`visual_hull`](#reconstruct-a-visual-hull) | Estimates a shared volume from approved fit silhouettes and proposes an inferred surface. | No |
 | `views_edit` | Adds sources and puts or removes views at the workspace revision, all or none. | The workspace file |
 
@@ -74,17 +75,45 @@ Each journal entry keeps what its changes replaced. To reverse a correction, put
 
 The result gives `backdrop` (border colour, the step used and `shaded_px`, the shadow and gradient pixels kept out of the subject) and `mask` (`area_px`, `share`, `bounds_px`, `parts`, `holes`, `hole_px`, `specks_removed_px`). It also gives `silhouette` with `outer` and `holes` in source pixels, the `simplify_px` used, and `symmetry` with the best `vertical` and `horizontal` mirror axis (`at_px`, `iou`). The overlay shows backdrop in pink, holes in amber, outlines in green and the vertical axis dashed. Nothing is stored. To approve an outline, put the reported `silhouette` on the view with `views_edit`. [ADR 0018](decisions/0018-view-masks-and-outlines.md) records the method and its tests against exact render coverage.
 
+### Measure internal features
+
+Use `view_features` to locate edges inside a view before drafting a part. It verifies the original bytes and returns proposed features plus a PNG overlay. All positions are in original source pixels with X right and Y down. A result is a measurement of an image edge, which may come from lighting. This read-only operation has no undo step. Record a confirmed landmark separately through `views_edit`.
+
+| Field | Range | Default |
+|---|---|---|
+| `view` | One workspace view ID | Required |
+| `region_px` | Half-open [left, top, right, bottom) inside that view, 8–2048 px per side | View window |
+| `contrast` | Minimum luminance step, 1–255 | 22 |
+| `min_px` | Minimum endpoint separation for a stroke or major diameter of an oval, 8–2048 source pixels | 16 |
+| `offset`, `limit` | Starting index and 1–64 results **per family** | 0, 8 |
+
+Read `workspace`, `revision`, `source`, `view` and `role` before using a result. Reserve holdouts for independent evaluation. The report includes the region and settings, total `counts`, `features` and `next_offset` (null at the end). Page with the same settings. IDs such as `line17` remain stable across pages of the same analysis. Recheck them when the source, crop, parameters or detector changes. The PNG has a longest side of at most 768 pixels. Subtract the region origin and multiply by `scale` for overlay coordinates.
+
+| Family and colour | Reading the proposal |
+|---|---|
+| Green line | `ends_px`, `length_px` and RMS perpendicular error in pixels. |
+| Magenta quadratic | `control_px` holds the start, Bézier control and end. `rms_px` measures fit at arc length samples. |
+| Orange circle or ellipse | `center_px`, `radii_px` (major, minor), clockwise major-axis `angle_deg` from +X, fraction of supported samples `coverage` and their normal `rms_px`. |
+| Cyan parallel run | `members` references line IDs, possibly on other pages. `first_px` and `last_px` are line midpoints. `pitch_px` is the perpendicular spacing between like edges. Count edges with care when several runs describe one set of bars. |
+
+An empty array is valid. For a missed detail, narrow the window or decrease the contrast threshold. An out-of-view region gives `out_of_range`. A window over 2048 pixels per side or more than 160,000 edge points gives `limit_exceeded`. Reduce the region or raise contrast. A changed image gives `integrity`. The [design record](decisions/0021-image-features-and-correspondence.md) covers the search limits.
+
 ### Fit cameras
 
 `fit_cameras` uses each view's `camera` hypothesis, `yaw_deg` and `pitch_deg` as in VRE's renderer, and the bounds of its approved silhouette. A view without an approved silhouette is measured with default mask settings.
 
 | Field | Unit, range | Default | Meaning |
 |---|---|---|---|
-| `views` | IDs, 2–512 | every `fit` view with a camera | The views to fit. |
+| `views` | IDs, 2–512 | every `fit` view with a camera | Distinct fit views only. |
 | `scale` | `source` or `view` | `source` | Views on one source share one scale, or each view has its own. |
+| `track_px` | Map of selected view IDs to [x, y] in source pixels | empty | One physical landmark marked in at least two fit views. |
 | `tolerance` | share, 0.001–0.2 | 0.03 | The largest residual, as a share of the observed extent, before a view is reported as inconsistent. |
 
 The result gives `subject` with `width`, `height` and `depth`, relative with the largest at 1, plus `unobserved` sides. It also gives `scales` in pixels per unit, and `views` with each view's scale, `centre_px`, observed and predicted extents and residuals. It then lists `inconsistent` views and `rms_px`. A view without a camera hypothesis fails with `precondition`. [ADR 0019](decisions/0019-camera-hypotheses-and-view-consistency.md) records the model.
+
+With `track_px`, mark **one** point that could be visible in several panels. Use the same camera set and scale policy as the intended reconstruction. The report adds a `track` with the inferred `point_relative` in the fitted box frame (+Y up, +Z toward the front, origin at the box centre, longest side 1), number of observations, maximum viewing-line separation, `outside_box`, Euclidean RMS and maximum errors in pixels and the worst view. Each fitted view gains a predicted pixel position. Unmarked views have null observations and errors. The fit keeps camera angles fixed. Inspect the new projections for mistaken identity or occlusion before making any edit.
+
+Points outside their windows fail with `out_of_range`. A holdout, an unselected view, too few marks or viewing lines all within 5° of parallel or antiparallel fail with `precondition`. No shared point is assumed from matching landmark names. See the [deliberate mismatch](#locate-the-hub-and-grille).
 
 ### Reconstruct a visual hull
 
@@ -125,6 +154,33 @@ w=references/cube/views.json
 `fit_cameras` shows that the sheet is not drawn at one scale. One edge measures 297 to 333 pixels across the panels, and with one scale the front, rear and base views are inconsistent. With `"scale":"view"` the six views agree within 1.8%: width 0.953, height 1 and depth 0.933, relative. A face pitch from 0 to 15° fits the outlines equally well, so the elevation must come from shared landmarks.
 
 To correct a crop, read the view with `views` and `detail` `full`. Change `window_px` and put it back at the current revision. To record a panel that a sheet lacks, leave it out. The protocol then reports that view as unevaluated.
+
+### Locate the hub and grille
+
+```sh
+v=target/release/vre
+w=references/cube/views.json
+d=$(mktemp -d)
+"$v" views "$w" view_features '{"view":"front"}' "$d/front.png" > "$d/front.json"
+"$v" views "$w" view_features '{"view":"rear"}' "$d/rear.png" > "$d/rear.json"
+"$v" views "$w" view_features '{"view":"rear","region_px":[470,245,630,395],"limit":4}' "$d/grille.png"
+```
+
+| Front hub | Rear grille |
+|---|---|
+| ![Orange fitted edge around the front hub and magenta arcs on the illuminated ring](artwork/cube-features-front.png) | ![Cyan lines mark regular edges across the grille](artwork/cube-features-rear.png) |
+
+These are overlays on the original sheet at workspace revision 2. The first front oval has centre (192.433, 312.074) px, 0.99 px from the manually placed `hub_center`. Its radii are 23.435 and 22.431 px. The 0.259 px RMS measures local edge fit. This small departure from a circle could be due to framing or bevel highlights. Check the camera before choosing a 3D profile.
+
+The leading rear run contains six like edges spaced 20.69 px apart. The leading side runs measure 20.81 and 21.11 px. The independent camera scales still need to be applied before comparing physical spacing. The number of edge observations alone cannot fix the number or depth of louvers.
+
+A deliberate mismatch illustrates why the agent must verify point identity. Try treating the front hub, a side grille centre and the top cap as a single point.
+
+```sh
+"$v" views "$w" fit_cameras '{"scale":"view","track_px":{"front":[192.433,312.074],"side_a":[909.525,322.406],"top":[180.444,770.584]}}'
+```
+
+The solution lies near the box centre and has 6.98 px RMS error. The largest error is 8.44 px on `side_a`. These are three separate features on different faces. Reject the match even though the solution falls inside the box. Neither oblique contributes to these measurements.
 
 ### Build and inspect the cube envelope
 

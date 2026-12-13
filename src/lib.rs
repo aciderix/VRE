@@ -9,6 +9,7 @@ pub mod checkpoint;
 pub mod clearance;
 pub mod delivery;
 pub mod editability;
+pub mod features;
 pub mod fit;
 pub mod hull;
 pub mod library;
@@ -130,6 +131,7 @@ pub fn schemas() -> Value {
         "workspace":schemars::schema_for!(vre_core::views::Workspace),
         "views_edit":schemars::schema_for!(views::Edit),
         "detect_views":schemars::schema_for!(views::Detect),
+        "view_features":schemars::schema_for!(features::Request),
         "view_mask":schemars::schema_for!(views::MaskRequest),
         "visual_hull":schemars::schema_for!(hull::Request),
         "fit_cameras":schemars::schema_for!(cameras::Fit),

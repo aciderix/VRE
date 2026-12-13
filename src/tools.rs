@@ -44,7 +44,7 @@ pub struct Features {
     pub export: bool,
     /// Background tasks: `start`, `task`, `cancel`.
     pub tasks: bool,
-    /// A reference workspace: `views`, `detect_views`, `view_image`, `view_mask`, `views_edit`.
+    /// A reference workspace for measuring and editing views.
     pub views: bool,
 }
 
@@ -590,6 +590,12 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "A view's crop as PNG, reduced to max_px, with landmarks marked and the transform back to source pixels."
         ));
         list.push(tool!(
+            "view_features",
+            crate::features::Request,
+            READ,
+            "Propose lines, Béziers, circles, ellipses and parallel runs in source pixels with an overlay PNG. Page each family with offset and limit."
+        ));
+        list.push(tool!(
             "view_mask",
             crate::views::MaskRequest,
             READ,
@@ -599,7 +605,7 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "fit_cameras",
             crate::cameras::Fit,
             READ,
-            "Fit parallel cameras and the subject's relative box to views with yaw and pitch hypotheses: scale, centre and residuals per view, and the views the others cannot explain."
+            "Fit parallel cameras and relative box from yaw and pitch. Check view residuals and optionally triangulate one correspondence."
         ));
         list.push(tool!(
             "visual_hull",
@@ -747,8 +753,8 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
             let repair: crate::repair::Repair = decode(args)?;
             host.update_with(|project| crate::repair::run(project, &repair))?
         }
-        "views" | "detect_views" | "view_image" | "view_mask" | "fit_cameras" | "visual_hull"
-        | "views_edit" => {
+        "views" | "detect_views" | "view_image" | "view_mask" | "view_features" | "fit_cameras"
+        | "visual_hull" | "views_edit" => {
             let (data, pngs) =
                 crate::views::call_controlled(host.views, host.actor, name, args, &host.control)?;
             images.extend(pngs);

@@ -109,3 +109,32 @@ fn views_drawn_at_different_scales_need_their_own() {
     let forced = solve(&shared, 0.03).unwrap();
     assert!(!forced.inconsistent.is_empty());
 }
+
+#[test]
+fn shared_point_predicts_other_views_and_exposes_a_bad_pick() {
+    let solution = solve(&sheet(), 0.03).unwrap();
+    let expected = [0.35, -0.2, 0.12];
+    let mut picks: std::collections::BTreeMap<_, _> = solution
+        .cameras
+        .iter()
+        .filter(|c| matches!(c.id.as_str(), "front" | "right" | "three_quarter"))
+        .map(|c| (c.id.clone(), c.project(expected)))
+        .collect();
+    let mut out = report(&solution);
+    track::check(&solution, &picks, &mut out).unwrap();
+    let actual: [f64; 3] = serde_json::from_value(out["track"]["point_relative"].clone()).unwrap();
+    assert!(
+        actual
+            .into_iter()
+            .zip(expected)
+            .all(|(a, b)| (a - b).abs() < 1e-8)
+    );
+    assert!(out["track"]["rms_px"].as_f64().unwrap() < 1e-6);
+    let top = &out["views"][4]["track"];
+    assert_eq!(top["error_px"], Value::Null);
+    assert!((top["predicted_px"][1].as_f64().unwrap() - 174.).abs() < 1e-6);
+    picks.get_mut("front").unwrap()[1] += 32.;
+    track::check(&solution, &picks, &mut out).unwrap();
+    assert!(out["track"]["max_error_px"].as_f64().unwrap() > 15.);
+    assert_eq!(out["track"]["worst_view"], "front");
+}
