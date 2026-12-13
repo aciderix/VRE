@@ -270,3 +270,52 @@ pub(super) fn select(
         trials,
     })
 }
+
+/// Resection before a mesh exists. Reuse the registration objective without
+/// scene containment. Only the fitting points enter the pose or lens search.
+pub(crate) fn landmark_camera(
+    seed: &Camera,
+    range: [f64; 2],
+    fit: &[(DVec3, DVec2)],
+    fov: Option<f32>,
+    control: &vre_core::Control,
+) -> Result<(Camera, bool)> {
+    let n = fit.len() as f64;
+    let origin = fit.iter().map(|(p, _)| p).sum::<DVec3>() / n;
+    let mean = fit.iter().map(|(_, q)| q).sum::<DVec2>() / n;
+    let half = DVec2::new(seed.width as f64, seed.height as f64) * 0.5;
+    let centered = |offset| {
+        fit.iter()
+            .map(|&(p, q)| Point {
+                world: p - origin,
+                image: q - offset,
+            })
+            .collect::<Vec<_>>()
+    };
+    validate_shape(&centered(mean))?;
+    let problem = Problem {
+        origin,
+        inv_focal: fov.map_or(0., |deg| (0.5 * (deg as f64).to_radians()).tan() / half.y),
+        points: centered(half),
+        limits: None,
+        support: Vec::new(),
+    };
+    let result = search(seed, range.into(), |angles| {
+        if angles.y.abs() > 90. || control.check().is_err() {
+            return None;
+        }
+        problem.pose(angles)
+    });
+    control.check()?;
+    let (solution, ambiguous) = result?;
+    let camera = Camera {
+        fov_y_deg: fov,
+        yaw: solution.angles.x as f32,
+        pitch: solution.angles.y as f32,
+        span: Some((seed.height as f64 / solution.scale) as f32),
+        target: Some(solution.target.as_vec3().to_array()),
+        ..seed.clone()
+    };
+    camera.validate()?;
+    Ok((camera, ambiguous))
+}

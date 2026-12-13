@@ -23,6 +23,7 @@ The workspace tools need a workspace chosen by the host. Elsewhere they fail wit
 | `view_mask` | Measures one view's subject: a mask without backdrop or soft shadows, holes, outlines as polygons in source pixels, mirror axes and an overlay PNG. | No |
 | [`view_features`](#measure-internal-features) | Locates strokes, ovals and regularly spaced edges in a view or region and overlays them on the source. | No |
 | `fit_cameras` | Fits parallel cameras and the subject's relative bounding box to views with yaw and pitch hypotheses, and optionally tests one cross-view point correspondence. | No |
+| [`refine_camera`](#refine-one-camera) | Tests orientation, framing and lens hypotheses for a view using several known or triangulated points. | No |
 | [`visual_hull`](#reconstruct-a-visual-hull) | Estimates a shared volume from approved fit silhouettes and proposes an inferred surface. | No |
 | `views_edit` | Adds sources and puts or removes views at the workspace revision, all or none. | The workspace file |
 
@@ -114,6 +115,27 @@ The result gives `subject` with `width`, `height` and `depth`, relative with the
 With `track_px`, mark **one** point that could be visible in several panels. Use the same camera set and scale policy as the intended reconstruction. The report adds a `track` with the inferred `point_relative` in the fitted box frame (+Y up, +Z toward the front, origin at the box centre, longest side 1), number of observations, maximum viewing-line separation, `outside_box`, Euclidean RMS and maximum errors in pixels and the worst view. Each fitted view gains a predicted pixel position. Unmarked views have null observations and errors. The fit keeps camera angles fixed. Inspect the new projections for mistaken identity or occlusion before making any edit.
 
 Points outside their windows fail with `out_of_range`. A holdout, an unselected view, too few marks or viewing lines all within 5° of parallel or antiparallel fail with `precondition`. No shared point is assumed from matching landmark names. See the [deliberate mismatch](#locate-the-hub-and-grille).
+
+### Refine one camera
+
+Use `refine_camera` to check a pose hypothesis against several explicitly paired landmarks. It verifies all participating sources, fits the framing at the initial angles, then tries a bounded search. It returns camera settings for the target window at source resolution. The operation is read-only and cancellable. It leaves no state to undo.
+
+| Field | Values | Default |
+|---|---|---|
+| `view` | Target `fit` ID with yaw and pitch, window at most 2048 px per side | Required |
+| `search_deg` | [yaw, pitch] half ranges in degrees, each 0–45. Zero locks that axis | Required |
+| `lens_trials_deg` | Up to eight distinct vertical fields of view in 5–110° | Empty, parallel only |
+| `donors` | 2–32 distinct complete `fit` IDs with stored silhouettes and camera hints, excluding the target | Empty for known world points |
+| `landmarks` | 4–32 marks, including at least four for fitting | Required |
+
+Each mark has a unique `name` (1–80 ASCII letters, digits, hyphens or underscores), a target `pixel` in original source coordinates and optional `check_only` (default false). Use distinct positions and non-collinear fitting points. Choose one coordinate frame for all marks.
+
+- **Known model.** Supply `point_m` as XYZ in metres in the same frame as the project, within ±1,000,000 per axis. The [rear panel trial](cube-rear.md) includes a complete request and render commands.
+- **Triangulation.** Supply `donor_px` as a map from two or more selected donor IDs to source pixels of this same physical point. Different marks may use different subsets. The donor set fixes the box frame and per-view scales for all marks. The viewing lines need at least 5° separation. Compare each `donor_rms_px` with pixel picking uncertainty. To render a project in a different coordinate frame, transform the camera target and scale its span together. A visual hull also shifts the lowest occupied Y to zero.
+
+`seed` and `seed_camera` use the initial angles with parallel rays and optimized framing. `trials` lists parallel first, then each requested lens, with fitting and check RMS errors in source pixels. `selected` is the zero-based index of the lowest fitting RMS. The matching `camera` uses coordinates in `frame` (`model_m` or `relative_box_center`). Each returned landmark includes the 3D point, its observed and predicted source pixels, error and donor RMS where available. A missing check set gives null check RMS. Checks behind the camera plane are unevaluable.
+
+Inspect `warnings` for ambiguity, search limits, missing or regressing checks and donor inconsistencies. A target outside the fit set, excluded donor or ambiguous triangulation fails with `precondition`. Invalid pixel positions give `out_of_range`. A changed PNG fails with `integrity`. No lens is installed automatically. Keep the seed when independent evidence does not justify a change. [ADR 0022](decisions/0022-camera-refinement.md) records the assumptions.
 
 ### Reconstruct a visual hull
 

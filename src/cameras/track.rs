@@ -11,6 +11,37 @@ pub(crate) fn check(
     points: &BTreeMap<String, [f64; 2]>,
     report: &mut Value,
 ) -> Result<()> {
+    let (p, separation) = triangulate(solution, points)?;
+    let mut squares = 0.;
+    let mut worst = (-1., "");
+    for (i, camera) in solution.cameras.iter().enumerate() {
+        let q = camera.project(p);
+        let observed = points.get(&camera.id);
+        let error = observed.map(|o| (q[0] - o[0]).hypot(q[1] - o[1]));
+        if let Some(e) = error {
+            squares += e * e;
+            if e > worst.0 {
+                worst = (e, &camera.id);
+            }
+        }
+        report["views"][i]["track"] =
+            json!({"observed_px":observed,"predicted_px":q,"error_px":error});
+    }
+    let outside = p
+        .iter()
+        .zip(solution.sides)
+        .any(|(x, side)| side.is_some_and(|s| x.abs() > s / 2. + 1e-8));
+    report["track"] = json!({"point_relative":p,"observations":points.len(),"max_separation_deg":separation,
+        "rms_px":(squares/points.len() as f64).sqrt(),"worst_view":worst.1,"max_error_px":worst.0,
+        "outside_box":outside,"note":"Inferred relative to the box centre. A low residual does not prove identity or visibility. Check the predicted pixels in other fit views."});
+    Ok(())
+}
+
+/// Least squares with fixed donor cameras. Coordinates are relative to the box centre.
+pub(super) fn triangulate(
+    solution: &Solution,
+    points: &BTreeMap<String, [f64; 2]>,
+) -> Result<([f64; 3], f64)> {
     let mut a = [[0.; 3]; 3];
     let mut b = [0.; 3];
     let mut directions = Vec::new();
@@ -56,27 +87,5 @@ pub(crate) fn check(
     let p = solve3(a, b).ok_or_else(|| {
         Error::precondition("cannot triangulate this point").with_target("track_px")
     })?;
-    let mut squares = 0.;
-    let mut worst = (-1., "");
-    for (i, camera) in solution.cameras.iter().enumerate() {
-        let q = camera.project(p);
-        let observed = points.get(&camera.id);
-        let error = observed.map(|o| (q[0] - o[0]).hypot(q[1] - o[1]));
-        if let Some(e) = error {
-            squares += e * e;
-            if e > worst.0 {
-                worst = (e, &camera.id);
-            }
-        }
-        report["views"][i]["track"] =
-            json!({"observed_px":observed,"predicted_px":q,"error_px":error});
-    }
-    let outside = p
-        .iter()
-        .zip(solution.sides)
-        .any(|(x, side)| side.is_some_and(|s| x.abs() > s / 2. + 1e-8));
-    report["track"] = json!({"point_relative":p,"observations":points.len(),"max_separation_deg":separation,
-        "rms_px":(squares/points.len() as f64).sqrt(),"worst_view":worst.1,"max_error_px":worst.0,
-        "outside_box":outside,"note":"Inferred relative to the box centre. A low residual does not prove identity or visibility. Check the predicted pixels in other fit views."});
-    Ok(())
+    Ok((p, separation))
 }

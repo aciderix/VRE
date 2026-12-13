@@ -6,6 +6,7 @@ mod contours;
 mod image;
 mod metrics;
 mod registration;
+pub(crate) use registration::landmark_camera;
 pub use registration::{
     Alignment, Diagnostic, Landmark, LensTrial, Registration, Residual, SpanMeasurement, Tracking,
     diagnose, register,

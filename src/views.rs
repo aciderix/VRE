@@ -932,9 +932,7 @@ pub fn edit(path: &Path, actor: &str, edit: &Edit) -> Result<Value> {
     Ok(result)
 }
 
-/// Run one workspace tool: `views`, `detect_views`, `view_image` or
-/// `views_edit`. Without a workspace chosen by the host they fail with
-/// `precondition`.
+/// Run one reference tool in a host-selected workspace.
 pub fn call(
     path: Option<&Path>,
     actor: &str,
@@ -983,6 +981,23 @@ pub(crate) fn call_controlled(
         "view_mask" => {
             let (data, png) = mask(path, &decode(args)?)?;
             (data, vec![png])
+        }
+        "refine_camera" => {
+            let req: crate::cameras::refine::Request = decode(args)?;
+            let workspace = load(path)?;
+            req.validate(&workspace)?;
+            let mut checked = std::collections::BTreeSet::new();
+            for id in std::iter::once(&req.view).chain(&req.donors) {
+                control.check()?;
+                let view = workspace.view(id)?;
+                if checked.insert(&view.source) {
+                    source_raster(path, workspace.source(&view.source)?)?;
+                }
+            }
+            (
+                crate::cameras::refine::report(&workspace, &req, control)?,
+                Vec::new(),
+            )
         }
         "visual_hull" => {
             let workspace = load(path)?;

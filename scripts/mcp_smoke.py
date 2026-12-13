@@ -74,6 +74,15 @@ async def exercise(session, export):
         face = await call("view_features", {"view": view})
         check(any(19 < f["pitch_px"] < 23 and len(f["members"]) >= 5
                   for f in face["features"] if f["kind"] == "parallel_run"), f"missing grille in {view}")
+    check("refine_camera" in schemas and hints["refine_camera"].readOnlyHint, "missing refinement contract")
+    pose = json.loads((ROOT / "examples/cube/rear.pose.json").read_text(encoding="utf-8"))
+    fit = await call("refine_camera", pose)
+    best = fit["trials"][fit["selected"]]
+    check(best["fit_rms_px"] < fit["seed"]["fit_rms_px"], "rear panel pose did not improve")
+    check(best["check_rms_px"] > fit["seed"]["check_rms_px"] and
+          any("check error" in w for w in fit["warnings"]), "check regression must be visible")
+    check(fit["seed_camera"]["yaw"] == 180 and fit["frame"] == "model_m", "missing fallback framing")
+    await call("refine_camera", {**pose, "view": "front_oblique"}, expect_error="precondition")
     hull = await call("visual_hull", {"resolution": 48})
     check(hull["view_count"] == 6 and hull["occupied"] == 84299, "unexpected cube envelope")
     check("changes" not in hull and hull["spanning"], "unexpected hull summary")

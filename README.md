@@ -16,7 +16,7 @@ VRE rendered this gallery from the editable examples. The [reference inventory](
 
 ### Benchmark in progress · one object from eight views
 
-The [Mechanical Cube plan](docs/native-multiview.md) adds a multi-view reconstruction exercise. One host agent interprets the references and directs edits. VRE [measures the hub and repeated grille edges](docs/views.md#locate-the-hub-and-grille), tests point correspondences, fits parallel cameras and estimates a [first envelope from six silhouettes](docs/views.md#build-and-inspect-the-cube-envelope) using local Rust tools. Fitting editable components and checking two withheld angles come next. This path requires no additional AI model. The [roadmap](docs/roadmap.md#next-steps) separates planned work from working prototypes.
+The [Mechanical Cube plan](docs/native-multiview.md) adds a multi-view reconstruction exercise. One host agent interprets the references and directs edits. VRE [measures the hub and repeated grille edges](docs/views.md#locate-the-hub-and-grille), tests point correspondences, fits parallel cameras and estimates a [first envelope from six silhouettes](docs/views.md#build-and-inspect-the-cube-envelope) using local Rust tools. A first [editable rear grille](docs/cube-rear.md) tests the new camera solver and four geometry controls. The full assembly and checks at two withheld angles remain open. This path requires no additional AI model. The [roadmap](docs/roadmap.md#next-steps) separates planned work from working prototypes.
 
 ### Revise the Observatory Gate
 
@@ -135,6 +135,7 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [ADR 0019](docs/decisions/0019-camera-hypotheses-and-view-consistency.md) — parallel camera hypotheses for any number of views, relative scale and inconsistent views.
 - [ADR 0020](docs/decisions/0020-visual-hull.md) — a visual hull from approved silhouettes with per-view evidence.
 - [ADR 0021](docs/decisions/0021-image-features-and-correspondence.md) — internal image features and cross-view point checks.
+- [ADR 0022](docs/decisions/0022-camera-refinement.md) — refining a camera using known or triangulated points.
 - [December 2026 audit](docs/audits/2026-12-12-audit.md) — independent verification of the prototype and the plan that followed, in French.
 
 ## Roadmap at a glance

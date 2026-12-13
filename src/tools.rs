@@ -32,8 +32,7 @@ pub struct Host<'a> {
     /// Background tasks of a long-lived host. `None` where tasks cannot
     /// outlive the call, as in the one-shot CLI.
     pub tasks: Option<&'a crate::tasks::Tasks>,
-    /// The reference workspace the host chose, for `views`, `detect_views`,
-    /// `view_image` and `views_edit`.
+    /// The reference workspace the host chose for view operations.
     pub views: Option<&'a Path>,
 }
 
@@ -292,6 +291,16 @@ fn compact(mut schema: Value, tool: &str) -> Value {
     }
     strip(&mut schema);
     point(&mut schema, &RESOURCES);
+    // Compare already describes the full review nested inside registration.
+    if tool == "register" {
+        point(
+            &mut schema,
+            &[(
+                "#/$defs/Review",
+                "The settings object of compare, including the seed camera. See vre://schema/comparison.",
+            )],
+        );
+    }
     // Keep typed camera settings and range checks everywhere. Describe
     // every camera property once, on render and in the full schema resource.
     if tool != "render"
@@ -608,6 +617,12 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "Fit parallel cameras and relative box from yaw and pitch. Check view residuals and optionally triangulate one correspondence."
         ));
         list.push(tool!(
+            "refine_camera",
+            crate::cameras::refine::Request,
+            READ,
+            "Fit one camera from model points or triangulated donors. Compare parallel and perspective, withholding check marks."
+        ));
+        list.push(tool!(
             "visual_hull",
             crate::hull::Request,
             READ,
@@ -753,8 +768,8 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
             let repair: crate::repair::Repair = decode(args)?;
             host.update_with(|project| crate::repair::run(project, &repair))?
         }
-        "views" | "detect_views" | "view_image" | "view_mask" | "view_features" | "fit_cameras"
-        | "visual_hull" | "views_edit" => {
+        "views" | "detect_views" | "view_image" | "view_mask" | "view_features"
+        | "refine_camera" | "fit_cameras" | "visual_hull" | "views_edit" => {
             let (data, pngs) =
                 crate::views::call_controlled(host.views, host.actor, name, args, &host.control)?;
             images.extend(pngs);

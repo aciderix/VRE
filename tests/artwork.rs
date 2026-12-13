@@ -21,7 +21,7 @@ const MODELS: [&str; 7] = [
 /// purpose. Cheap enough for the default test run.
 #[test]
 fn every_example_control_declares_its_unit_range_and_purpose() {
-    for name in MODELS {
+    for name in MODELS.into_iter().chain(["cube/rear"]) {
         let project = Project::load(Path::new(&format!("examples/{name}.json"))).unwrap();
         let doc = project.document();
         assert!(!doc.parameters.is_empty(), "{name}");
@@ -42,7 +42,7 @@ fn every_example_control_declares_its_unit_range_and_purpose() {
 #[test]
 #[ignore = "run with cargo test --release --test artwork -- --ignored"]
 fn every_example_control_builds_and_acts_at_both_ends_of_its_range() {
-    for name in MODELS {
+    for name in MODELS.into_iter().chain(["cube/rear"]) {
         let project = Project::load(Path::new(&format!("examples/{name}.json"))).unwrap();
         let base = project.scene().unwrap();
         for (key, p) in &project.document().parameters {
@@ -890,5 +890,42 @@ fn visual_hull_from_rendered_masks_predicts_an_oblique_silhouette() {
         let iou = both as f64 / either as f64;
         eprintln!("yaw {}, pitch {}, IoU {iou}", cam.yaw, cam.pitch);
         assert!(iou >= 0.95);
+    }
+}
+
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn rear_panel_remains_connected_through_control_edits() {
+    let source = Path::new("examples/cube/rear.json");
+    let project = Project::load(source).unwrap();
+    let base = project.scene().unwrap();
+    let check = |scene: &vre_core::Scene| {
+        let result = vre::assembly::analyze(
+            scene,
+            &vre::assembly::Query {
+                tolerance_m: 0.00005,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(result["components"]["count"], 1, "{result}");
+        assert_eq!(result["contacts"]["crossing"], 0, "{result}");
+        assert_eq!(result["contacts"]["undetermined"], 0);
+    };
+    check(&base);
+    for (name, p) in &project.document().parameters {
+        for bound in [p.min.unwrap(), p.max.unwrap()] {
+            let mut edited = project.clone();
+            edited.set(name, bound).unwrap();
+            let scene = edited.scene().unwrap();
+            check(&scene);
+            for id in ["shell", "carrier", "seal", "liner"] {
+                let part =
+                    |s: &vre_core::Scene| s.parts.iter().find(|p| p.id == id).unwrap().clone();
+                assert_eq!(part(&base), part(&scene));
+            }
+            edited.undo().unwrap();
+            assert_eq!(edited.scene().unwrap(), base);
+        }
     }
 }

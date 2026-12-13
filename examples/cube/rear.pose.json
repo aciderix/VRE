@@ -1,0 +1,16 @@
+{
+  "view": "rear",
+  "search_deg": [10,18],
+  "lens_trials_deg": [12,24,36,55],
+  "landmarks": [
+    {"name":"bolt0","point_m":[0.246875,0.228125,-0.1263875],"pixel":[469.516,243.82],"check_only":false},
+    {"name":"bolt1","point_m":[-0.246875,0.228125,-0.1263875],"pixel":[627.827,243.895],"check_only":false},
+    {"name":"bolt2","point_m":[0.246875,-0.228125,-0.1263875],"pixel":[469.294,390.004],"check_only":false},
+    {"name":"bolt3","point_m":[-0.246875,-0.228125,-0.1263875],"pixel":[627.841,390.134],"check_only":false},
+    {"name":"rail_left","point_m":[0.228125,0.375,-0.028125],"pixel":[475.64,197.26],"check_only":false},
+    {"name":"rail_right","point_m":[-0.228125,0.375,-0.028125],"pixel":[621.27,197.19],"check_only":false},
+    {"name":"vent_left","point_m":[0.2031125,-0.0015625,-0.068125],"pixel":[483.62,317.65],"check_only":true},
+    {"name":"vent_right","point_m":[-0.2031125,-0.0015625,-0.068125],"pixel":[614.55,317.37],"check_only":true},
+    {"name":"mark","point_m":[0.0,-0.325,-0.1203375],"pixel":[548.5,421],"check_only":true}
+  ]
+}

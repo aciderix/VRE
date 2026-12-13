@@ -1,6 +1,7 @@
 //! Camera resection from declared semantic correspondences. No pixel or
 //! grade can establish which two features correspond without an annotation.
 mod lenses;
+pub(crate) use lenses::landmark_camera;
 mod spans;
 use super::{Review, Target};
 use crate::render::{self, Camera, Mode, View};

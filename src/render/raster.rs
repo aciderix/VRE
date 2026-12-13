@@ -23,12 +23,12 @@ pub(crate) struct View {
 }
 
 impl View {
-    pub fn new(scene: &Scene, camera: &Camera) -> Result<Self> {
+    fn oriented(camera: &Camera) -> Self {
         let (sy, cy) = camera.yaw.to_radians().sin_cos();
         let (sp, cp) = camera.pitch.to_radians().sin_cos();
         let right = Vec3::new(cy, 0., -sy);
         let eye = Vec3::new(sy * cp, sp, cy * cp);
-        let mut view = Self {
+        Self {
             right,
             eye,
             up: eye.cross(right),
@@ -41,7 +41,26 @@ impl View {
             jitter: Vec2::ZERO,
             near: 0.,
             far: 0.,
-        };
+        }
+    }
+
+    /// The same projection used for rendering, before any mesh exists.
+    pub(crate) fn fixed(camera: &Camera) -> Result<Self> {
+        camera.validate()?;
+        let mut view = Self::oriented(camera);
+        view.center = camera
+            .target
+            .ok_or_else(|| Error::precondition("fixed view needs target"))?
+            .into();
+        let span = camera
+            .span
+            .ok_or_else(|| Error::precondition("fixed view needs span"))?;
+        view.framed(camera, span)
+    }
+
+    pub fn new(scene: &Scene, camera: &Camera) -> Result<Self> {
+        let mut view = Self::oriented(camera);
+        let eye = view.eye;
         let mut lo = Vec3::splat(f32::INFINITY);
         let mut hi = -lo;
         for mesh in scene.parts.iter().filter_map(|p| p.mesh.as_ref()) {
@@ -81,20 +100,27 @@ impl View {
                 }
                 span = distance * (2. * slope);
             }
+        }
+        view.framed(camera, span)
+    }
+
+    fn framed(mut self, camera: &Camera, span: f32) -> Result<Self> {
+        if let Some(fov) = camera.fov_y_deg {
+            let slope = (fov.to_radians() * 0.5).tan();
             let distance = span / (2. * slope);
-            if !distance.is_finite() || distance <= 0. || view.near >= distance * 0.9999 {
+            if !distance.is_finite() || distance <= 0. || self.near >= distance * 0.9999 {
                 return Err(Error::precondition("geometry reaches the camera plane")
                     .with_target("span")
                     .with_hint("increase span or move the camera back"));
             }
-            view.distance = Some(distance);
+            self.distance = Some(distance);
         }
-        view.span = span;
-        view.scale = camera.height as f32 * camera.zoom / span;
-        if !view.scale.is_finite() || view.scale <= 0. || !view.center.is_finite() {
+        self.span = span;
+        self.scale = camera.height as f32 * camera.zoom / span;
+        if !self.scale.is_finite() || self.scale <= 0. || !self.center.is_finite() {
             return Err("invalid camera framing".into());
         }
-        Ok(view)
+        Ok(self)
     }
 
     pub fn to_world(self, p: Vec3) -> Vec3 {

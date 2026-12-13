@@ -134,6 +134,7 @@ pub fn schemas() -> Value {
         "view_features":schemars::schema_for!(features::Request),
         "view_mask":schemars::schema_for!(views::MaskRequest),
         "visual_hull":schemars::schema_for!(hull::Request),
+        "refine_camera":schemars::schema_for!(cameras::refine::Request),
         "fit_cameras":schemars::schema_for!(cameras::Fit),
         "assessment":schemars::schema_for!(assessment::Assessment),
         "review":schemars::schema_for!(assessment::Record),
