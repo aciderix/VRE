@@ -363,6 +363,8 @@ struct Measured {
     panel: sheet::Panel,
     /// Panel pixels per render pixel.
     panel_scale: f64,
+    /// The renderer's camera for this view, to reproduce or pick the render.
+    camera: Camera,
 }
 
 struct Inputs<'a> {
@@ -708,6 +710,7 @@ fn measure(
         }
         .shrink(request.panel_px as usize),
         panel_scale: (f64::from(request.panel_px) / w.max(h) as f64).min(1.),
+        camera,
     })
 }
 
@@ -1032,6 +1035,11 @@ fn comparison(
             v["silhouette"]["worst_runs"] = json!(m.runs.iter().take(take).collect::<Vec<_>>());
             v["edges"]["missing_regions"] = json!(m.missing.iter().take(take).collect::<Vec<_>>());
             v["edges"]["extra_regions"] = json!(m.extra.iter().take(take).collect::<Vec<_>>());
+            if request.detail != Detail::Summary {
+                // Render exactly this frame with `render`, or pick a pixel.
+                v["render_camera"] = json!(m.camera);
+                v["window_px"] = json!(m.window);
+            }
             v
         })
         .collect();
