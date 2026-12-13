@@ -96,6 +96,12 @@ Several agents work on this repository, one at a time on a given branch.
 - Fetch the branch and merge what another agent pushed before you change anything. Never rewrite or force-push history another agent pushed.
 - When you stop before a task is finished, bring the work to a consistent point, commit and push it, and rewrite `HANDOFF.md` for the next agent, who knows nothing of your conversation. Delete it in the commit that finishes the task.
 
+### Codex usage warning
+
+In a trusted checkout, review the two project hooks in Codex with `/hooks` (or Settings → Hooks). They need Python 3 and Git. On a prompt or after a tool call, [the hook](scripts/codex_usage.py) reads up to 2 MiB from the tail of the current session transcript. It checks Codex's primary and secondary account windows independently. At 10% remaining or less, it alerts the user and agent once per session, window and reset. Only empty deduplication markers are stored in ignored `out/codex-usage/`. No network requests or credentials are needed. To inspect a known rollout manually, run `python3 scripts/codex_usage.py --check PATH.jsonl`.
+
+At the warning, checkpoint the current task and refresh `HANDOFF.md` before starting more work. The hook itself never commits or pushes. Some hosted sessions lack hooks, a transcript or current rate-limit events. An expired window is ignored. Silence gives no assurance of remaining quota. Keep a recoverable checkpoint at each milestone even then. Never infer account quota from context tokens.
+
 ## Repository status
 
 The project begins as a design foundation. If a feature is not implemented yet, treat documentation as a plan, not as evidence of existing functionality.

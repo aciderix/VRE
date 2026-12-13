@@ -68,6 +68,8 @@ jobs:
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/gltf" gltf-validator@2.0.0-dev.3.10
           node scripts/validate_gltf.mjs "$RUNNER_TEMP/gltf" out/glb/*.glb
+      - name: Check Codex usage alerts
+        run: python3 -B -m unittest discover -s scripts -p test_codex_usage.py
       - name: Drive the MCP server with the Python SDK
         run: |
           python -m pip install 'mcp==1.29.0'

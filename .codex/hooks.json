@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "python3 -I \"$(git rev-parse --show-toplevel)/scripts/codex_usage.py\"", "timeout": 3}]}
+    ],
+    "PostToolUse": [
+      {"hooks": [{"type": "command", "command": "python3 -I \"$(git rev-parse --show-toplevel)/scripts/codex_usage.py\"", "timeout": 3}]}
+    ]
+  }
+}
