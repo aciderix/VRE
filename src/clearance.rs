@@ -2,8 +2,8 @@
 //! A witness is local evidence. Closed-shell containment needs a separate test.
 use glam::DVec3;
 use serde_json::{Value, json};
-use std::ops::Range;
-use vre_core::{Result, Scene, err};
+use std::ops::{ControlFlow, Range};
+use vre_core::{Mesh, Result, Scene, err};
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -317,6 +317,165 @@ pub fn measure(scene: &Scene, spec: &Clearance) -> Result<Value> {
         "tests":{"box_pairs":tests.boxes,"triangle_pairs":tests.triangles},
         "scope":"Unsigned triangle-surface distance. A null crossing does not exclude other intersections. Containment and penetration depth are untested."
     }))
+}
+
+/// A mesh part's faces under a bounding-volume tree, built once and reused
+/// across many pairs. Degenerate, nonfinite and out-of-range triangles are
+/// skipped and counted: one bad face must not hide a whole assembly.
+pub(crate) struct Surface {
+    faces: Vec<Face>,
+    tree: Tree,
+    pub(crate) skipped: usize,
+}
+
+impl Surface {
+    pub(crate) fn new(mesh: &Mesh) -> Self {
+        let mut skipped = 0;
+        let mut faces = Vec::with_capacity(mesh.indices.len());
+        for (index, ids) in mesh.indices.iter().enumerate() {
+            let mut p = [DVec3::ZERO; 3];
+            let mut valid = true;
+            for (v, &i) in p.iter_mut().zip(ids) {
+                match mesh.positions.get(i as usize) {
+                    Some(xyz) => *v = DVec3::from_array(xyz.map(f64::from)),
+                    None => valid = false,
+                }
+            }
+            let normal = (p[1] - p[0]).cross(p[2] - p[0]);
+            if !valid || !normal.is_finite() || normal.length_squared() == 0. {
+                skipped += 1;
+                continue;
+            }
+            faces.push(Face { index, p, normal });
+        }
+        let tree = Tree::build(&mut faces, 0);
+        Self {
+            faces,
+            tree,
+            skipped,
+        }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.faces.is_empty()
+    }
+
+    /// Lowest and highest corners of the axis-aligned bounds.
+    pub(crate) fn bounds(&self) -> (DVec3, DVec3) {
+        (self.tree.lo, self.tree.hi)
+    }
+}
+
+/// How two surfaces meet within a tolerance.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Contact {
+    /// No two points are within the tolerance.
+    Clear,
+    /// Points within the tolerance, and no edge strictly pierces a face.
+    Touch(DVec3),
+    /// An edge of one surface strictly pierces a face of the other.
+    Crossing(DVec3),
+    /// The work limit ran out first. A point within the tolerance, if found.
+    Undetermined(Option<DVec3>),
+}
+
+const CONTACT_BOXES: usize = 200_000;
+const CONTACT_TRIANGLES: usize = 100_000;
+
+enum Stop {
+    Crossing(DVec3),
+    Exhausted,
+}
+
+struct Search<'s> {
+    faces: [&'s [Face]; 2],
+    tolerance_squared: f64,
+    near: Option<DVec3>,
+    boxes: usize,
+    triangles: usize,
+}
+
+impl Search<'_> {
+    // Unlike the nearest-pair search, every box pair within the tolerance is
+    // visited, because a touch elsewhere does not exclude a crossing.
+    fn visit(&mut self, nodes: [&Tree; 2]) -> ControlFlow<Stop> {
+        let [a, b] = nodes;
+        if a.lower_bound_squared(b) > self.tolerance_squared {
+            return ControlFlow::Continue(());
+        }
+        self.boxes += 1;
+        if self.boxes > CONTACT_BOXES {
+            return ControlFlow::Break(Stop::Exhausted);
+        }
+        let larger = usize::from(a.range.len() < b.range.len());
+        if let Some(children) = &nodes[larger].children {
+            for child in children.iter() {
+                let mut next = nodes;
+                next[larger] = child;
+                self.visit(next)?;
+            }
+            return ControlFlow::Continue(());
+        }
+        for f in &self.faces[0][a.range.clone()] {
+            for g in &self.faces[1][b.range.clone()] {
+                self.triangles += 1;
+                if self.triangles > CONTACT_TRIANGLES {
+                    return ControlFlow::Break(Stop::Exhausted);
+                }
+                for (edges, plane) in [(f, g), (g, f)] {
+                    for i in 0..3 {
+                        if let Some((point, true)) = plane.intersection(edges.edge(i)) {
+                            return ControlFlow::Break(Stop::Crossing(point));
+                        }
+                    }
+                }
+                if self.near.is_none() {
+                    let mut witness = Witness::new();
+                    witness.compare(f, g);
+                    if witness.squared <= self.tolerance_squared {
+                        self.near = Some(witness.points[0]);
+                    }
+                }
+            }
+        }
+        ControlFlow::Continue(())
+    }
+}
+
+/// Classify how two surfaces meet within `tolerance` metres, and count the
+/// triangle pairs tested. Each pair is limited to 200,000 box pairs and
+/// 100,000 triangle pairs.
+pub(crate) fn contact(a: &Surface, b: &Surface, tolerance: f64) -> (Contact, usize) {
+    let mut search = Search {
+        faces: [&a.faces, &b.faces],
+        tolerance_squared: tolerance * tolerance,
+        near: None,
+        boxes: 0,
+        triangles: 0,
+    };
+    let contact = match search.visit([&a.tree, &b.tree]) {
+        ControlFlow::Break(Stop::Crossing(point)) => Contact::Crossing(point),
+        ControlFlow::Break(Stop::Exhausted) => Contact::Undetermined(search.near),
+        ControlFlow::Continue(()) => match search.near {
+            Some(point) => Contact::Touch(point),
+            None => Contact::Clear,
+        },
+    };
+    (contact, search.triangles)
+}
+
+/// Minimum distance between two surfaces in metres, or `None` when the
+/// limits of `measure` run out.
+pub(crate) fn distance(a: &Surface, b: &Surface) -> Option<f64> {
+    if a.is_empty() || b.is_empty() {
+        return None;
+    }
+    let mut best = Witness::new();
+    let mut tests = Tests::default();
+    tests
+        .visit([&a.faces, &b.faces], [&a.tree, &b.tree], &mut best)
+        .ok()?;
+    Some(best.squared.sqrt())
 }
 
 #[cfg(test)]

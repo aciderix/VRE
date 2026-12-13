@@ -413,6 +413,12 @@ pub fn catalog(export: bool) -> Vec<Tool> {
             "Measure minimum unsigned surface separation and locate witnesses on two named mesh parts in metres."
         ),
         tool!(
+            "assembly",
+            crate::assembly::Query,
+            READ,
+            "Contact graph of the whole assembly: mesh parts whose surfaces touch or cross within a tolerance, the parts on the ground at the lowest point, and floating groups with no chain of contacts to it, each with its nearest gap. Measured geometry, not declared joints."
+        ),
+        tool!(
             "inlay",
             crate::annotation::Inlay,
             READ,
@@ -641,6 +647,7 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                 }
                 "assess" => crate::assessment::assess(&project, &decode(args)?)?,
                 "clearance" => crate::clearance::measure(&project.scene()?, &decode(args)?)?,
+                "assembly" => crate::assembly::analyze(&project.scene()?, &decode(args)?)?,
                 "register" => {
                     let Register {
                         settings,

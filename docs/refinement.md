@@ -105,7 +105,7 @@ Set the optional comparison field `max_opening_error_increase_px` to an integer 
 
 Use `vre clearance PROJECT SETTINGS.json`, MCP `clearance` or Rust `vre::clearance::measure`. The [settings](../examples/plume.contact.json) require two distinct mesh IDs `a` and `b` plus a nonnegative finite `tolerance_m`. Use compiled world space. The result gives unsigned `distance_m`, `relation` (`near` at or below the threshold, otherwise `clear`), nearest world points, source triangle indices and traversal counts. Triangle indices can change after edits. Use the stable part IDs for subsequent operations.
 
-A strict edge passing through another face can yield a `crossing` witness. The search stops at a zero distance, so a null witness cannot rule out other intersections. Containment and penetration depth remain untested. This is a local surface measurement. The implementation rejects invalid geometry, more than 150,000 triangles per part, more than two million box pair visits or more than 500,000 triangle pair tests. Inspect smaller named parts when traversal exceeds those limits.
+A strict edge passing through another face can yield a `crossing` witness. The search stops at a zero distance, so a null witness cannot rule out other intersections. Containment and penetration depth remain untested. This is a local surface measurement. The implementation rejects invalid geometry, more than 150,000 triangles per part, more than two million box pair visits or more than 500,000 triangle pair tests. Inspect smaller named parts when traversal exceeds those limits. To check every pair at once and find parts that float, use [`assembly`](assembly.md).
 
 ## Assess the artwork
 

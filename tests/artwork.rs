@@ -149,6 +149,8 @@ fn default_agent_responses_stay_small_on_the_largest_scene() {
         ("inspect", serde_json::json!({})),
         ("inspect", serde_json::json!({"detail":"parts"})),
         ("critique", serde_json::json!({})),
+        ("assembly", serde_json::json!({})),
+        ("assembly", serde_json::json!({"detail":"parts"})),
         ("source", serde_json::json!({})),
         ("history", serde_json::json!({})),
         (

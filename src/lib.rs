@@ -2,6 +2,7 @@
 use vre_core::{Change, Project, Result, Scene};
 pub mod aging;
 pub mod annotation;
+pub mod assembly;
 pub mod assessment;
 pub mod checkpoint;
 pub mod clearance;
@@ -101,6 +102,7 @@ pub fn schemas() -> Value {
         "edit":schemars::schema_for!(Edit),
         "camera":schemars::schema_for!(render::Camera),
         "clearance":schemars::schema_for!(clearance::Clearance),
+        "assembly":schemars::schema_for!(assembly::Query),
         "assessment":schemars::schema_for!(assessment::Assessment),
         "review":schemars::schema_for!(assessment::Record),
         "repair":schemars::schema_for!(repair::Repair),

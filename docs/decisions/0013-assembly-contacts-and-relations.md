@@ -1,0 +1,33 @@
+# ADR 0013 — Assembly contacts and declared relations
+
+Accepted for the workshop prototype. Part 1 is implemented. Covers step 5 of the [roadmap](../roadmap.md#next-steps).
+
+## Context
+
+The examples place parts by coordinates. Nothing records that a foot stands on a step, that a chain end is embedded in a bearing or that a leaf lies on a tread. `clearance` measures one named pair, and `inspect` reports overlapping bounding boxes. A repair pass checks up to four contacts named by its author. No tool looks at the whole assembly, so a floating part can pass every image comparison. The gate's banner hems, 17.8 mm from their cloth, are an example.
+
+Contact alone does not show intent. On the gate, 1,827 pairs of parts cross, mostly carved details embedded in their stones. The sanctuary's falling leaves and water drops float on purpose.
+
+## Decision
+
+1. **Measured contact graph.** *Implemented.* The read-only [`assembly`](../assembly.md) tool takes every pair of mesh parts whose bounds lie within a tolerance. Exact triangle tests, under budgets per pair and per analysis, classify each pair as a touch, a crossing or undetermined. The lowest point of the assembly is the ground, with +Y up. The report lists the anchored components and the floating groups, with the nearest gap of each group.
+2. **Declared relations.** *Next.* VCL version 4 adds an optional `relations` list to a node. Each relation names a `kind` and a `target` part:
+   - `rests_on`: the underside of the part touches the top of the target within a tolerance. Examples are planted feet, stones on their course and leaves on a tread.
+   - `attached_to`: the surfaces touch in any direction. Examples are a hem on its cloth and a brace on its column.
+   - `inset_into`: the part deliberately crosses into the target. Examples are a set jewel and a chain end in its bearing.
+   - `free`: the part has no support within the asset. Examples are a falling leaf, a drop, or a lamp hung from an anchor outside the asset.
+
+   Relations expand with `repeat` and `mirror`. A target inside the same expanded subtree takes the instance's suffix and renames. Any other target stays as written. `assembly` then compares declared and measured contacts. A declared relation that does not hold is a finding, and so are an undeclared crossing and an undeclared floating part. Each finding names the IDs of the parts involved.
+3. **Roles and provenance.** *Later.* A node may carry a free-form semantic `role`, such as `pier`, `keystone` or `hinge`, rather than a value from a closed list. It may also carry a provenance class from the [reconstruction model](../reconstruction.md#9-evidence-and-uncertainty-model): observed, inferred, completed, designed or imported. Inspection and review then group findings by role.
+
+## Consequences
+
+The measured graph finds 79 floating parts on the gate revision, both banner hems among them. It finds 62 on the sanctuary, of which 40 float on purpose: falling leaves, drops and pollen. Until relations are declared, intended and accidental cases look alike, and the report says so.
+
+Measuring the gate's 852 parts and 223,328 triangles takes about one second. Budgets bound the worst case. A pair beyond them is reported as undetermined, never dropped. A part wholly inside another has no contact and is reported as floating until containment is tested. A single tolerance applies to the whole assembly. Declared relations will carry their own.
+
+## Not decided here
+
+- Physical stability: the centre of mass over the support polygon, load paths and joint strength.
+- Settling a part onto its declared support. That would be an edit proposal, previewed like any other.
+- Symmetry relations that must survive an edit. A `mirror` already keeps generated twins symmetric.

@@ -120,6 +120,7 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [ADR 0010](docs/decisions/0010-perspective-and-landmark-spans.md) — perspective, landmark distances and fixed-camera edit checks.
 - [ADR 0011](docs/decisions/0011-annotated-openings-and-path-arrays.md) — annotated openings in a reference and rigid copies along a curve.
 - [ADR 0012](docs/decisions/0012-vcl-repetition-and-symmetry.md) — VCL version 3: repeated parts, mirrored twins, arc paths and counted controls.
+- [ADR 0013](docs/decisions/0013-assembly-contacts-and-relations.md) — the measured contact graph of an assembly, then declared relations, roles and provenance.
 - [December 2026 audit](docs/audits/2026-12-12-audit.md) — independent verification of the prototype and the plan that followed, in French.
 
 ## Roadmap at a glance
