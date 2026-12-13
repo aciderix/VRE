@@ -379,7 +379,7 @@ pub fn catalog(export: bool) -> Vec<Tool> {
             "compare",
             Compare,
             READ,
-            "Measure a registered PNG and rank local edits with optional fixed-camera span guards. Optional four-panel image."
+            "Compare a PNG using alpha, key, frame or traced contours. Rank edits with optional landmark span and opening width guards. Optional four-panel image."
         ),
         tool!(
             "clearance",

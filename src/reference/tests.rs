@@ -448,3 +448,69 @@ fn tracked_spans_block_an_improving_edit_that_shrinks_a_tile() {
     review.camera.span = None;
     assert!(compare(&project, &png, &review, false).is_err());
 }
+
+#[test]
+fn annotated_opaque_frame_recovers_real_silhouette_and_ranked_edits() {
+    let (project, mut review, _) = fixture();
+    review.camera.transparent = false;
+    let mut desired = project.clone();
+    desired.set("x", 0.4).unwrap();
+    let png = render::render(&desired.scene().unwrap(), &review.camera)
+        .unwrap()
+        .png()
+        .unwrap();
+    review.mask = Mask::Contours {
+        contours: vec![vec![[56., 23.], [74., 23.], [74., 41.], [56., 41.]]],
+    };
+    review.objective = Objective::Silhouette;
+    let report = compare(&project, &png, &review, false).unwrap().report;
+    assert_eq!(report["baseline"]["full"]["iou"], 0.);
+    assert_eq!(report["mask"]["points"], 4);
+    assert_eq!(report["selected_trial"], 2);
+    assert!(report["selected_loss"].as_f64().unwrap() < 0.15);
+    assert!(
+        report["baseline_spaces"]["missing_foreground"]["count"]
+            .as_u64()
+            .unwrap()
+            > 0
+    );
+    assert_eq!(project.revision(), 0);
+}
+
+#[test]
+fn a_better_outer_silhouette_cannot_override_a_guarded_opening() {
+    // Stretching the rim improves the overall silhouette but widens its hole.
+    let project = Project::new(serde_json::from_value(json!({
+        "version":1,"id":"artifact","name":"Rim","brief":"Leave the centre open",
+        "parameters":{"width":1.0},
+        "parts":[{"id":"rim","name":"Rim","scale":["$width",1,1],
+            "shape":{"kind":"lathe","profile":[[0.09,0],[0.39,0],[0.39,0.07],[0.09,0.07]],"segments":64}}]
+    })).unwrap()).unwrap();
+    let mut spec:Review = serde_json::from_value(json!({
+        "reference_id":"rim target","camera":{"width":128,"height":128,"target":[0,0,0],"span":1.4},
+        "mask":{"kind":"contours","contours":[[[12,29],[116,29],[116,99],[12,99]],[[56,57],[72,57],[72,71],[56,71]]]},
+        "objective":"silhouette","candidates":[{"width":1.39}]
+    })).unwrap();
+    let png = png_rgba(128, 128, &vec![255; 128 * 128 * 4]).unwrap();
+    let run = |s: &Review| compare(&project, &png, s, false).unwrap().report;
+    assert_eq!(run(&spec)["selected_trial"], 0);
+    spec.max_opening_error_increase_px = Some(0);
+    let guarded = run(&spec);
+    assert!(guarded["proposed_edit"].is_null());
+    let trial = &guarded["trials"][0]["evaluation"];
+    assert_eq!(trial["blocked"].as_array().unwrap().len(), 3);
+    assert!(
+        trial["opening_sections"][1]["width_delta_px"]
+            .as_i64()
+            .unwrap()
+            > 0
+    );
+    spec.max_opening_error_increase_px = Some(10);
+    assert_eq!(run(&spec)["selected_trial"], 0);
+    spec.min_area_px = 300;
+    assert!(compare(&project, &png, &spec, false).is_err());
+    spec.mask = Mask::Frame;
+    spec.objective = Objective::Balanced;
+    assert!(compare(&project, &png, &spec, false).is_err());
+    assert_eq!(project.revision(), 0);
+}

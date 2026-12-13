@@ -36,6 +36,7 @@ Use the `kind` discriminator in each shape. Run `vre schema` for JSON types. Flo
 | `sweep` | XYZ `path`, positive `radius`, optional `end_radius`, `segments`, `subdivisions`, `closed` | Round tube with 3–128 sides (default 8) and 1–64 subdivisions per span (default 1). Higher subdivisions use Catmull–Rom interpolation. Open paths taper by arc length and have caps. Closed paths have constant radius. |
 | `gem` | Positive `radius` and `depth`, optional `sides` from 3 to 128 (default 8) | Faceted stone with its girdle at the origin and table facing +Z. |
 | `rosette` | `petals` from 2 to 64, `radius`, `amplitude`, `wire_radius`, optional `lift` | Closed periodic wire with sinusoidal Z motion. Radius must exceed the absolute amplitude plus wire radius. |
+| `path_array` | Nested `motif`, integer `count` from 1 to 128, XYZ `path`, direction `up`, optional `subdivisions` and `closed` | Places rigid copies at the centres of equal-length intervals on the sampled path. |
 | `radial` | Nested `motif` shape, `count` from 1 to 128, optional XYZ `offset` and `phase_degrees` | Translates the motif before rotating each copy about Z. Up to two nested repeaters. Copies retain separate shells. |
 | `volume` | `resolution` from 8 to 64, ordered `strokes` | Tessellates an implicit field sculpted by 1–32 additive or subtractive ellipsoids. |
 
@@ -130,6 +131,25 @@ Insert this part into a VCL document to form a spiral of twelve beveled scales. 
 `array` copies the whole local mesh at this point in the modifier stack. The integer `count` of 2–128 includes the unchanged source at index zero. Copy `i` rotates around `center` by `i × angle_degrees`, then moves by `i × step` in the local axes. The rotation axis is `x`, `y` or `z` (default). The angle defaults to zero. Both XYZ vectors default to zero in metres, with each component bounded by ±10,000 m. Each vector component and the angle accept parameter expressions. A zero step requires distinct rotation angles modulo 360°.
 
 Every copy inherits the current protection mask. Apply a later sculpt layer near one copy to change just that region. All copies share the same part ID, material and parent transform. Use separate parts when the agent must pick, move or remove an individual element. Inspect for overlap when repeating a symmetric shape. Each copy contributes its full geometry to the triangle and vertex budgets.
+
+### Follow an irregular curve
+
+Use a `path_array` for repeated stones or links. This example distributes nine gold studs when assigned to a part with a gold material.
+
+```json
+{
+  "kind": "path_array",
+  "path": [[-0.8,0,0],[-0.5,0.42,0],[0,0.54,0],[0.8,0,0]],
+  "up": [0,0,1], "count": 9, "subdivisions": 8,
+  "motif": {"kind":"lathe","segments":4,"profile":[[0,-0.01],[0.04,0],[0,0.03]]}
+}
+```
+
+Supply 2–2,048 local points in metres, or at least three for `closed: true`. The default path is open. Do not duplicate the first point at the end of a loop. The default `subdivisions` of 1 uses line segments. Values up to 64 sample a Catmull–Rom curve. Spacing is measured on these segments before the part transform. The first and last copies each leave half an interval at an open end.
+
+Local X follows the interpolated tangent frame. Local Z initially follows the component of `up` perpendicular to the first tangent. Parallel transport limits roll on bends. A closed loop spreads the residual rotation around the path. Coincident controls, reversals without a tangent and an invalid initial up direction fail validation. A combined `radial` and `path_array` hierarchy has at most two repetition levels. Normal vertex and triangle limits apply to the expanded mesh.
+
+Each array has its owning part's ID and material. Copies keep separate shells. No welding or collision resolution occurs. Use the usual preview and undo flow for an edit. See the [gate](../examples/gate-v2.json) parts `rivets` and `chain_links_0`.
 
 ## Preview and revise
 

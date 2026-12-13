@@ -357,3 +357,64 @@ fn interpolating_does_not_hide_repeated_controls_or_an_ambiguous_up_axis() {
         assert!(build(&shape(case)).is_err(), "unexpected success: {case}");
     }
 }
+
+#[test]
+fn path_array_uses_arc_length_and_parallel_transport() {
+    let p = sweep::placements(
+        &[[0., 0., 0.], [0.2, 0., 0.], [4., 0., 0.]],
+        [0., 0., 1.],
+        1,
+        false,
+        4,
+    )
+    .unwrap();
+    for (i, (v, r)) in p.iter().enumerate() {
+        assert!((v.x - (i as f32 + 0.5)).abs() < 1e-6);
+        assert!((*r * Vec3::Z).distance(Vec3::Z) < 1e-6);
+        assert!((*r * Vec3::X).distance(Vec3::X) < 1e-6);
+    }
+    let ring = [[1., 0., 0.], [0., 1., 0.], [-1., 0., 0.], [0., -1., 0.]];
+    let looped = sweep::placements(&ring, [0., 0., 1.], 8, true, 8).unwrap();
+    for (v, r) in &looped {
+        assert!((*r * Vec3::Z).distance(Vec3::Z) < 1e-5);
+        assert!(v.cross(*r * Vec3::X).z > 0.85);
+    }
+    let motif = shape(
+        r#"{"kind":"bevel","profile":[[-0.1,-0.1],[0.1,-0.1],[0.1,0.1],[-0.1,0.1]],"depth":0.1,"width":0.01}"#,
+    );
+    let volume = solid(&build(&motif).unwrap());
+    let array = Shape::PathArray {
+        motif: Box::new(motif),
+        count: 8,
+        path: ring.into(),
+        up: [0., 0., 1.],
+        subdivisions: 8,
+        closed: true,
+    };
+    let mesh = build(&array).unwrap();
+    assert!((solid(&mesh) - 8. * volume).abs() < 1e-6);
+    assert_eq!(build(&array).unwrap(), mesh);
+}
+
+#[test]
+fn path_array_rejects_bad_frames_and_nested_budget_overruns() {
+    let base = serde_json::json!({"kind":"path_array","motif":{"kind":"gem","radius":0.05,"depth":0.04},"count":3,"path":[[0,0,0],[1,0,0]],"up":[0,0,1]});
+    for (key, value) in [
+        ("count", serde_json::json!(129)),
+        ("count", serde_json::json!(0)),
+        ("up", serde_json::json!([1, 0, 0])),
+        ("path", serde_json::json!([[0, 0, 0], [0, 0, 0]])),
+        (
+            "motif",
+            serde_json::json!({"kind":"radial","count":1,"motif":base}),
+        ),
+        (
+            "motif",
+            serde_json::json!({"kind":"radial","count":128,"motif":{"kind":"gem","sides":128,"radius":1,"depth":1}}),
+        ),
+    ] {
+        let mut bad = base.clone();
+        bad[key] = value;
+        assert!(build(&serde_json::from_value(bad).unwrap()).is_err());
+    }
+}

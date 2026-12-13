@@ -133,6 +133,21 @@ pub enum Shape {
         #[serde(default)]
         lift: f32,
     },
+    /// Place rigid copies at the midpoints of equal arc-length intervals.
+    /// Local X follows the tangent. Local Z follows the transported up direction.
+    PathArray {
+        motif: Box<Shape>,
+        #[schemars(range(min = 1, max = 128))]
+        count: u16,
+        #[schemars(length(min = 2, max = 2048))]
+        path: Vec<[f32; 3]>,
+        up: [f32; 3],
+        #[serde(default = "one")]
+        #[schemars(range(min = 1, max = 64))]
+        subdivisions: u16,
+        #[serde(default)]
+        closed: bool,
+    },
     /// Translate the motif by offset, then repeat about Z in equal steps.
     Radial {
         motif: Box<Shape>,
@@ -376,6 +391,45 @@ fn generate(shape: &Shape, limit: usize, nesting: usize) -> Result<Mesh> {
                 path.push([r * angle.cos(), r * angle.sin(), lift * s]);
             }
             sweep::tube(&path, *wire_radius, None, 8, 1, true, limit)
+        }
+        Shape::PathArray {
+            motif,
+            count,
+            path,
+            up,
+            subdivisions,
+            closed,
+        } => {
+            if nesting >= 2 {
+                return Err(
+                    Error::limit("at most two nested repetitions").with_target("path_array")
+                );
+            }
+            if !(1..=128).contains(count) {
+                return Err(
+                    Error::range("path_array count must be in 1..=128").with_target("count")
+                );
+            }
+            let n = usize::from(*count);
+            let source = generate(motif, limit / n, nesting + 1)?;
+            if source.positions.len() * n > MAX_VERTICES {
+                return Err(Error::limit("path array exceeds vertex budget").with_target("motif"));
+            }
+            let mut mesh = reserve(source.positions.len() * n, source.indices.len() * n, limit)?;
+            let placements = sweep::placements(path, *up, *subdivisions, *closed, n)
+                .map_err(|error| error.or_target("path"))?;
+            for (position, rotation) in placements {
+                let base = mesh.positions.len() as u32;
+                mesh.positions.extend(
+                    source
+                        .positions
+                        .iter()
+                        .map(|&v| (position + rotation * Vec3::from(v)).to_array()),
+                );
+                mesh.indices
+                    .extend(source.indices.iter().map(|tri| tri.map(|i| i + base)));
+            }
+            Ok(mesh)
         }
         Shape::Radial {
             motif,
