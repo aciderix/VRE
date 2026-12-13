@@ -57,6 +57,12 @@ impl Frame {
         })
     }
 
+    /// Depth of the visible surface at pixel centers, in metres from the
+    /// target toward the eye. Negative infinity marks background.
+    pub(crate) fn depths(&self) -> impl Iterator<Item = f32> + '_ {
+        self.raster.hits.iter().map(|hit| hit.depth)
+    }
+
     pub fn png(&self) -> Result<Vec<u8>> {
         png_rgba(self.width, self.height, &self.rgba)
     }

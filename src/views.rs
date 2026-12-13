@@ -478,6 +478,25 @@ pub fn load(path: &Path) -> Result<Workspace> {
     Ok(workspace)
 }
 
+/// Verified pixels of the sources these views use, each read once.
+pub(crate) fn sources_for(
+    path: &Path,
+    workspace: &Workspace,
+    ids: &[String],
+    control: &vre_core::Control,
+) -> Result<BTreeMap<String, Raster>> {
+    let mut out = BTreeMap::new();
+    for id in ids {
+        control.check()?;
+        let view = workspace.view(id)?;
+        if !out.contains_key(&view.source) {
+            let raster = source_raster(path, workspace.source(&view.source)?)?;
+            out.insert(view.source.clone(), raster);
+        }
+    }
+    Ok(out)
+}
+
 /// The bytes of a source, checked against its digest and size.
 fn source_raster(path: &Path, source: &Source) -> Result<Raster> {
     let file = directory(path).join(&source.file);

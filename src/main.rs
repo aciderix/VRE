@@ -13,7 +13,7 @@ const HELP: &str = r#"VRE — agent-native 3D workshop
   vre reconstruct CAPTURE.json OUTPUT.vre
   vre import INPUT.glb OUTPUT.vre
   vre inspect PROJECT [QUERY] | vre history PROJECT [LIMIT]
-  vre call PROJECT TOOL [ARGUMENTS]
+  vre call PROJECT TOOL [ARGUMENTS [OUTPUT.png]] [--views WORKSPACE]
   vre views WORKSPACE TOOL [ARGUMENTS [OUTPUT.png]]
   vre source PROJECT OUTPUT.json
   vre preview PROJECT EDIT.json [OUTPUT.png]
@@ -86,6 +86,16 @@ fn json_argument(text: &str) -> Result<Value> {
 
 /// Run a shared tool on the project at `path`, as the MCP server would.
 fn tool(path: &Path, name: &str, args: Value) -> Result<vre::tools::Output> {
+    tool_with(path, name, args, None)
+}
+
+/// Run a shared tool with an optional reference workspace.
+fn tool_with(
+    path: &Path,
+    name: &str,
+    args: Value,
+    views: Option<&Path>,
+) -> Result<vre::tools::Output> {
     let actor = actor();
     let host = vre::tools::Host {
         project: path,
@@ -93,7 +103,7 @@ fn tool(path: &Path, name: &str, args: Value) -> Result<vre::tools::Output> {
         actor: &actor,
         control: vre_core::Control::new(),
         tasks: None,
-        views: None,
+        views,
     };
     vre::tools::call(&host, name, args)
 }
@@ -125,6 +135,20 @@ fn reference_png(reference: &str) -> Result<Vec<u8>> {
 }
 
 fn run(args: &[String]) -> Result<Value> {
+    // `--views FILE` gives `call` a reference workspace, as for `vre mcp`.
+    let mut workspace = None;
+    let mut kept = Vec::new();
+    if args.first().is_some_and(|c| c == "call") {
+        let mut items = args.iter();
+        while let Some(arg) = items.next() {
+            if arg == "--views" {
+                workspace = Some(items.next().ok_or_else(usage)?.clone());
+            } else {
+                kept.push(arg.clone());
+            }
+        }
+    }
+    let args = if workspace.is_some() { &kept[..] } else { args };
     match args {
         [cmd] if cmd == "schema" => return Ok(vre::schemas()),
         [cmd, path, query] if cmd == "recall" => {
@@ -202,11 +226,15 @@ fn run(args: &[String]) -> Result<Value> {
             };
             return Ok(tool(path, "history", args)?.data);
         }
-        ("call", [name, args @ ..]) if args.len() <= 1 => {
+        ("call", [name, args @ ..]) if args.len() <= 2 => {
+            let image = args.get(1);
             let args = args.first().map_or(Ok(json!({})), |a| json_argument(a))?;
-            let output = tool(path, name, args)?;
+            let output = tool_with(path, name, args, workspace.as_deref().map(Path::new))?;
             let mut result = json!({"data": output.data});
-            if !output.images.is_empty() {
+            if let (Some(out), Some(png)) = (image, output.images.first()) {
+                write_atomic(Path::new(out), png)?;
+                result["image"] = json!(out);
+            } else if !output.images.is_empty() {
                 use base64::{Engine, engine::general_purpose::STANDARD};
                 result["images_png_base64"] = json!(
                     output

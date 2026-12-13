@@ -963,3 +963,45 @@ fn cube_fit_reports_a_conflict_and_can_recover_an_undersized_hub() {
     project.undo().unwrap();
     assert_eq!(project.scene().unwrap(), before);
 }
+
+/// The construction views measure the authored cube: its outline, its
+/// proportions and the parts whose edges disagree, without changing it.
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn the_cube_assembly_is_compared_with_its_construction_views() {
+    use serde_json::json;
+    let project = std::path::Path::new("examples/cube/assembly.json");
+    let before = std::fs::read(project).unwrap();
+    let host = vre::tools::Host {
+        project,
+        export: None,
+        actor: "test",
+        control: vre_core::Control::new(),
+        tasks: None,
+        views: Some(std::path::Path::new("references/cube/views.json")),
+    };
+    let output = vre::tools::call(&host, "compare_views", json!({})).unwrap();
+    let data = &output.data;
+    assert!(output.images[0].starts_with(b"\x89PNG"));
+    assert!(serde_json::to_vec(data).unwrap().len() < 16 * 1024);
+    assert_eq!(data["views"].as_array().unwrap().len(), 6);
+    let score = &data["score"];
+    eprintln!("cube likeness {score}, proportions {}", data["proportions"]);
+    let iou = score["iou"].as_f64().unwrap();
+    assert!((0.9..0.96).contains(&iou), "{score}");
+    // The authored case is about 5% too short for the sheet's proportions.
+    let taller = data["proportions"]["correct_by"][1].as_f64().unwrap();
+    assert!((1.03..1.07).contains(&taller), "{}", data["proportions"]);
+    // The front outline falls short along the top and the bottom.
+    let runs = &data["views"][0]["silhouette"]["worst_runs"];
+    assert!(
+        runs.as_array()
+            .unwrap()
+            .iter()
+            .take(2)
+            .all(|r| r["mean_px"].as_f64().unwrap() < -4.),
+        "{runs}"
+    );
+    assert!(data["confirmed_parts"].as_u64().unwrap() > 0);
+    assert_eq!(std::fs::read(project).unwrap(), before);
+}

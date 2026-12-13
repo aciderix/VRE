@@ -16,7 +16,7 @@ VRE rendered this gallery from the editable examples. The [reference inventory](
 
 ### Benchmark in progress · one object from eight views
 
-The [Mechanical Cube plan](docs/native-multiview.md) adds a multi-view reconstruction exercise. One host agent interprets the references and directs edits. VRE [measures the hub and repeated grille edges](docs/views.md#locate-the-hub-and-grille), tests point correspondences, fits parallel cameras and estimates a [first envelope from six silhouettes](docs/views.md#build-and-inspect-the-cube-envelope) using local Rust tools. A first [editable rear grille](docs/cube-rear.md) tests the new camera solver and four geometry controls. The [six-sided prototype](docs/cube-assembly.md) joins the cassette to the case. Its [multi-view fit](docs/cube-assembly.md#fit_views) can reject a radius that improves the average while making one dimension worse. Both withheld angles still await evaluation. This path requires no additional AI model. The [roadmap](docs/roadmap.md#next-steps) separates planned work from working prototypes.
+The [Mechanical Cube plan](docs/native-multiview.md) adds a multi-view reconstruction exercise. One host agent interprets the references and directs edits. VRE [measures the hub and repeated grille edges](docs/views.md#locate-the-hub-and-grille), tests point correspondences, fits parallel cameras and estimates a [first envelope from six silhouettes](docs/views.md#build-and-inspect-the-cube-envelope) using local Rust tools. A first [editable rear grille](docs/cube-rear.md) tests the new camera solver and four geometry controls. The [six-sided prototype](docs/cube-assembly.md) joins the cassette to the case. Its [multi-view fit](docs/cube-assembly.md#fit_views) can reject a radius that improves the average while making one dimension worse. [`compare_views`](docs/views.md#measure-the-cube-assembly-against-its-views) measures the assembly against the six construction views in their own pixels, with outline, edge and part corrections: a 0.929 silhouette overlap and a case about 5% too short. Both withheld angles still await evaluation. This path requires no additional AI model. The [roadmap](docs/roadmap.md#next-steps) separates planned work from working prototypes.
 
 ### Revise the Observatory Gate
 
@@ -137,6 +137,7 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [ADR 0021](docs/decisions/0021-image-features-and-correspondence.md) — internal image features and cross-view point checks.
 - [ADR 0022](docs/decisions/0022-camera-refinement.md) — refining a camera using known or triangulated points.
 - [ADR 0023](docs/decisions/0023-projected-part-dimensions.md) — fitting one shared control to measured part spans in several fixed views.
+- [ADR 0024](docs/decisions/0024-compare-with-reference-views.md) — comparing the project with its approved views in their own pixels: outline, edges, part moves and sizes.
 - [December 2026 audit](docs/audits/2026-12-12-audit.md) — independent verification of the prototype and the plan that followed, in French.
 
 ## Roadmap at a glance

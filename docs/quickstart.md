@@ -187,7 +187,7 @@ Run long read-only work in the background with `start` (`{"tool":"compare","argu
 | `vre://source` | The complete active document, which can be large |
 | `vre://history` | Undo states and recent journal entries |
 
-The journal attributes MCP edits to `mcp:CLIENT/VERSION` from the client's `clientInfo`, CLI edits to `VRE_ACTOR` or `cli`, and Studio edits to `studio`. On the largest example every default response stays under 16 KiB. `vre call PROJECT TOOL ARGUMENTS` runs the same tools from a shell, and a test checks that both surfaces return the same data.
+The journal attributes MCP edits to `mcp:CLIENT/VERSION` from the client's `clientInfo`, CLI edits to `VRE_ACTOR` or `cli`, and Studio edits to `studio`. On the largest example every default response stays under 16 KiB. `vre call PROJECT TOOL ARGUMENTS` runs the same tools from a shell, and a test checks that both surfaces return the same data. Add an output path to write the tool's first image instead of returning it in base64, and `--views WORKSPACE` for tools such as [`compare_views`](views.md#compare-the-project-with-its-views) that also read a reference workspace.
 
 The [Python smoke test](../scripts/mcp_smoke.py) drives the server with the official SDK on disposable paths: discovery, hints including those of the review tools, resources, creation, registration, preview, picking, comparison, assessment, structured errors, undo, redo, attribution, delivery proofs, export digest checks, progress notifications and a background task. CI runs it on every push.
 

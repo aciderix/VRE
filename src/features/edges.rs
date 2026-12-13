@@ -2,18 +2,18 @@
 use super::{Control, Error, Raster, Result, V};
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Edge {
+pub(crate) struct Edge {
     pub p: V,
     pub normal: V,
 }
-pub(super) struct Field {
+pub(crate) struct Field {
     pub w: usize,
     pub h: usize,
     pub points: Vec<Edge>,
     map: Vec<u32>,
 }
 impl Field {
-    pub fn new(
+    pub(crate) fn new(
         raster: &Raster,
         [l, t, r, b]: [u32; 4],
         contrast: u8,

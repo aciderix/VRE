@@ -25,6 +25,7 @@ The workspace tools need a workspace chosen by the host. Elsewhere they fail wit
 | `fit_cameras` | Fits parallel cameras and the subject's relative bounding box to views with yaw and pitch hypotheses, and optionally tests one cross-view point correspondence. | No |
 | [`refine_camera`](#refine-one-camera) | Tests orientation, framing and lens hypotheses for a view using several known or triangulated points. | No |
 | [`visual_hull`](#reconstruct-a-visual-hull) | Estimates a shared volume from approved fit silhouettes and proposes an inferred surface. | No |
+| [`compare_views`](#compare-the-project-with-its-views) | Renders the project in each approved view's own pixels and measures outline, interior edges and part placement and size, with a sheet. Needs the project too. | No |
 | `views_edit` | Adds sources and puts or removes views at the workspace revision, all or none. | The workspace file |
 
 ### Detect the panels of a sheet
@@ -159,6 +160,45 @@ A changed source fails with `integrity`. Missing evidence fails with `preconditi
 
 Full detail adds `triangles` and `changes` for a fresh project. The edit upgrades to VCL 4 and puts a surface with inferred provenance. Use the **project** revision for preview and apply. In an existing project, omit the upgrade at VCL 4 or later and choose an unused part ID because `put` replaces a matching part. Inspect topology after applying and use `undo` to reverse the edit. [ADR 0020](decisions/0020-visual-hull.md) explains the sampling limits.
 
+### Compare the project with its views
+
+Use `compare_views` to measure how closely the project resembles its references, before and after each edit. It needs both the project and the workspace: `vre mcp PROJECT --views WORKSPACE`, or `vre call PROJECT compare_views ARGUMENTS [SHEET.png] --views WORKSPACE`. The tool verifies each source it reads, fits parallel cameras as `fit_cameras` does, and renders the project with the beauty renderer in each view's own source pixels, composited on the reference's backdrop colour. Then it compares the two images. Nothing is written: the project, its history and the workspace stay unchanged. [ADR 0024](decisions/0024-compare-with-reference-views.md) records the method.
+
+| Field | Unit, range | Default | Meaning |
+|---|---|---|---|
+| `views` | 2–16 IDs | every eligible view, if at most 16 | Complete `fit` views with a camera and a stored silhouette. A holdout, incomplete or unapproved view fails. Holdouts stay for the final evaluation. |
+| `scale` | `view` or `source` | `view` | As in `fit_cameras`. |
+| `frame` | `centre_m` in metres, `unit_m` 0.001–1000 m | from the model | Where the fitted box sits in the project: its centre, and the length of its largest relative side. By default the centre of the model's bounds and the length that best matches the fitted sides by least squares. Pin it when you compare revisions whose bounds change. |
+| `anchors` | up to 32 | none | Landmark name to the expanded part whose bounds centre that landmark marks. |
+| `parts` | up to 64 expanded IDs | every part with visible edges | Parts to align. |
+| `contrast` | 1–255 | 22 | Minimum edge contrast, the same in both images. |
+| `tolerance_px` | 0.5–8 source pixels | 1.5 | Distance within which edges agree and beyond which the outline counts as wrong. |
+| `search_px` | 2–32 source pixels | 8 | Largest part shift searched. |
+| `max_px` | 64–2048 | 1024 | Longest rendered side per view. Larger crops are reduced. |
+| `panel_px` | 96–512 | 256 | Longest side of each panel of the returned sheet. |
+| `preview` | edit | none | Measure this revision-bound edit instead of the current revision. A stale revision fails with `stale_revision`. |
+| `detail` | `summary`, `parts`, `full` | `summary` | Every view with its 3 worst runs and regions and the 12 first parts; a page of parts with their views; or everything. |
+| `offset`, `limit` | index, 1–200 | 0, 12 | Page controls for `parts`. Follow `next_offset` until null. |
+
+**Result.** `frame` gives the placement used and where it came from. `proportions` compares the model's sides in relative units with the fitted box: `ratio` above 1 means the model is too long on that axis, and `correct_by` is the factor that would match it. `score` averages the views: silhouette intersection over union, the outline's root mean square error in source pixels, and edge recall, precision and F-score. `inconsistent_views` lists the views the fitted box cannot explain.
+
+Each entry of `views` gives the render size and scale and its camera in pixels per metre, then:
+
+- `silhouette`: `iou`, `missing_px` (reference area the model leaves uncovered), `excess_px` (model area outside the outline), and the model's signed distance along the reference outline. A positive distance means the model reaches beyond the outline, a negative one that it falls short. `worst_runs` gives the stretches beyond `tolerance_px` with their ends, length, mean and extreme in source pixels. `part` names the part that covers the stretch, or the nearest part when the model falls short.
+- `edges`: edge points more than 1.5 pixels inside each outline, from the same detector as `view_features`. An edge agrees when an edge of the other image lies within `tolerance_px` with a direction within about 34°. `recall` is the share of reference edges that the model reproduces, `precision` the share of model edges the reference shows. `missing_regions` and `extra_regions` are tiles of about an eighth of the view, ranked by the edge points without a counterpart. Each has its `share` of the tile's edges and the part found there.
+
+`parts` ranks parts that two or more views confirm first, then the others, each by `impact_px2`: the shift times the edge length, which approximates the area that disagrees. A part's rendered edges belong to the nearer surface beside each edge. Their best shift within `search_px` is refined to a sixteenth of a pixel together with its size along each image axis, from 0.8 to 1.25. A view's result is reliable when at least half of the part's edges then agree, no other shift 3 pixels away fits almost as well, and neither shift nor size reaches its limit. Reliable views combine by least squares into `move_m`, the world-axis move in metres that would bring the part onto the references, and `scale_by`, its size factor per world axis. An axis that no view constrains is null, and edges running along an image axis do not constrain it. `confirmed` means two or more views measure more image axes than the move has unknowns and still agree within `residual_px` of max(1.5, 2 × `tolerance_px`). `per_view` details each view's shift, size, agreement before and after and flags. `measured_parts`, `confirmed_parts` and `unreliable_parts` count the parts.
+
+`anchors` compares each bound landmark with the projected centre of its part in every view that marks it, says whether the part is visible there, and triangulates the landmark from two or more views into `target_m` and `move_m`.
+
+The PNG sheet shows each view twice. On the left, the reference in grey, with uncovered reference in cyan, model outside the outline in orange, reference edges without a model edge in magenta, model edges without a reference edge in yellow, part shifts as white lines three times their length, and landmarks as rings with the predicted part centre as a cross. On the right, the model in the same frame. `sheet` gives each panel's rectangle.
+
+**Workflow.** Correct the proportions first, then the outline runs. While the outline is several pixels off, part shifts mostly follow it. Then edit confirmed parts with the largest impact, and look at the missing regions for details the model lacks. Measure each edit with `preview` before applying it, and keep the edit only if the score improves.
+
+**Errors.** Without a workspace, with fewer than two views, or with a holdout, incomplete or unapproved view: `precondition`, with the view as `target`. Unknown parts: `not_found`. Values outside their ranges: `out_of_range`. More than 16 views: `limit`. A changed source: `integrity`. Cancellation through a background task stops at the next view or part.
+
+**Limits.** Cameras are parallel. The renderer's lighting differs from a reference's: shadows and highlights make edges that only one image shows. A repeated detail near a part can attract its alignment, which `ambiguous` flags only when the alternative fits almost as well. Moves are in world axes: convert them for a part under a rotated parent. Hidden surfaces and depth are not measured. The score measures image agreement, not artistic quality.
+
 ## Example: the cube
 
 ```sh
@@ -227,3 +267,15 @@ At workspace revision 2 the six fit outlines leave 84,299 cells in a 46 × 48 ×
 ![VRE render of the cube envelope with stepped ridges along the sides](artwork/cube-hull.png)
 
 The ridges show where the silhouettes narrow. They extend across the faces because the outlines give no measurements of the interior panels. The surface still fills the grille recesses and the centre mechanism. Keep the two obliques out of construction for the later independent comparison.
+
+### Measure the cube assembly against its views
+
+```sh
+v=target/release/vre
+"$v" call examples/cube/assembly.json compare_views '{}' /tmp/cube-likeness.png --views references/cube/views.json
+"$v" call examples/cube/assembly.json compare_views '{"views":["front","top"],"panel_px":512}' /tmp/front-top.png --views references/cube/views.json
+```
+
+The [first assembly](cube-assembly.md) scores a mean silhouette intersection over union of 0.929 and an outline error of 6.2 pixels. Its interior edges agree poorly: recall 0.24, precision 0.34, F-score 0.28. The proportions explain much of the outline. Relative to the six construction views, the case is about 5% too short: `correct_by` is 0.987, 1.049 and 0.966 for width, height and depth. On the front, the model falls short of the reference outline by 6.2 pixels on average along the top, over 306 pixels, and by 5.8 pixels along the bottom. Its lower corners reach about 6 pixels too far. The side views are the weakest, at 0.90 intersection over union and 8.8 pixels. Missing detail concentrates under the front and rear lintels, where 94–97% of the reference edges of a tile have no counterpart.
+
+Of 166 parts with a reliable view, 14 are confirmed by two or more views, such as `hub_cap` at a residual of 0.016 pixels. Do not move them yet: the proportions come first. A calibrated test compares a model with its own renders: 0.99 intersection over union, 0.43 pixels outline error and an edge F-score of 1.0. Move one part by (−3, +2, 0) cm and the tool proposes (−2.95, +1.88, +0.06) cm. Make another 15% taller and it proposes a factor of 0.86, against 0.87 expected.

@@ -629,6 +629,12 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "Fit one camera from model points or triangulated donors. Compare parallel and perspective, withholding check marks."
         ));
         list.push(tool!(
+            "compare_views",
+            crate::likeness::Request,
+            READ,
+            "Measure the project against approved views in their own frames: outline, edges, part shifts and sizes, with a sheet."
+        ));
+        list.push(tool!(
             "visual_hull",
             crate::hull::Request,
             READ,
@@ -913,6 +919,27 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                 }),
                 "fit" => crate::fit::solve(doc, &decode(args)?)?,
                 "fit_views" => crate::fit::views::solve(&project, &decode(args)?, &host.control)?,
+                "compare_views" => {
+                    let path = host.views.ok_or_else(|| {
+                        Error::precondition(
+                            "no reference workspace: start the host with --views FILE",
+                        )
+                        .with_target(name)
+                    })?;
+                    let request: crate::likeness::Request = decode(args)?;
+                    let workspace = crate::views::load(path)?;
+                    let ids = crate::likeness::selected(&workspace, &request)?;
+                    let rasters = crate::views::sources_for(path, &workspace, &ids, &host.control)?;
+                    let (data, png) = crate::likeness::report(
+                        &project,
+                        &workspace,
+                        &rasters,
+                        &request,
+                        &host.control,
+                    )?;
+                    images.push(png);
+                    data
+                }
                 "delivery" => {
                     let package = delivery::prepare(&project, &decode(args)?)?;
                     images.extend(package.proof);

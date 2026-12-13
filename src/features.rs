@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use vre_core::{Control, Error, Result};
 
 mod conics;
-mod edges;
+pub(crate) mod edges;
 mod strokes;
 #[cfg(test)]
 mod tests;

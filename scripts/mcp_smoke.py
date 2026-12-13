@@ -55,7 +55,7 @@ async def exercise(session, export):
             check(result.isError and expect_error in block.text, f"{name}: {block.text}")
             return
         check(not result.isError, f"{name}: {block.text}")
-        if name in {"render", "view_features"} or (name == "delivery" and "proof_camera" in args):
+        if name in {"render", "view_features", "compare_views"} or (name == "delivery" and "proof_camera" in args):
             image = result.content[1]
             check(isinstance(image, ImageContent) and image.mimeType == "image/png", "missing PNG")
             data = base64.b64decode(image.data, validate=True)
@@ -109,6 +109,13 @@ async def exercise(session, export):
     check(proposal["rms_after_px"] < proposal["rms_before_px"], "expected a closer fit")
     check((await call("preview", proposal["edit"]))["changed"] == ["star"], "unexpected fit targets")
     check(await call("summary") == created, "fit_views changed the project")
+
+    check("compare_views" in schemas and hints["compare_views"].readOnlyHint, "missing likeness contract")
+    likeness = await call("compare_views", {"views": ["front", "rear", "top"]})
+    check(not likeness["preview"] and len(likeness["views"]) == 3 and
+          0 <= likeness["score"]["iou"] <= 1, "unexpected likeness summary")
+    check(await call("summary") == created, "compare_views changed the project")
+    await call("compare_views", {"views": ["front", "front_oblique"]}, expect_error="precondition")
 
     floating_star = {**star, "relations": [{"kind": "free"}]}
     probe = {"revision": created["revision"], "label": "Check a hypothetical free star",

@@ -38,7 +38,7 @@ pub(crate) fn check(
 }
 
 /// Least squares with fixed donor cameras. Coordinates are relative to the box centre.
-pub(super) fn triangulate(
+pub(crate) fn triangulate(
     solution: &Solution,
     points: &BTreeMap<String, [f64; 2]>,
 ) -> Result<([f64; 3], f64)> {
