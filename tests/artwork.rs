@@ -668,11 +668,7 @@ fn view_masks_match_the_exact_coverage_of_calibrated_renders() {
         let raster = vre::views::Raster {
             width: frame.width,
             height: frame.height,
-            rgba: frame
-                .rgba
-                .chunks_exact(4)
-                .map(|p| [p[0], p[1], p[2], p[3]])
-                .collect(),
+            rgba: frame.rgba.as_chunks::<4>().0.to_vec(),
         };
         let seg = segment(&raster, [0, 0, 512, 512], &Settings::default()).unwrap();
         let truth: Vec<bool> = frame.silhouette().collect();
