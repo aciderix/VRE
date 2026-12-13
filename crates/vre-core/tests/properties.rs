@@ -254,10 +254,15 @@ fn expression() -> impl Strategy<Value = String> {
     })
 }
 
-/// The same computation done directly in Rust, mirroring the grammar.
+/// The same computation done directly in Rust, mirroring the grammar. Like
+/// VRE, it rejects every non-finite intermediate value, so `max` cannot
+/// hide a division by zero.
 fn reference(text: &str, a: f64, b: f64) -> Option<f64> {
     // Evaluate with a tiny independent interpreter over the generated forms.
     fn go(s: &str, a: f64, b: f64) -> Option<f64> {
+        step(s, a, b).filter(|v| v.is_finite())
+    }
+    fn step(s: &str, a: f64, b: f64) -> Option<f64> {
         let s = s.trim();
         if let Some(inner) = s.strip_prefix("-(").and_then(|r| r.strip_suffix(')')) {
             return go(inner, a, b).map(|v| -v);
@@ -340,4 +345,15 @@ proptest! {
             (Err(e), Some(expected)) => prop_assert!(false, "{text}: {e:?} but expected {expected}"),
         }
     }
+}
+
+/// The case that random testing found: `max` must not hide a division by
+/// zero, here or in the reference.
+#[test]
+fn a_division_by_zero_inside_max_is_reported() {
+    let text = "max((a / (a - a)), 0)";
+    assert_eq!(reference(text, 0.0, 0.5), None);
+    let lookup = |name: &str| (name == "a").then_some(0.0);
+    let error = Expr::parse(text).unwrap().eval(&lookup).unwrap_err();
+    assert_eq!(error.code, ErrorCode::OutOfRange);
 }
