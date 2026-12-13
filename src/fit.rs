@@ -1,4 +1,5 @@
 //! Single-control inverse design from an image-space silhouette.
+pub mod views;
 use crate::render::{Camera, Frame, Mode, render};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -151,7 +152,7 @@ mod tests {
     use super::*;
     use vre_core::Project;
 
-    fn fixture() -> (Document, Goal) {
+    pub(super) fn fixture() -> (Document, Goal) {
         let doc = serde_json::from_value(json!({
             "version":1,"id":"panel","name":"Panel","brief":"Square panel",
             "parameters":{"right":0.0},

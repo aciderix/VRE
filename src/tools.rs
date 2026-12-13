@@ -509,6 +509,12 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "Propose a change to fit one parameter, within its declared range, to a normalized silhouette, with before and after IoU."
         ),
         tool!(
+            "fit_views",
+            crate::fit::views::Request,
+            READ,
+            "Fit one control to isolated mesh spans in fixed views. Protect parts and reject regressions on any measured axis. Returns a preview edit."
+        ),
+        tool!(
             "editability",
             crate::editability::Query,
             READ,
@@ -906,6 +912,7 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                     changes: crate::aging::propose(doc, &decode(args)?)?
                 }),
                 "fit" => crate::fit::solve(doc, &decode(args)?)?,
+                "fit_views" => crate::fit::views::solve(&project, &decode(args)?, &host.control)?,
                 "delivery" => {
                     let package = delivery::prepare(&project, &decode(args)?)?;
                     images.extend(package.proof);

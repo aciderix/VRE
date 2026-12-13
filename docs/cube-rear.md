@@ -10,7 +10,7 @@ This is the first editable component of the [Mechanical Cube study](native-multi
 |---|---|
 | ![Detected fasteners, rails and louver edges](artwork/cube-features-rear.png) | ![The rear cassette at the same crop scale, without the rest of the cube](artwork/cube-rear-face.png) |
 
-The image on the left includes the surrounding body. The cassette ends at the chamfered graphite carrier. The case, outer guards, top strips and bottom rail are separate work. The proportions of the white fascia still differ at the shoulders and lower corners. The dark spaces between the blades expose the backdrop until the housing is added.
+The image on the left includes the surrounding body. The cassette ends at the chamfered graphite carrier. The [assembly study](cube-assembly.md) adds the case, outer guards, top strips and bottom rail. The proportions of the white fascia still differ at the shoulders and lower corners. The dark spaces between the blades expose the backdrop until the housing is added.
 
 ## From measurements to controls
 

@@ -146,6 +146,7 @@ pub fn schemas() -> Value {
         "aging":schemars::schema_for!(aging::Aging),
         "search":schemars::schema_for!(review::Search),
         "goal":schemars::schema_for!(fit::Goal),
+        "fit_views":schemars::schema_for!(fit::views::Request),
         "card":schemars::schema_for!(library::Card),
         "capture":schemars::schema_for!(reconstruction::Capture),
         "editability":schemars::schema_for!(editability::Query),

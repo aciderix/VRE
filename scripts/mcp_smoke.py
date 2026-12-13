@@ -99,6 +99,17 @@ async def exercise(session, export):
     star = await read("vre://part/star")
     check(star["id"] == "star", "part resource missed")
 
+    check("fit_views" in schemas and hints["fit_views"].readOnlyHint, "missing fit_views contract")
+    spans = [{"id": name, "part": "star", "span_px": [18, None],
+              "camera": {"width": 200, "height": 200, "span": 0.4,
+                         "target": [0, 0, 0], "pitch": pitch}}
+             for name, pitch in [("front", 0), ("tilted", 18)]]
+    proposal = await call("fit_views", {"key": "jewel", "bounds": [0.01, 0.024],
+                                        "observations": spans})
+    check(proposal["rms_after_px"] < proposal["rms_before_px"], "expected a closer fit")
+    check((await call("preview", proposal["edit"]))["changed"] == ["star"], "unexpected fit targets")
+    check(await call("summary") == created, "fit_views changed the project")
+
     floating_star = {**star, "relations": [{"kind": "free"}]}
     probe = {"revision": created["revision"], "label": "Check a hypothetical free star",
              "changes": [{"op": "upgrade", "version": 4}, {"op": "put", "part": floating_star}]}

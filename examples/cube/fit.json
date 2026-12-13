@@ -1,0 +1,20 @@
+{
+  "key": "hub_radius",
+  "bounds": [0.0625, 0.078125],
+  "protect": ["shell", "carrier", "blade_2", "porcelain", "cowl"],
+  "guard_m": 0.00005,
+  "observations": [
+    {
+      "id": "front.oval0",
+      "part": "hub_cap",
+      "camera": {"width":360,"height":393,"yaw":0,"pitch":0,"span":1.228125,"target":[-0.010728125,-0.00758125,0]},
+      "span_px": [46.739, 44.999]
+    },
+    {
+      "id": "top.oval4",
+      "part": "roof_hub_cap",
+      "camera": {"width":339,"height":402,"yaw":0,"pitch":90,"span":1.25625,"target":[-0.0072875,0,0.01895]},
+      "span_px": [58.61,58.61]
+    }
+  ]
+}

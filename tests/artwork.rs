@@ -21,7 +21,7 @@ const MODELS: [&str; 7] = [
 /// purpose. Cheap enough for the default test run.
 #[test]
 fn every_example_control_declares_its_unit_range_and_purpose() {
-    for name in MODELS.into_iter().chain(["cube/rear"]) {
+    for name in MODELS.into_iter().chain(["cube/rear", "cube/assembly"]) {
         let project = Project::load(Path::new(&format!("examples/{name}.json"))).unwrap();
         let doc = project.document();
         assert!(!doc.parameters.is_empty(), "{name}");
@@ -42,7 +42,7 @@ fn every_example_control_declares_its_unit_range_and_purpose() {
 #[test]
 #[ignore = "run with cargo test --release --test artwork -- --ignored"]
 fn every_example_control_builds_and_acts_at_both_ends_of_its_range() {
-    for name in MODELS.into_iter().chain(["cube/rear"]) {
+    for name in MODELS.into_iter().chain(["cube/rear", "cube/assembly"]) {
         let project = Project::load(Path::new(&format!("examples/{name}.json"))).unwrap();
         let base = project.scene().unwrap();
         for (key, p) in &project.document().parameters {
@@ -895,8 +895,15 @@ fn visual_hull_from_rendered_masks_predicts_an_oblique_silhouette() {
 
 #[test]
 #[ignore = "run with cargo test --release --test artwork -- --ignored"]
-fn rear_panel_remains_connected_through_control_edits() {
-    let source = Path::new("examples/cube/rear.json");
+fn cube_remains_connected_through_control_edits() {
+    for name in ["rear", "assembly"] {
+        check_cube_controls(name);
+    }
+}
+
+fn check_cube_controls(name: &str) {
+    let path = format!("examples/cube/{name}.json");
+    let source = Path::new(&path);
     let project = Project::load(source).unwrap();
     let base = project.scene().unwrap();
     let check = |scene: &vre_core::Scene| {
@@ -928,4 +935,31 @@ fn rear_panel_remains_connected_through_control_edits() {
             assert_eq!(edited.scene().unwrap(), base);
         }
     }
+}
+
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn cube_fit_reports_a_conflict_and_can_recover_an_undersized_hub() {
+    let mut project = Project::load(Path::new("examples/cube/assembly.json")).unwrap();
+    let request = read_json(Path::new("examples/cube/fit.json")).unwrap();
+    let fit = |p: &Project| vre::fit::views::solve(p, &request, &vre_core::Control::new()).unwrap();
+    let r = fit(&project);
+    assert!(r["edit"].is_null());
+    assert_eq!(r["conflict"]["worse"][0]["id"], "front.oval0");
+    assert_eq!(r["conflict"]["worse"][0]["axis"], "height");
+    project.set("hub_radius", 0.0671875).unwrap();
+    let before = project.scene().unwrap();
+    let r = fit(&project);
+    assert!(r["rms_after_px"].as_f64().unwrap() < 1.);
+    let edit: vre::Edit = serde_json::from_value(r["edit"].clone()).unwrap();
+    let preview = edit.preview(&project).unwrap();
+    let changed = vre::diff(&before, &preview);
+    assert_eq!(
+        changed["changed"],
+        serde_json::json!(["hub_cap", "roof_hub_cap"])
+    );
+    edit.commit(&mut project).unwrap();
+    assert_eq!(project.scene().unwrap(), preview);
+    project.undo().unwrap();
+    assert_eq!(project.scene().unwrap(), before);
 }
