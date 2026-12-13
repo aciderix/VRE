@@ -422,7 +422,7 @@ pub fn catalog(export: bool) -> Vec<Tool> {
             "settle",
             crate::settle::Settle,
             READ,
-            "Propose an edit lowering declared parts along -Y until each rests on the first surface below, with a small clearance. Preview, then apply."
+            "Propose an edit lowering disjoint subtrees along -Y onto the first support. Crossing selections move together. Preview, then apply."
         ),
         tool!(
             "inlay",

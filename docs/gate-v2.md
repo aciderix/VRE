@@ -52,9 +52,11 @@ I traced the outer silhouette and passage by hand in [comparison settings](../ex
 | Uninterrupted width at row 681, target 362 px | 291 px | 345 px |
 | Uninterrupted width at row 839, target 343 px | 262 px | 316 px |
 | RMS error of pendant and two banner emblems | 40.98 px | 12.22 px |
-| Colour error on common foreground | 0.2561 | 0.2343 |
-| Gradient disagreement | 0.8564 | 0.8528 |
+| Colour error on common foreground | 0.2561 | 0.2345 |
+| Gradient disagreement | 0.8564 | 0.8529 |
 | Weighted loss over frame and five regions | 0.5213 | 0.4091 |
+
+[Settling the fallen leaves](assembly.md#lower-floating-parts-onto-their-support) anchored 56 pieces without changing the rounded silhouette or weighted loss. All 152 bed leaves now have a path to ground within 2 mm.
 
 The VCL 2 source measured 0.4086 loss and 0.8888 intersection over union. The millimetre shifts described [above](#how-it-is-built) account for the difference.
 

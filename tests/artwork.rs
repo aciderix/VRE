@@ -436,6 +436,18 @@ fn gate_revision_preserves_support_and_reduces_mismatch_at_fixed_framing() {
     assert_eq!(sections[1]["expected_x_px"], serde_json::json!([470, 832]));
     assert!(sections[1]["width_delta_px"].as_i64().unwrap().abs() < 25);
     let scene = after.scene().unwrap();
+    let query = serde_json::from_value(serde_json::json!({"detail":"full"})).unwrap();
+    let assembly = vre::assembly::analyze(&scene, &query).unwrap();
+    let leaves: Vec<_> = assembly["parts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|part| part["id"].as_str().unwrap().contains("_bed_leaf_"))
+        .collect();
+    assert!(leaves.len() >= 56);
+    for leaf in leaves {
+        assert_eq!(leaf["anchored"], true, "{leaf}");
+    }
     let review: vre::assessment::Record =
         read_json(Path::new("examples/gate-v2.review.json")).unwrap();
     let side: Camera = read_json(Path::new("examples/gate-v2.side.json")).unwrap();

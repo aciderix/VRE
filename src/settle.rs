@@ -13,7 +13,7 @@ use vre_core::{Change, Error, Project, Result};
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Settle {
-    /// Declared parts to lower, 1 to 32. Each moves with its descendants.
+    /// 1 to 32 disjoint declared subtrees. Crossing selections move together.
     pub parts: Vec<String>,
     /// Largest drop in metres, above 0 and at most 1. Default 0.1.
     #[serde(default = "max_drop")]
@@ -118,11 +118,19 @@ enum Outcome {
     },
     Touching(usize),
     NoSupport,
+    Interlocked,
 }
 
 /// The first contact of the `moving` parts lowered along −Y against every
 /// other mesh part, within `max_drop` metres.
-fn first_contact(triangles: &[Triangle], moving: &BTreeSet<usize>, max_drop: f64) -> Outcome {
+fn first_contact(
+    triangles: &[Triangle],
+    moving: &BTreeSet<usize>,
+    selected: &BTreeSet<usize>,
+    max_drop: f64,
+    budget: &mut usize,
+) -> Result<Outcome> {
+    let mut blocked = None;
     let (mut lo, mut hi) = (DVec3::splat(f64::INFINITY), DVec3::splat(f64::NEG_INFINITY));
     for t in triangles.iter().filter(|t| moving.contains(&t.part)) {
         lo = lo.min(t.lo);
@@ -143,6 +151,12 @@ fn first_contact(triangles: &[Triangle], moving: &BTreeSet<usize>, max_drop: f64
         .collect();
     for m in triangles.iter().filter(|t| moving.contains(&t.part)) {
         for s in &candidates {
+            *budget = budget.checked_sub(1).ok_or_else(|| {
+                Error::limit(
+                    "settle exceeded 40 million candidate pairs; select fewer or simpler subtrees",
+                )
+                .with_target("parts")
+            })?;
             if s.lo.x > m.hi.x || s.hi.x < m.lo.x || s.lo.z > m.hi.z || s.hi.z < m.lo.z {
                 continue;
             }
@@ -153,21 +167,103 @@ fn first_contact(triangles: &[Triangle], moving: &BTreeSet<usize>, max_drop: f64
                 continue; // The fixed triangle is above this one.
             }
             if least < -EPSILON {
-                return Outcome::Touching(s.part); // They already cross.
+                // A fixed obstruction must stop the *whole* connected selection.
+                // Discover internal links first, regardless of scene order.
+                if selected.contains(&s.part) {
+                    return Ok(Outcome::Touching(s.part));
+                }
+                blocked.get_or_insert(s.part);
+                continue;
             }
             if best.is_none_or(|(gap, _, _)| least < gap) {
                 best = Some((least.max(0.), s.part, point));
             }
         }
     }
-    match best {
+    if let Some(other) = blocked {
+        return Ok(Outcome::Touching(other));
+    }
+    Ok(match best {
         Some((gap, support, point)) if gap <= max_drop => Outcome::Drop {
             gap,
             support,
             point,
         },
         _ => Outcome::NoSupport,
+    })
+}
+
+type Group<'a> = (Vec<&'a vre_core::Node>, BTreeSet<usize>);
+
+fn resolve<'a>(
+    triangles: &mut [Triangle],
+    mut groups: Vec<Group<'a>>,
+    mut selected: BTreeSet<usize>,
+    settle: &Settle,
+) -> Result<Vec<(Vec<&'a vre_core::Node>, Outcome)>> {
+    // Recompute the first external contact after each union. Restarting at
+    // the merged group also connects chains where the two ends never meet.
+    let mut budget = 40_000_000;
+    let mut pending = Vec::new();
+    groups.reverse();
+    while let Some((mut nodes, mut moving)) = groups.pop() {
+        let outcome = loop {
+            let contact = first_contact(
+                triangles,
+                &moving,
+                &selected,
+                settle.max_drop_m,
+                &mut budget,
+            )?;
+            if let Outcome::Touching(other) = contact
+                && let Some(i) = groups.iter().position(|(_, parts)| parts.contains(&other))
+            {
+                let (more, parts) = groups.remove(i);
+                nodes.extend(more);
+                moving.extend(parts);
+                continue;
+            }
+            break contact;
+        };
+        pending.push((nodes, moving, outcome));
     }
+
+    // Resolve supports before riders. Lowering a surface can only increase
+    // the initial gap above it, so only its direct riders need another scan.
+    let mut outcomes = Vec::new();
+    while !pending.is_empty() {
+        let Some(i) = pending.iter().position(|(_, _, contact)| {
+            !matches!(contact, Outcome::Drop {support, ..} if selected.contains(support))
+        }) else {
+            // Interlocking groups with no independent support cannot be
+            // resolved by a vertical drop alone. Leave their riders too.
+            outcomes.extend(pending.into_iter().map(|(nodes, _, _)| (nodes, Outcome::Interlocked)));
+            break;
+        };
+        let (nodes, moving, outcome) = pending.remove(i);
+        selected.retain(|i| !moving.contains(i));
+        if let Outcome::Drop { gap, .. } = outcome
+            && gap - settle.clearance_m > 1e-6
+            && !pending.is_empty()
+        {
+            let drop = gap - settle.clearance_m;
+            for t in triangles.iter_mut().filter(|t| moving.contains(&t.part)) {
+                t.lo.y -= drop;
+                t.hi.y -= drop;
+                for v in &mut t.p {
+                    v.y -= drop;
+                }
+            }
+            for (_, rider, contact) in &mut pending {
+                if matches!(contact, Outcome::Drop {support, ..} if moving.contains(support)) {
+                    *contact =
+                        first_contact(triangles, rider, &selected, settle.max_drop_m, &mut budget)?;
+                }
+            }
+        }
+        outcomes.push((nodes, outcome));
+    }
+    Ok(outcomes)
 }
 
 /// A position component moved by `delta` metres: a number stays a number, an
@@ -237,6 +333,8 @@ pub fn propose(project: &Project, settle: &Settle) -> Result<Value> {
         }
     }
 
+    let mut selected = BTreeSet::new();
+    let mut groups = Vec::new();
     let mut seen = BTreeSet::new();
     let mut changes = Vec::new();
     let mut moved = Vec::new();
@@ -267,48 +365,66 @@ pub fn propose(project: &Project, settle: &Settle) -> Result<Value> {
             skipped.push(json!({"id": id, "reason": "no_mesh"}));
             continue;
         }
-        let (gap, support, point) = match first_contact(&triangles, &moving, settle.max_drop_m) {
-            Outcome::Drop {
-                gap,
-                support,
-                point,
-            } => (gap, support, point),
-            Outcome::Touching(other) => {
-                skipped.push(
-                    json!({"id": id, "reason": "touching", "support": scene.parts[other].id}),
-                );
+        if !selected.is_disjoint(&moving) {
+            return Err(
+                Error::document("select an ancestor or its descendant only once").with_target(id),
+            );
+        }
+        selected.extend(&moving);
+        groups.push((vec![node], moving));
+    }
+
+    let outcomes = resolve(&mut triangles, groups, selected, settle)?;
+    for (nodes, outcome) in outcomes {
+        for node in nodes {
+            let id = &node.id;
+            let (gap, support, point) = match outcome {
+                Outcome::Drop {
+                    gap,
+                    support,
+                    point,
+                } => (gap, support, point),
+                Outcome::Touching(other) => {
+                    skipped.push(
+                        json!({"id": id, "reason": "touching", "support": scene.parts[other].id}),
+                    );
+                    continue;
+                }
+                Outcome::Interlocked => {
+                    skipped.push(json!({"id": id, "reason": "interlocked"}));
+                    continue;
+                }
+                Outcome::NoSupport => {
+                    skipped.push(json!({"id": id, "reason": "no_support",
+                        "detail": format!("nothing below within {} m", settle.max_drop_m)}));
+                    continue;
+                }
+            };
+            let drop = gap - settle.clearance_m;
+            if drop <= 1e-6 {
+                skipped.push(json!({"id": id, "reason": "resting", "gap_m": gap,
+                    "support": scene.parts[support].id}));
                 continue;
             }
-            Outcome::NoSupport => {
-                skipped.push(json!({"id": id, "reason": "no_support",
-                    "detail": format!("nothing below within {} m", settle.max_drop_m)}));
-                continue;
+            let parent = match &node.parent {
+                Some(parent) => doc.world_transform(parent)?,
+                None => Mat4::IDENTITY,
+            };
+            let local = parent
+                .inverse()
+                .transform_vector3(Vec3::new(0., -drop as f32, 0.));
+            let mut part = node.clone();
+            for (axis, delta) in local.to_array().into_iter().enumerate() {
+                if delta.abs() > 5e-7 {
+                    part.position[axis] = shifted(&part.position[axis], f64::from(delta));
+                }
             }
-        };
-        let drop = gap - settle.clearance_m;
-        if drop <= 1e-6 {
-            skipped.push(json!({"id": id, "reason": "resting", "gap_m": gap,
-                "support": scene.parts[support].id}));
-            continue;
-        }
-        let parent = match &node.parent {
-            Some(parent) => doc.world_transform(parent)?,
-            None => Mat4::IDENTITY,
-        };
-        let local = parent
-            .inverse()
-            .transform_vector3(Vec3::new(0., -drop as f32, 0.));
-        let mut part = node.clone();
-        for (axis, delta) in local.to_array().into_iter().enumerate() {
-            if delta.abs() > 5e-7 {
-                part.position[axis] = shifted(&part.position[axis], f64::from(delta));
-            }
-        }
-        changes.push(Change::Put {
-            part: Box::new(part),
-        });
-        moved.push(json!({"id": id, "drop_m": drop, "gap_m": gap,
+            changes.push(Change::Put {
+                part: Box::new(part),
+            });
+            moved.push(json!({"id": id, "drop_m": drop, "gap_m": gap,
             "support": scene.parts[support].id, "point_m": point.to_array()}));
+        }
     }
     let edit = (!changes.is_empty()).then(|| Edit {
         revision: project.revision(),
@@ -317,7 +433,7 @@ pub fn propose(project: &Project, settle: &Settle) -> Result<Value> {
     });
     Ok(json!({
         "edit": edit, "moved": moved, "skipped": skipped,
-        "note": "Each part is lowered along -Y against the current scene, the other listed parts included. Preview, then apply; undo reverses it. A part driven by a control keeps the offset at other values.",
+        "note": "Crossing selections move together along -Y. Gap, support and point refer to the first contact of the group after settling its supports. Preview, then apply; undo reverses it. A part driven by a control keeps the offset at other values.",
     }))
 }
 
@@ -343,6 +459,89 @@ mod tests {
             target.extend(fields.clone());
         }
         part
+    }
+
+    #[test]
+    fn crossing_chain_shares_one_world_drop_and_undo_across_different_frames() {
+        let mut yard = project(json!([
+            block("floor", 2., 0.2, json!([0, 0, 0]), json!({})),
+            {"id":"frame","name":"Frame","scale":[1,2,1]},
+            block("left", 0.2, 0.1, json!([-0.15, 0.14, 0]), json!({"parent":"frame"})),
+            block("middle", 0.2, 0.1, json!([0, 0.26, 0]), json!({})),
+            block("right", 0.2, 0.1, json!([0.15, 0.24, 0]), json!({})),
+        ]));
+        let before = serde_json::to_value(yard.document()).unwrap();
+        let args = settle(&["left", "right", "middle"]);
+        let report = propose(&yard, &args).unwrap();
+        let moves = report["moved"].as_array().unwrap();
+        assert_eq!(moves.len(), 3, "{report}");
+        for m in moves {
+            assert_eq!(m["support"], "floor");
+            assert!((m["drop_m"].as_f64().unwrap() - 0.0395).abs() < 1e-6);
+        }
+        let edit: Edit = serde_json::from_value(report["edit"].clone()).unwrap();
+        edit.commit(&mut yard).unwrap();
+        for (id, y) in [("left", 0.2405), ("middle", 0.2205), ("right", 0.2005)] {
+            let actual = yard.document().world_transform(id).unwrap().w_axis.y;
+            assert!((actual - y).abs() < 1e-6, "{id} {actual}");
+        }
+        let again = propose(&yard, &args).unwrap();
+        assert_eq!(again["edit"], Value::Null);
+        yard.undo().unwrap();
+        assert_eq!(before, serde_json::to_value(yard.document()).unwrap());
+        let err = propose(&yard, &settle(&["left", "frame"])).unwrap_err();
+        assert_eq!(err.target.as_deref(), Some("frame"));
+    }
+
+    #[test]
+    fn a_fixed_crossing_stops_the_whole_selection_in_either_order() {
+        let yard = project(json!([
+            block("floor", 2., 0.2, json!([0, 0, 0]), json!({})),
+            block("wall", 0.2, 0.4, json!([-0.15, 0, 0]), json!({})),
+            block("a", 0.2, 0.1, json!([0, 0.27, 0]), json!({})),
+            block("b", 0.2, 0.1, json!([0.15, 0.25, 0]), json!({})),
+        ]));
+        for ids in [["a", "b"], ["b", "a"]] {
+            let result = propose(&yard, &settle(&ids)).unwrap();
+            assert_eq!(result["edit"], Value::Null);
+            for item in result["skipped"].as_array().unwrap() {
+                assert_eq!(item["reason"], "touching");
+                assert_eq!(item["support"], "wall");
+            }
+        }
+    }
+
+    #[test]
+    fn riders_follow_their_support_even_when_selected_first() {
+        let mut yard = project(json!([
+            block("floor", 2., 0.2, json!([0, 0, 0]), json!({})),
+            block("base", 0.5, 0.1, json!([0, 0.25, 0]), json!({})),
+            block("cap", 0.2, 0.1, json!([0, 0.36, 0]), json!({})),
+        ]));
+        let args = settle(&["cap", "base"]);
+        let report = propose(&yard, &args).unwrap();
+        let cap = &report["moved"][1];
+        assert_eq!(cap["support"], "base");
+        assert!((cap["drop_m"].as_f64().unwrap() - 0.059).abs() < 1e-6);
+        let edit: Edit = serde_json::from_value(report["edit"].clone()).unwrap();
+        edit.commit(&mut yard).unwrap();
+        assert_eq!(propose(&yard, &args).unwrap()["edit"], Value::Null);
+    }
+
+    #[test]
+    fn mutually_dependent_supports_stay_put() {
+        let yard = project(json!([
+            {"id":"a","name":"A"},
+            {"id":"b","name":"B"},
+            block("left_top", 0.1, 0.1, json!([-1, 0.15, 0]), json!({"parent":"a"})),
+            block("right_base", 0.1, 0.1, json!([1, 0, 0]), json!({"parent":"a"})),
+            block("right_top", 0.1, 0.1, json!([1, 0.15, 0]), json!({"parent":"b"})),
+            block("left_base", 0.1, 0.1, json!([-1, 0, 0]), json!({"parent":"b"})),
+        ]));
+        let result = propose(&yard, &settle(&["b", "a"])).unwrap();
+        assert_eq!(result["edit"], Value::Null);
+        assert_eq!(result["skipped"][0]["reason"], "interlocked");
+        assert_eq!(result["skipped"][1]["reason"], "interlocked");
     }
 
     fn settle(parts: &[&str]) -> Settle {

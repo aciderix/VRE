@@ -44,12 +44,7 @@ v=target/release/vre
 "$v" assembly examples/gate-v2.json '{"tolerance_m":0.02,"detail":"full"}'
 ```
 
-The analysis of the [gate revision](gate-v2.md) takes about one second on the test machine. Thirteen of the 852 mesh parts rest on the ground. The piers, towers, steps, arch, dial, meridian and their braces and bearings form one anchored component. 4,636 pairs pass the box test, and 1,943 of them meet. Of these, 1,833 cross, mostly where a carved detail is embedded in its stone. That is why crossings need declared intent before they can count as defects. The 77 floating parts form 63 groups:
-
-- 56 fallen leaves hover 2.5 mm to 3.4 cm above the treads and beds.
-- 21 vine leaves lie 2.3 mm to 5.9 cm from the nearest part.
-
-At a 20 mm tolerance eight parts remain: five clematis leaves and three fallen leaves.
+The analysis of the [gate revision](gate-v2.md) takes about one second on the test machine. Thirteen of the 852 mesh parts rest on the ground. The piers, towers, steps, arch, dial, meridian and their braces and bearings form one anchored component. 4,683 pairs pass the box test, and 1,999 of them meet. Of these, 1,833 cross, mostly where a carved detail is embedded in its stone. Six classifications remain undetermined. The 21 floating vine leaves form 17 groups at 2 mm. At 20 mm five clematis leaves remain isolated. These leaves need attachment to their stems. Gravity would take them away from the vines.
 
 ### Correct a floating part
 
@@ -79,9 +74,17 @@ The relic, guardian, automaton, plume and portal each form a single anchored com
 | `max_drop_m` | m, above 0 up to 1 | 0.1 | A part with nothing below within this distance stays. |
 | `clearance_m` | m, 0–0.01 | 0.0005 | Gap left above the support, a touch for `assembly` at its default tolerance. |
 
-Run `vre settle PROJECT SETTINGS`, `vre call PROJECT settle SETTINGS` or the MCP tool `settle`. The result holds an `edit` to preview and apply, and undo reverses it. `moved` gives each part's drop, its measured gap, its support and the contact point. `skipped` gives a reason: `touching` (the part already crosses the named part), `resting`, `no_support`, `no_mesh` or `repeated`. A declaration that builds several parts through `repeat` or `mirror` is skipped, because one offset cannot fit every copy. A position given as an expression or a `$key` gains the offset as an expression. A part driven by a control keeps the offset at the control's other values. An unknown ID fails with `not_found`, and a value out of range fails with `out_of_range`. In both cases `target` names the culprit.
+Run `vre settle PROJECT SETTINGS`, `vre call PROJECT settle SETTINGS` or the MCP tool `settle`. The result holds an `edit` to preview and apply. Undo reverses it. For example, on a copy of the gate before the correction, the following query selects two crossing leaves.
 
-On the gate, the 56 floating fallen leaves take two calls of 28. 36 leaves come down by 2.5 mm to 5.2 cm onto 22 different supports. The other 20 cross another floating leaf in pairs and are skipped as `touching`. Settling such pairs as one rigid group is not implemented yet. The proposal has not been applied to `examples/gate-v2.json` yet.
+```sh
+vre settle gate.vre '{"parts":["west_bed_leaf_35","west_bed_leaf_71"]}'
+```
+
+Select disjoint subtrees. When selected subtrees already cross, the tool merges them transitively into a rigid group and finds its first external support. All members share one world-space drop, converted to each parent's coordinates. Where one selection rests on another, the lower one settles first. The tool measures again above a moving support. Each entry in `moved` gives the declaration ID, drop, group gap, support and contact point after settling the support. A position given as an expression or a `$key` retains its control and gains a constant offset. Recheck contact after changing controls.
+
+`skipped` explains each unchanged declaration. A crossing with an unselected part blocks the whole group (`touching`). Other reasons are `resting`, `no_support`, `no_mesh`, `interlocked` (a cycle of supports or its dependants), and `repeated` (multiple copies cannot be moved independently). An unknown ID fails with `not_found`, an invalid distance with `out_of_range`, and duplicate or overlapping selections with `invalid_document`. Each error names the target. A shared budget of 40 million candidate triangle pairs includes rescans. Exhaustion returns `limit_exceeded` without a partial proposal.
+
+The gate had 56 floating fallen leaves, including ten crossing pairs. Two proposals (29 west, 27 east) lowered all 56 by 2.5–52.4 mm onto 23 supports. One leaf, `west_bed_leaf_50`, followed another moving leaf. Both proposals were previewed and applied on a project copy, then the resulting positions were transferred to [the editable source](../examples/gate-v2.json). A repeat pass proposes no moves. All 152 bed leaves have a path to ground at 2 mm. The measurement of the whole gate changes from 77 floating parts in 63 groups to 21 in 17 groups. Weighted reference loss remains 0.4091 rounded to four places.
 
 ## Limits
 

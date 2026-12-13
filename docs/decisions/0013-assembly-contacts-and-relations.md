@@ -4,9 +4,9 @@ Accepted for the workshop prototype. Part 1 is implemented. Covers step 5 of the
 
 ## Context
 
-The examples place parts by coordinates. Nothing records that a foot stands on a step, that a chain end is embedded in a bearing or that a leaf lies on a tread. `clearance` measures one named pair, and `inspect` reports overlapping bounding boxes. A repair pass checks up to four contacts named by its author. No tool looks at the whole assembly, so a floating part can pass every image comparison. The gate's banner hems, 17.8 mm from their cloth, are an example.
+The examples place parts by coordinates. Nothing records that a foot stands on a step, that a chain end is embedded in a bearing or that a leaf lies on a tread. `clearance` measures one named pair, and `inspect` reports overlapping bounding boxes. A repair pass checks up to four contacts named by its author. Before this decision no tool looked at the whole assembly, so a floating part can pass every image comparison. The gate's banner hems, 17.8 mm from their cloth, are an example.
 
-Contact alone does not show intent. On the gate, 1,827 pairs of parts cross, mostly carved details embedded in their stones. The sanctuary's falling leaves and water drops float on purpose.
+Contact alone does not show intent. On the gate, 1,833 pairs of parts cross, mostly carved details embedded in their stones. The sanctuary's falling leaves and water drops float on purpose.
 
 ## Decision
 
@@ -20,14 +20,18 @@ Contact alone does not show intent. On the gate, 1,827 pairs of parts cross, mos
    Relations expand with `repeat` and `mirror`. A target inside the same expanded subtree takes the instance's suffix and renames. Any other target stays as written. `assembly` then compares declared and measured contacts. A declared relation that does not hold is a finding, and so are an undeclared crossing and an undeclared floating part. Each finding names the IDs of the parts involved.
 3. **Roles and provenance.** *Later.* A node may carry a free-form semantic `role`, such as `pier`, `keystone` or `hinge`, rather than a value from a closed list. It may also carry a provenance class from the [reconstruction model](../reconstruction.md#9-evidence-and-uncertainty-model): observed, inferred, completed, designed or imported. Inspection and review then group findings by role.
 
+## Correction by gravity
+
+Implemented in [`settle`](../assembly.md#lower-floating-parts-onto-their-support). Propose a reversible downward translation per selected subtree. Crossing selections form rigid groups, and a support settles before its dependants. Use the first surface below under the current geometry. Support cycles stay in place. Declared joint intent and stability remain separate questions.
+
 ## Consequences
 
-The measured graph found 79 floating parts on the gate revision, both banner hems among them. The hems now lie on their cloth. It finds 62 on the sanctuary, of which 40 float on purpose: falling leaves, drops and pollen. Until relations are declared, intended and accidental cases look alike, and the report says so.
+The measured graph found 79 floating parts on the gate revision, both banner hems among them. The hems now lie on their cloth. After settling the 56 fallen leaves, 21 vine leaves remain isolated. The same analysis finds 62 on the sanctuary, of which 40 float on purpose: falling leaves, drops and pollen. Until relations are declared, intended and accidental cases look alike, and the report says so.
 
 Measuring the gate's 852 parts and 223,392 triangles takes about one second. Budgets bound the worst case. A pair beyond them is reported as undetermined, never dropped. A part wholly inside another has no contact and is reported as floating until containment is tested. A single tolerance applies to the whole assembly. Declared relations will carry their own.
 
 ## Not decided here
 
 - Physical stability: the centre of mass over the support polygon, load paths and joint strength.
-- Settling a part onto its declared support. That would be an edit proposal, previewed like any other.
+- Restricting a drop to a particular declared support or redirecting it toward an attachment point.
 - Symmetry relations that must survive an edit. A `mirror` already keeps generated twins symmetric.
