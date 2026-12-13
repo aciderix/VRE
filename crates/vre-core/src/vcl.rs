@@ -64,8 +64,8 @@ pub struct Derived {
 
 /// Newest VCL version this build reads. Version 2 adds expressions and
 /// derived quantities, version 3 repetition, mirroring and the `count`
-/// unit. Every older document is valid in a newer version.
-pub const VCL_VERSION: u32 = 3;
+/// unit, and version 4 declared relations. Every older document is valid in a newer version.
+pub const VCL_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -106,6 +106,16 @@ pub struct Node {
     /// their IDs, such as `west_pier` to `east_pier`. Version 3.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mirror: Option<Mirror>,
+    /// VCL 4 semantic role, shared by generated copies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 1, max = 80))]
+    pub role: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provenance: Option<crate::PartProvenance>,
+    /// VCL 4 mesh joints. Targets follow shared repetitions and mirrors.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(length(max = 16))]
+    pub relations: Vec<crate::Relation>,
 }
 
 fn zero() -> [Value; 3] {
@@ -454,7 +464,13 @@ impl Document {
 
     /// The first version that holds every feature the document uses.
     pub fn required_version(&self) -> u32 {
-        if self.uses_version_3() {
+        if self
+            .parts
+            .iter()
+            .any(|n| !n.relations.is_empty() || n.role.is_some() || n.provenance.is_some())
+        {
+            4
+        } else if self.uses_version_3() {
             3
         } else if self.uses_version_2() {
             2
@@ -596,13 +612,15 @@ impl Document {
         }
         let required = self.required_version();
         if self.version < required {
-            let feature = if required == 3 {
+            let feature = if required == 4 {
+                "relations, roles and part provenance need VCL version 4"
+            } else if required == 3 {
                 "repetition, mirroring and counted controls need VCL version 3"
             } else {
                 "expressions and derived quantities need VCL version 2"
             };
             return Err(Error::document(feature).with_hint(format!(
-                "add {{\"op\":\"upgrade\",\"version\":{VCL_VERSION}}} to the edit, or set \"version\": {VCL_VERSION}"
+                "add {{\"op\":\"upgrade\",\"version\":{required}}} to the edit, or set \"version\": {required}"
             )));
         }
         for (key, parameter) in &self.parameters {
@@ -672,6 +690,7 @@ impl Document {
         let mut ids = BTreeSet::new();
         for n in &self.parts {
             identifier(&n.id)?;
+            n.validate_intent()?;
             if !ids.insert(&n.id) || n.id == self.id {
                 return Err(Error::document(format!("duplicate id {}", n.id)).with_target(&n.id));
             }
@@ -751,6 +770,9 @@ impl Document {
                 worlds.insert(&instance.id, world);
                 parts.push(Part {
                     id: instance.id.clone(),
+                    relations: instance.relations.clone(),
+                    role: node.role.clone(),
+                    provenance: node.provenance.clone(),
                     name: instance.name.clone(),
                     parent: instance.parent.clone(),
                     mesh,

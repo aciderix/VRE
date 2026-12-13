@@ -18,6 +18,10 @@ The earlier gate left too little space between the piers. The wing lanterns were
 
 The [editability report](editability.md) finds 24 active controls, ten derived quantities and 802 of 852 mesh parts driven. The assembly contains 223,392 triangles. No part holds explicit triangles: they occupied 28.5% of the first study's compact source and 0.83% of the VCL 2 revision's. Identical shapes make up 1.06% of the mesh parts, down from 4.46%. Reused leaf meshes still account for many parts. The technical tests also exercise both endpoints of every control separately. Some combinations can fail a derived constraint or create interference.
 
+## Assembly checks
+
+[The VCL 4 source](../examples/gate-v2.json) keeps the VCL 3 geometry, materials and controls. It adds 24 resolved requirements across two hems, two braces, two meridian bearing connections, six foot-to-plate joints and two step seats. All pass at the default settings. A [preview experiment](assembly.md#example-the-gate) lifts the hem template away from its supports and finds all eight broken links. The 21 disconnected vine leaves still need stem attachments.
+
 ## How it is built
 
 The revision declares 657 nodes. Mirroring and repetition expand them into 878 scene parts, 852 of them with a mesh.

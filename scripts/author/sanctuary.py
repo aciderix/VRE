@@ -9,7 +9,7 @@ rng = Random(311)
 uniform, choice = rng.uniform, rng.choice
 
 doc = {
-    "version": 1,
+    "version": 4,
     "id": "sanctuary",
     "name": "Abandoned Sanctuary — The Drowned Sun",
     "brief": "A forgotten solar shrine on a flooded basalt terrace. The east drum has fallen, the west lantern is tilting and the bell has lost its tongue. Keep the solar eye visible through the broken court. A wild maple is slowly overtaking the eaves.",
@@ -76,7 +76,7 @@ for key, hexvalue in {
     doc["materials"][key] = mat
 
 
-def part(id, name, parent=None, pos=None, shape=None, mat=None, rot=None, scale=None):
+def part(id, name, parent=None, pos=None, shape=None, mat=None, rot=None, scale=None, *, free_role=None):
     n = {"id": id, "name": name}
     for k, v in {
         "parent": parent,
@@ -88,6 +88,10 @@ def part(id, name, parent=None, pos=None, shape=None, mat=None, rot=None, scale=
     }.items():
         if v:
             n[k] = v
+    if free_role:
+        n["role"] = free_role
+        n["provenance"] = {"kind": "designed", "evidence": "scripts/author/sanctuary.py"}
+        n["relations"] = [{"kind": "free"}]
     doc["parts"].append(n)
     return id
 
@@ -949,6 +953,7 @@ for i in range(21):
         choice(["redleaf", "scarlet", "orange"]),
         [uniform(-30, 36), uniform(-56, 43), uniform(0, 359)],
         [f] * 3,
+        free_role="falling leaf",
     )
 
 # Drooping roots and leaves catching on the frame
@@ -1420,6 +1425,7 @@ for i, (angle, w, drop) in enumerate(
                 stone(0.021, 0.071, 6),
                 "foam",
                 [-90, 0, 0],
+                free_role="water drop",
             )
 # Lotus rosettes sit above a concentric ripple at the dynamic waterline.
 rec(
@@ -2193,6 +2199,7 @@ for j, (x, z) in enumerate([(1.9, -2.81), (-1.3, -2.964), (-0.78, -3.324)]):
         stone(0.056, 0.067, 7),
         "honey",
         [-90, 0, 0],
+        free_role="pollen",
     )
 
 

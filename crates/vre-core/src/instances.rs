@@ -157,6 +157,8 @@ pub struct Instance<'a> {
     pub parent: Option<String>,
     /// The declared node it was generated from.
     pub node: &'a Node,
+    /// Targets resolved against the shared generator frames.
+    pub relations: Vec<crate::Relation>,
     /// Index variables in scope, outermost first.
     pub locals: Vec<(&'a str, f32)>,
     /// Material after any rotation of the repetition.
@@ -182,13 +184,14 @@ impl Instance<'_> {
 
 #[derive(Clone, Default)]
 struct Scope<'a> {
-    suffix: String,
+    repeats: Vec<(&'a str, usize)>,
     locals: Vec<(&'a str, f32)>,
-    renames: Vec<&'a Rename>,
+    renames: Vec<(&'a str, &'a Rename)>,
 }
 
 struct Expander<'a, 'v> {
     doc: &'a Document,
+    parents: BTreeMap<&'a str, Option<&'a str>>,
     values: &'v Parameters,
     children: BTreeMap<&'a str, Vec<&'a Node>>,
     out: Vec<Instance<'a>>,
@@ -365,7 +368,7 @@ impl<'a, 'v> Expander<'a, 'v> {
         }
         let mut original = scope.clone();
         let mut twin = scope.clone();
-        twin.renames.push(&mirror.rename);
+        twin.renames.push((&node.id, &mirror.rename));
         if let Some(side) = &mirror.side {
             self.check_local(side, scope, &node.id)?;
             original.locals.push((side.as_str(), 1.0));
@@ -425,7 +428,7 @@ impl<'a, 'v> Expander<'a, 'v> {
                 Some(repeat.materials[k % repeat.materials.len()].as_str())
             };
             let mut inner = scope.clone();
-            inner.suffix = format!("{}_{k}", scope.suffix);
+            inner.repeats.push((&node.id, k));
             inner.locals.push((name, k as f32));
             self.emit(node, parent, &inner, placed, material)?;
         }
@@ -440,10 +443,11 @@ impl<'a, 'v> Expander<'a, 'v> {
         pre: Mat4,
         material: Option<&'a str>,
     ) -> Result<()> {
-        let mut id = format!("{}{}", node.id, scope.suffix);
+        let suffix: String = scope.repeats.iter().map(|(_, k)| format!("_{k}")).collect();
+        let mut id = format!("{}{suffix}", node.id);
         // Generated parts are told apart by name too: `Voussoir 3`.
-        let mut name = format!("{}{}", node.name, scope.suffix.replace('_', " "));
-        for rename in &scope.renames {
+        let mut name = format!("{}{}", node.name, suffix.replace('_', " "));
+        for (_, rename) in &scope.renames {
             if !id.contains(&rename.from) {
                 return Err(Error::document(format!(
                     "the mirrored ID {id} does not contain `{}`; every ID in a mirrored subtree must",
@@ -462,7 +466,34 @@ impl<'a, 'v> Expander<'a, 'v> {
             ))
             .with_target(&node.id));
         }
+        let mut relations = node.relations.clone();
+        for relation in &mut relations {
+            relation.resolve(|target| {
+                // A literal generated ID is already absolute. For a template
+                // apply only frames whose subtree contains both endpoints.
+                let mut ancestors = BTreeSet::new();
+                let mut current = target;
+                while let Some(parent) = self.parents.get(current) {
+                    ancestors.insert(current);
+                    let Some(parent) = parent else { break };
+                    current = parent;
+                }
+                let mut resolved = target.to_owned();
+                for (root, k) in &scope.repeats {
+                    if ancestors.contains(root) {
+                        resolved.push_str(&format!("_{k}"));
+                    }
+                }
+                for (root, rename) in &scope.renames {
+                    if ancestors.contains(root) {
+                        resolved = resolved.replacen(&rename.from, &rename.to, 1);
+                    }
+                }
+                resolved
+            });
+        }
         self.out.push(Instance {
+            relations,
             id: id.clone(),
             name,
             parent: parent.map(str::to_owned),
@@ -535,6 +566,11 @@ impl Document {
         }
         let mut expander = Expander {
             doc: self,
+            parents: self
+                .parts
+                .iter()
+                .map(|n| (n.id.as_str(), n.parent.as_deref()))
+                .collect(),
             values,
             children,
             out: Vec::new(),
@@ -568,6 +604,31 @@ impl Document {
             if !seen.insert(instance.id.as_str()) || instance.id == self.id {
                 return Err(Error::document(format!("duplicate id {}", instance.id))
                     .with_target(&instance.id));
+            }
+        }
+        let meshes: BTreeMap<_, _> = expander
+            .out
+            .iter()
+            .map(|part| (part.id.as_str(), part.node.shape.is_some()))
+            .collect();
+        for part in &expander.out {
+            let mut targets = BTreeSet::new();
+            for target in part.relations.iter().filter_map(crate::Relation::target) {
+                if target == part.id || !targets.insert(target) {
+                    return Err(Error::document("self or duplicate expanded relation")
+                        .with_target(&part.id));
+                }
+                match meshes.get(target) {
+                    Some(true) => {}
+                    Some(false) => {
+                        return Err(
+                            Error::document("relation target must have a mesh").with_target(target)
+                        );
+                    }
+                    None => {
+                        return Err(Error::not_found("relation target", target).context(&part.id));
+                    }
+                }
             }
         }
         Ok(expander.out)

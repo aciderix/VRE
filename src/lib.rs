@@ -19,6 +19,7 @@ pub mod repair;
 pub mod review;
 pub mod settle;
 pub mod tools;
+mod vertical;
 
 pub fn relic() -> Result<vre_core::Project> {
     vre_core::Project::new(
@@ -99,11 +100,12 @@ pub fn schemas() -> Value {
         "vcl":schemars::schema_for!(vre_core::Document),
         "shape":schemars::schema_for!(vre_core::geometry::Shape),
         "repeat":schemars::schema_for!(vre_core::Repeat),
+        "relation":schemars::schema_for!(vre_core::Relation),
         "mirror":schemars::schema_for!(vre_core::Mirror),
         "edit":schemars::schema_for!(Edit),
         "camera":schemars::schema_for!(render::Camera),
         "clearance":schemars::schema_for!(clearance::Clearance),
-        "assembly":schemars::schema_for!(assembly::Query),
+        "assembly":schemars::schema_for!(assembly::Request),
         "settle":schemars::schema_for!(settle::Settle),
         "assessment":schemars::schema_for!(assessment::Assessment),
         "review":schemars::schema_for!(assessment::Record),

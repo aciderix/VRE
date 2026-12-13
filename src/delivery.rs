@@ -244,6 +244,15 @@ pub fn glb(scene: &Scene) -> Result<Vec<u8>> {
     let mut accessors = Vec::new();
     for (i, part) in scene.parts.iter().enumerate() {
         let mut node = json!({"name":part.name,"extras":{"vre_id":part.id}});
+        if let Some(role) = &part.role {
+            node["extras"]["vre_role"] = json!(role);
+        }
+        if let Some(origin) = &part.provenance {
+            node["extras"]["vre_provenance"] = json!(origin);
+        }
+        if !part.relations.is_empty() {
+            node["extras"]["vre_relations"] = json!(part.relations);
+        }
         if !layout.children[i].is_empty() {
             node["children"] = json!(layout.children[i]);
         }
@@ -305,6 +314,12 @@ pub fn glb(scene: &Scene) -> Result<Vec<u8>> {
     }
     let mut json = serde_json::to_vec(&document).map_err(|e| e.to_string())?;
     json.resize(json.len().next_multiple_of(4), b' ');
+    if json.len() > 2 * 1024 * 1024 {
+        return Err(
+            vre_core::Error::limit("GLB descriptor exceeds the 2 MiB import limit")
+                .with_target("nodes"),
+        );
+    }
     let total = u32::try_from(12 + 8 + json.len() + 8 + bin.len())
         .map_err(|_| "GLB exceeds 32-bit file size limit")?;
     let mut out = Vec::with_capacity(total as usize);

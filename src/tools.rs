@@ -414,9 +414,9 @@ pub fn catalog(export: bool) -> Vec<Tool> {
         ),
         tool!(
             "assembly",
-            crate::assembly::Query,
+            crate::assembly::Request,
             READ,
-            "Contact graph of the whole assembly: mesh parts whose surfaces touch or cross within a tolerance, the parts on the ground at the lowest point, and floating groups with no chain of contacts to it, each with its nearest gap. Measured geometry, not declared joints."
+            "Check VCL 4 relations against measured contacts. Report floating groups, intended free components, failed joints and undeclared crossings. Full detail includes every check."
         ),
         tool!(
             "settle",
@@ -653,7 +653,7 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                 }
                 "assess" => crate::assessment::assess(&project, &decode(args)?)?,
                 "clearance" => crate::clearance::measure(&project.scene()?, &decode(args)?)?,
-                "assembly" => crate::assembly::analyze(&project.scene()?, &decode(args)?)?,
+                "assembly" => decode::<crate::assembly::Request>(args)?.check(&project)?,
                 "settle" => crate::settle::propose(&project, &decode(args)?)?,
                 "register" => {
                     let Register {

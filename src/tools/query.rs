@@ -347,6 +347,27 @@ pub fn inspect(project: &Project, report: Value, query: &InspectQuery) -> Result
         "contacts_sample".into(),
         json!(contacts.iter().take(8).collect::<Vec<_>>()),
     );
+    // Aggregate the same topology signals by authored role. The per-part
+    // pages retain all IDs, evidence and resolved joints.
+    let mut roles = BTreeMap::new();
+    for p in &parts {
+        if let Some(role) = p["role"].as_str() {
+            let counts = roles.entry(role).or_insert((0usize, 0usize));
+            counts.0 += 1;
+            if ["boundary_edges", "winding_conflicts", "non_manifold_edges"]
+                .iter()
+                .any(|k| p["topology"][k].as_u64().unwrap_or(0) > 0)
+            {
+                counts.1 += 1;
+            }
+        }
+    }
+    out.insert("role_count".into(), json!(roles.len()));
+    out.insert(
+        "roles".into(),
+        json!(roles.iter().take(8).map(|(role,(parts,flags))|
+        json!({"role":role,"parts":parts,"topology_flags":flags})).collect::<Vec<_>>()),
+    );
     let mut issues: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
     for p in &parts {

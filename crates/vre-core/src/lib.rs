@@ -8,6 +8,8 @@ pub mod instances;
 mod modifiers;
 mod parameter;
 mod project;
+mod relations;
+pub use relations::{Origin, PartProvenance, Relation};
 pub mod review;
 mod storage;
 mod vcl;
@@ -82,6 +84,10 @@ pub struct Part {
     pub name: String,
     pub parent: Option<String>,
     pub mesh: Option<Mesh>,
+    /// VCL 4 relations with scene IDs after expansion.
+    pub relations: Vec<Relation>,
+    pub role: Option<String>,
+    pub provenance: Option<PartProvenance>,
     pub material: Material,
 }
 

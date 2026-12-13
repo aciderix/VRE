@@ -8,6 +8,9 @@ fn sample() -> Scene {
         brief: String::new(),
         parts: vec![
             Part {
+                relations: Vec::new(),
+                role: None,
+                provenance: None,
                 id: "group".into(),
                 name: "Group".into(),
                 parent: None,
@@ -15,6 +18,9 @@ fn sample() -> Scene {
                 material: Material::default(),
             },
             Part {
+                relations: Vec::new(),
+                role: None,
+                provenance: None,
                 id: "face".into(),
                 name: "Stone".into(),
                 parent: Some("group".into()),
@@ -269,4 +275,26 @@ fn finish_channels_are_bounded_on_both_entry_points() {
             assert!(doc.compile().is_err());
         }
     }
+}
+
+#[test]
+fn static_profile_preserves_vcl4_intent_and_revalidates_its_targets() {
+    let mut scene = sample();
+    let part = &mut scene.parts[1];
+    part.role = Some("bead".into());
+    part.provenance = Some(vre_core::PartProvenance {
+        kind: vre_core::Origin::Completed,
+        evidence: "Back reconstructed by symmetry".into(),
+    });
+    part.relations.push(vre_core::Relation::Free {});
+    let data = glb(&scene).unwrap();
+    let doc = import_glb(&data).unwrap();
+    assert_eq!(doc.version, 4);
+    let restored = doc.compile().unwrap();
+    assert_eq!(restored, scene);
+    assert_eq!(glb(&restored).unwrap(), data);
+    scene.parts[1].relations = vec![vre_core::Relation::InsetInto {
+        target: "missing".into(),
+    }];
+    assert!(import_glb(&glb(&scene).unwrap()).is_err());
 }

@@ -383,6 +383,7 @@ const CONTACT_BOXES: usize = 200_000;
 const CONTACT_TRIANGLES: usize = 100_000;
 
 enum Stop {
+    Support(DVec3),
     Crossing(DVec3),
     Exhausted,
 }
@@ -390,6 +391,8 @@ enum Stop {
 struct Search<'s> {
     faces: [&'s [Face]; 2],
     tolerance_squared: f64,
+    support: bool,
+    budget: usize,
     near: Option<DVec3>,
     boxes: usize,
     triangles: usize,
@@ -418,9 +421,19 @@ impl Search<'_> {
         }
         for f in &self.faces[0][a.range.clone()] {
             for g in &self.faces[1][b.range.clone()] {
-                self.triangles += 1;
-                if self.triangles > CONTACT_TRIANGLES {
+                if self.triangles >= self.budget {
                     return ControlFlow::Break(Stop::Exhausted);
+                }
+                self.triangles += 1;
+                if self.support {
+                    // Evaluate the vertical separation at a common XZ point.
+                    // A small horizontal gap alone cannot carry the part.
+                    if let Some((least, point, _)) = crate::vertical::gaps(&f.p, &g.p)
+                        && least * least <= self.tolerance_squared
+                    {
+                        return ControlFlow::Break(Stop::Support(point));
+                    }
+                    continue;
                 }
                 for (edges, plane) in [(f, g), (g, f)] {
                     for i in 0..3 {
@@ -445,15 +458,29 @@ impl Search<'_> {
 /// Classify how two surfaces meet within `tolerance` metres, and count the
 /// triangle pairs tested. Each pair is limited to 200,000 box pairs and
 /// 100,000 triangle pairs.
-pub(crate) fn contact(a: &Surface, b: &Surface, tolerance: f64) -> (Contact, usize) {
+pub(crate) fn contact(
+    a: &Surface,
+    b: &Surface,
+    tolerance: f64,
+    support: bool,
+    remaining: usize,
+) -> (Contact, usize) {
+    // A seat allows at most tolerance metres of vertical mismatch, even
+    // when an edge just pierces a face due to f32 rounding.
+    if support && (a.tree.lo.y - b.tree.hi.y).abs() > tolerance {
+        return (Contact::Clear, 0);
+    }
     let mut search = Search {
         faces: [&a.faces, &b.faces],
         tolerance_squared: tolerance * tolerance,
+        support,
+        budget: remaining.min(CONTACT_TRIANGLES),
         near: None,
         boxes: 0,
         triangles: 0,
     };
     let contact = match search.visit([&a.tree, &b.tree]) {
+        ControlFlow::Break(Stop::Support(point)) => Contact::Touch(point),
         ControlFlow::Break(Stop::Crossing(point)) => Contact::Crossing(point),
         ControlFlow::Break(Stop::Exhausted) => Contact::Undetermined(search.near),
         ControlFlow::Continue(()) => match search.near {
@@ -485,6 +512,9 @@ mod tests {
 
     fn sample(b: [[f32; 3]; 3]) -> Scene {
         let part = |id: &str, positions: [[f32; 3]; 3]| Part {
+            relations: Vec::new(),
+            role: None,
+            provenance: None,
             id: id.into(),
             name: id.into(),
             parent: None,

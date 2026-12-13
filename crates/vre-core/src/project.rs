@@ -87,8 +87,7 @@ pub enum Change {
     },
     /// Raise the document to a newer VCL version, at most the newest this
     /// build reads. Version 2 adds expressions and derived quantities,
-    /// version 3 repetition, mirroring and counted controls; nothing else
-    /// changes.
+    /// version 3 repetition, mirroring and counted controls, version 4 joint intent.
     Upgrade {
         version: u32,
     },

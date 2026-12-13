@@ -67,6 +67,15 @@ pub fn inspect(scene: &Scene) -> Value {
             "id":part.id, "name":part.name, "parent":part.parent,
             "bounds":layout.bounds[i].map(Bounds::report)
         });
+        if let Some(role) = &part.role {
+            summary["role"] = json!(role);
+        }
+        if let Some(origin) = &part.provenance {
+            summary["provenance"] = json!(origin);
+        }
+        if !part.relations.is_empty() {
+            summary["relations"] = json!(part.relations);
+        }
         if let (Some(mesh), Some(bounds)) = (&part.mesh, layout.bounds[i]) {
             vertices += mesh.positions.len();
             summary["vertices"] = json!(mesh.positions.len());

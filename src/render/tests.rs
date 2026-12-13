@@ -3,6 +3,9 @@ use vre_core::{Material, Mesh, Part};
 
 fn triangle(id: &str, z: f32) -> Part {
     Part {
+        relations: Vec::new(),
+        role: None,
+        provenance: None,
         id: id.into(),
         parent: None,
         name: id.into(),

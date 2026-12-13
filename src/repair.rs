@@ -165,7 +165,11 @@ pub fn run(project: &mut Project, spec: &Repair) -> Result<Value> {
     // Parts whose compiled geometry or material changed, appeared or vanished.
     let mut changed = BTreeSet::new();
     for part in &after.parts {
-        if !before.parts.iter().any(|p| p == part) {
+        if !before
+            .parts
+            .iter()
+            .any(|p| p.id == part.id && p.mesh == part.mesh && p.material == part.material)
+        {
             changed.insert(part.id.as_str());
         }
     }
@@ -232,7 +236,7 @@ pub fn run(project: &mut Project, spec: &Repair) -> Result<Value> {
             "distance_m": measured["distance_m"], "crossing": !measured["crossing"].is_null()}));
     }
 
-    let checks = vec![
+    let mut checks = vec![
         check(
             "protected",
             touched.is_empty(),
@@ -258,6 +262,19 @@ pub fn run(project: &mut Project, spec: &Repair) -> Result<Value> {
         ),
         check("contacts", contacts_ok, json!({"measured": contacts})),
     ];
+    if before
+        .parts
+        .iter()
+        .chain(&after.parts)
+        .any(|p| !p.relations.is_empty())
+    {
+        let issues = crate::assembly::regressions(&before, &after);
+        checks.push(check(
+            "relations",
+            issues.is_empty(),
+            json!({"examples":issues}),
+        ));
+    }
     let failed: Vec<String> = checks
         .iter()
         .filter(|c| c["passed"] == false)
@@ -537,5 +554,33 @@ mod tests {
         assert_ne!(*p.document(), accepted);
         p.revert(p.revision()).unwrap();
         assert_eq!(*p.document(), accepted);
+    }
+
+    #[test]
+    fn repair_cannot_detach_a_joint_or_discard_its_requirement() {
+        let mut doc = json!(project().document());
+        doc["version"] = json!(4);
+        doc["parts"][0]["relations"] = json!([{"kind":"attached_to","target":"cap"}]);
+        doc["parts"].as_array_mut().unwrap().push(json!({
+            "id":"cap","name":"Cap","position":[-0.5,0.5,0],
+            "shape":{"kind":"extrude","depth":0.2,"profile":[[-0.1,0],[0.1,0],[0.1,0.05],[-0.1,0.05]]}
+        }));
+        let mut p = Project::new(serde_json::from_value(doc).unwrap()).unwrap();
+        review(&mut p);
+        let mut spec = pass(&p, "post", 0.35);
+        let report = run(&mut p, &spec).unwrap();
+        assert_eq!(report["status"], "rejected", "{report}");
+        assert_eq!(p.passes()[0].failed, ["relations"]);
+        assert_eq!(p.revision(), 0);
+        let mut post = p.document().parts[0].clone();
+        post.relations.clear();
+        spec.edit.changes.push(vre_core::Change::Put {
+            part: Box::new(post),
+        });
+        let report = run(&mut p, &spec).unwrap();
+        assert_eq!(report["status"], "rejected", "{report}");
+        assert_eq!(p.passes()[1].failed, ["relations"]);
+        assert_eq!(p.revision(), 0);
+        assert!(p.undo().is_err());
     }
 }

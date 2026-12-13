@@ -111,7 +111,8 @@ Try a correction of one blocked cell of the latest review.
 | `visibility` | The target feature is no longer visible: in neither view, or for the whole object in one of them |
 | `effect` | No pixel changes owner and no changed part is visible in either view |
 | `topology` | A changed part gains open, non-manifold or inconsistently wound edges. Open edges are allowed on a double-sided material, which marks an intentional sheet. |
-| `contacts` | A declared contact is beyond its tolerance or has a witnessed crossing |
+| `contacts` | A contact requested by the caller is beyond its tolerance or has a witnessed crossing |
+| `relations` | When present, a [VCL 4 joint](assembly.md) was removed or changed, a new failure appeared, or a measurement is unresolved. Existing failures at the same endpoints can remain while a different defect is being fixed. The first eight affected endpoints are shown. |
 
 - **Effects.** When every check passes, the changes become one revision with a `repair` journal event. Otherwise nothing changes but the record of the attempt and its failed checks, also journaled. Both count against the budget.
 - **Result.** `pass`, `status` (`applied` or `rejected`), `review`, `feature`, `criterion`, `revision`, the `changed` part IDs (the first 32, with `changed_total`), every check with its evidence, per-view `changed_pixels` and `target_pixels` before and after, the `budget` and a `next` step.
@@ -125,6 +126,8 @@ Restore the accepted review's document as a new revision. Takes the current `rev
 ### assess
 
 `assess` still checks a critique without storing it, and accepts an uncommitted `preview`. It now reads previous grades from the accepted review, adds `baseline` and `comparison` to its report, and marks each blocker `located` with the parts in its region. It does not require located critiques.
+
+When feature parts have semantic roles, `assess` and `review` return `shortfalls_by_role`. Each criterion below threshold contributes once to each distinct role in the feature. This grouping leaves feature grades and repair priority unchanged.
 
 ## Limits
 

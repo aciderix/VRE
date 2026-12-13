@@ -111,6 +111,7 @@ target/debug/vre set portal.vre span 2
 
 - Expressions accept numbers, names, `+ - * /`, parentheses and `min`, `max`, `abs`, `sqrt`, `clamp`, `floor`, `ceil`, `round`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `hypot`, `pow`, `lerp` and `pi()`. Angles are degrees. An expression holds at most 512 bytes. Names use letters, digits and underscores; `-` always subtracts.
 - Derived quantities are evaluated in dependency order. A cycle fails with the names involved. A derived quantity with a range acts as a constraint on the controls it reads. Recipe bodies see only their own parameters; pass document values as arguments.
+- To add [relations, roles and part provenance](assembly.md#declare-the-intended-joints), add `{"op":"upgrade","version":4}` to the edit on an older document. Inspect the result with `assembly` and its optional `preview` edit.
 - A version 1 document must add `{"op":"upgrade","version":2}` to the edit before using expressions or `derive`. Version 1 documents without them are unchanged. [ADR 0008](decisions/0008-vcl-expressions-and-derived-quantities.md) records the design.
 
 ### Read errors
@@ -142,7 +143,7 @@ Branch on `code`: `invalid_input`, `invalid_document`, `not_found`, `already_exi
 | `restore DIRECTORY NEW.vre` | Check the stored evidence and recover the project in a new file. |
 | `compare PROJECT REFERENCE.png SETTINGS.json [SHEET.png]` | [Compare a registered reference](refinement.md), test proposed changes and protect approved regions. |
 | `clearance PROJECT SETTINGS.json` | Measure the nearest surface points of two named mesh parts in metres. |
-| `assembly PROJECT [QUERY]` | [Check the whole assembly](assembly.md): parts that touch or cross, parts on the ground and floating groups with their nearest gap. |
+| `assembly PROJECT [QUERY]` | [Check contacts and VCL 4 relations](assembly.md) in the current scene or in an edit preview. |
 | `settle PROJECT SETTINGS` | [Propose lowering](assembly.md#lower-floating-parts-onto-their-support) up to 32 floating parts along −Y onto the first surface below, as an edit to preview and apply. |
 | `assess PROJECT ASSESSMENT.json` | Check an agent or artist's five-criterion critique in two views. |
 | `review PROJECT REVIEW.json` | [Store a located critique](review-loop.md) with the project and compare it with the accepted review. |

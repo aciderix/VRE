@@ -263,7 +263,7 @@ pub fn assess(project: &Project, spec: &Assessment) -> Result<Value> {
         &submission(spec, measured.views.clone(), measured.unseen.clone()),
         &document,
     )?;
-    let mut report = describe(&review, &measured, &regions);
+    let mut report = describe(&review, &measured, &regions, &scene);
     report["asset"] = json!(scene.id);
     report["preview"] = json!(spec.preview.is_some());
     report["baseline"] = json!(project.baseline().map(|b| json!({
@@ -277,12 +277,24 @@ fn describe(
     review: &Review,
     measured: &Measured,
     regions: &BTreeMap<(usize, Criterion), RegionParts>,
+    scene: &Scene,
 ) -> Value {
+    let roles: BTreeMap<_, _> = scene
+        .parts
+        .iter()
+        .filter_map(|p| p.role.as_ref().map(|role| (&p.id, role)))
+        .collect();
+    let mut by_role = BTreeMap::new();
     let mut rows = Vec::new();
     let mut blockers = measured.blockers.clone();
     let mut repairs = Vec::new();
     let mut pending = 0;
     for (i, feature) in review.features.iter().enumerate() {
+        let feature_roles: std::collections::BTreeSet<_> = feature
+            .parts
+            .iter()
+            .filter_map(|id| roles.get(id).copied())
+            .collect();
         let mut cells = Vec::new();
         for criterion in Criterion::ALL {
             let name = criterion.name();
@@ -316,6 +328,10 @@ fn describe(
                         item[key] = json!(text);
                     }
                 }
+                for role in &feature_roles {
+                    *by_role.entry(*role).or_insert(0usize) += 1;
+                }
+                item["roles"] = json!(feature_roles);
                 blockers.push(item.clone());
                 repairs.push((shortfall, item));
             }
@@ -323,13 +339,13 @@ fn describe(
                 "regressed":regressed,"status":if shortfall>0{"blocked"}else{"pass"}}));
         }
         rows.push(json!({"feature":feature.name,"parts":feature.parts,
-            "visible_pixels":measured.coverage[i],"criteria":cells}));
+            "roles":feature_roles,"visible_pixels":measured.coverage[i],"criteria":cells}));
     }
     // Stable: equal shortfalls keep feature and criterion order.
     repairs.sort_by_key(|(gap, _)| std::cmp::Reverse(*gap));
     json!({"status":review.status,"revision":review.revision,"reference_id":review.reference_id,
         "standard":review.standard,"views":measured.views,"features":rows,
-        "blockers":blockers,"unreviewed":pending,"first_repair":repairs.first().map(|(_,item)|item),
+        "shortfalls_by_role":by_role,"blockers":blockers,"unreviewed":pending,"first_repair":repairs.first().map(|(_,item)|item),
         "comparison":review.comparison,
         "scope":"Grades and observations supplied by the reviewer. VRE checks thresholds, regressions against the accepted review and visibility. This is not a physical or export certification."})
 }
@@ -361,7 +377,7 @@ pub fn record(project: &mut Project, spec: &Record) -> Result<Value> {
             ..submission(a, measured.views.clone(), measured.unseen.clone())
         })?
         .clone();
-    let full = describe(&review, &measured, &regions);
+    let full = describe(&review, &measured, &regions, &scene);
     Ok(json!({
         "review": review.number,
         "revision": review.revision,
@@ -369,6 +385,7 @@ pub fn record(project: &mut Project, spec: &Record) -> Result<Value> {
         "accepted": review.accepted,
         "comparison": review.comparison,
         "baseline": project.baseline().map(|b| json!({"review": b.review, "revision": b.revision})),
+        "shortfalls_by_role":full["shortfalls_by_role"],
         "blockers": full["blockers"].as_array().map_or(0, Vec::len),
         "unreviewed": full["unreviewed"],
         "first_repair": full["first_repair"],

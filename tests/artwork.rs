@@ -159,6 +159,20 @@ fn default_agent_responses_stay_small_on_the_largest_scene() {
         ),
     ] {
         let output = vre::tools::call(&host, name, args.clone()).unwrap();
+        if name == "assembly" && args.get("detail").is_none() {
+            let joints = &output.data["relations"];
+            assert_eq!(joints["declared"], 50);
+            assert_eq!(joints["met"], 40);
+            assert_eq!(joints["failed"], 10);
+            assert_eq!(output.data["floating"]["unexplained_parts"], 22);
+            assert!(
+                joints["by_role"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|row| row["role"] == "water drop" && row["failed"] == 6)
+            );
+        }
         let size = output.data.to_string().len();
         assert!(size < 16 * 1024, "{name} {args}: {size} bytes");
     }
@@ -438,6 +452,16 @@ fn gate_revision_preserves_support_and_reduces_mismatch_at_fixed_framing() {
     let scene = after.scene().unwrap();
     let query = serde_json::from_value(serde_json::json!({"detail":"full"})).unwrap();
     let assembly = vre::assembly::analyze(&scene, &query).unwrap();
+    let joints = &assembly["relations"];
+    assert_eq!(joints["declared"], 24);
+    assert_eq!(joints["met"], joints["declared"], "{}", joints["findings"]);
+    assert!(
+        joints["checks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["part"] == "east_hem" && c["relation"]["target"] == "east_sash")
+    );
     let leaves: Vec<_> = assembly["parts"]
         .as_array()
         .unwrap()
@@ -465,6 +489,7 @@ fn gate_revision_preserves_support_and_reduces_mismatch_at_fixed_framing() {
     let report = vre::assessment::record(&mut after.clone(), &review).unwrap();
     assert_eq!(report["status"], "needs_work");
     assert_eq!(report["unreviewed"], 0);
+    assert!(report["shortfalls_by_role"]["guardian"].as_u64().unwrap() > 0);
     for (a, b, relation) in [
         ("west_foot", "tread3_block_3", "near"),
         ("west_high_foot", "tread3_block_2", "near"),

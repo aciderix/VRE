@@ -30,7 +30,7 @@ async def exercise(session, export):
     hints = {t.name: t.annotations for t in listed}
     check(hints["summary"].readOnlyHint and not hints["apply"].readOnlyHint, "wrong tool hints")
     check(hints["apply"].destructiveHint, "apply must be marked destructive")
-    required = {"create", "inspect", "summary", "preview", "render", "pick",
+    required = {"assembly", "settle", "create", "inspect", "summary", "preview", "render", "pick",
                 "apply", "undo", "redo", "export_glb", "inlay", "register", "compare", "clearance", "assess",
                 "review", "reviews", "repair", "revert"}
     check(required <= tools, f"missing tools: {required - tools}")
@@ -63,7 +63,7 @@ async def exercise(session, export):
         return json.loads(block.text)
 
     schemas = await read("vre://schema")
-    check({"vcl", "shape", "edit", "inlay", "comparison", "clearance", "assessment"} <= schemas.keys(), "missing VCL schemas")
+    check({"relation", "assembly", "vcl", "shape", "edit", "inlay", "comparison", "clearance", "assessment"} <= schemas.keys(), "missing VCL schemas")
     source = json.loads((ROOT / "examples/relic.json").read_text(encoding="utf-8"))
     created = await call("create", source)
     await call("create", source, expect_error="already exists")
@@ -75,6 +75,13 @@ async def exercise(session, export):
     check(page["parts"]["items"][0]["id"] == "star", "part page missed the selection")
     star = await read("vre://part/star")
     check(star["id"] == "star", "part resource missed")
+
+    floating_star = {**star, "relations": [{"kind": "free"}]}
+    probe = {"revision": created["revision"], "label": "Check a hypothetical free star",
+             "changes": [{"op": "upgrade", "version": 4}, {"op": "put", "part": floating_star}]}
+    joints = await call("assembly", {"preview": probe})
+    check(joints["preview"] and joints["relations"]["failed"] == 1, "missing joint diagnostic")
+    check(await call("summary") == created, "assembly preview changed the project")
 
     record = json.loads((ROOT / "references/relic.json").read_text(encoding="utf-8"))
     data = (ROOT / "references/relic.png").read_bytes()

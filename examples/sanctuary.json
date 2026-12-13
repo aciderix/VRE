@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 4,
   "id": "sanctuary",
   "name": "Abandoned Sanctuary — The Drowned Sun",
   "brief": "A forgotten solar shrine on a flooded basalt terrace. The east drum has fallen, the west lantern is tilting and the bell has lost its tongue. Keep the solar eye visible through the broken court. A wild maple is slowly overtaking the eaves.",
@@ -3300,7 +3300,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "orange",
       "rotation": [23.9529,30.4648,59.029],
-      "scale": [0.1208,0.1208,0.1208]
+      "scale": [0.1208,0.1208,0.1208],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall1",
@@ -3310,7 +3313,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "scarlet",
       "rotation": [-28.7974,29.7166,318.3037],
-      "scale": [0.1148,0.1148,0.1148]
+      "scale": [0.1148,0.1148,0.1148],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall2",
@@ -3320,7 +3326,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "redleaf",
       "rotation": [-25.7126,-32.0026,355.4665],
-      "scale": [0.1494,0.1494,0.1494]
+      "scale": [0.1494,0.1494,0.1494],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall3",
@@ -3330,7 +3339,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "scarlet",
       "rotation": [-2.3134,31.7308,115.3042],
-      "scale": [0.1093,0.1093,0.1093]
+      "scale": [0.1093,0.1093,0.1093],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall4",
@@ -3340,7 +3352,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "orange",
       "rotation": [-27.8747,-55.5039,6.5282],
-      "scale": [0.0793,0.0793,0.0793]
+      "scale": [0.0793,0.0793,0.0793],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall5",
@@ -3350,7 +3365,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "orange",
       "rotation": [-23.6238,29.7805,264.6865],
-      "scale": [0.0852,0.0852,0.0852]
+      "scale": [0.0852,0.0852,0.0852],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall6",
@@ -3360,7 +3378,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "orange",
       "rotation": [-14.3046,-46.8238,141.8873],
-      "scale": [0.0768,0.0768,0.0768]
+      "scale": [0.0768,0.0768,0.0768],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall7",
@@ -3370,7 +3391,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "scarlet",
       "rotation": [-14.2651,-36.8642,314.5265],
-      "scale": [0.1457,0.1457,0.1457]
+      "scale": [0.1457,0.1457,0.1457],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall8",
@@ -3380,7 +3404,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "orange",
       "rotation": [-25.8157,-50.7817,28.6918],
-      "scale": [0.1059,0.1059,0.1059]
+      "scale": [0.1059,0.1059,0.1059],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall9",
@@ -3390,7 +3417,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "scarlet",
       "rotation": [-17.7916,24.4092,165.0245],
-      "scale": [0.1463,0.1463,0.1463]
+      "scale": [0.1463,0.1463,0.1463],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall10",
@@ -3400,7 +3430,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "redleaf",
       "rotation": [-8.8993,-18.2539,165.3687],
-      "scale": [0.1121,0.1121,0.1121]
+      "scale": [0.1121,0.1121,0.1121],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall11",
@@ -3410,7 +3443,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "scarlet",
       "rotation": [2.3238,30.7565,44.4887],
-      "scale": [0.1253,0.1253,0.1253]
+      "scale": [0.1253,0.1253,0.1253],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall12",
@@ -3420,7 +3456,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "orange",
       "rotation": [-23.0994,-18.638,178.4232],
-      "scale": [0.0878,0.0878,0.0878]
+      "scale": [0.0878,0.0878,0.0878],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall13",
@@ -3430,7 +3469,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "orange",
       "rotation": [19.9851,-11.6063,239.7186],
-      "scale": [0.0761,0.0761,0.0761]
+      "scale": [0.0761,0.0761,0.0761],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall14",
@@ -3440,7 +3482,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "scarlet",
       "rotation": [19.8396,9.607,75.9285],
-      "scale": [0.0893,0.0893,0.0893]
+      "scale": [0.0893,0.0893,0.0893],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall15",
@@ -3450,7 +3495,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "orange",
       "rotation": [-28.8152,19.1444,108.3739],
-      "scale": [0.1348,0.1348,0.1348]
+      "scale": [0.1348,0.1348,0.1348],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall16",
@@ -3460,7 +3508,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "scarlet",
       "rotation": [-21.5724,24.7218,111.846],
-      "scale": [0.0851,0.0851,0.0851]
+      "scale": [0.0851,0.0851,0.0851],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall17",
@@ -3470,7 +3521,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "scarlet",
       "rotation": [3.829,-14.3077,294.8184],
-      "scale": [0.0807,0.0807,0.0807]
+      "scale": [0.0807,0.0807,0.0807],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall18",
@@ -3480,7 +3534,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "redleaf",
       "rotation": [-16.0237,22.0236,307.0488],
-      "scale": [0.1123,0.1123,0.1123]
+      "scale": [0.1123,0.1123,0.1123],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall19",
@@ -3490,7 +3547,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "scarlet",
       "rotation": [-29.1467,14.6581,74.0606],
-      "scale": [0.1085,0.1085,0.1085]
+      "scale": [0.1085,0.1085,0.1085],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "fall20",
@@ -3500,7 +3560,10 @@
       "shape": {"recipe":"leaf","args":{}},
       "material": "redleaf",
       "rotation": [4.2525,9.0162,130.0966],
-      "scale": [0.1029,0.1029,0.1029]
+      "scale": [0.1029,0.1029,0.1029],
+      "role": "falling leaf",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "vine0",
@@ -5398,7 +5461,10 @@
       "position": [-0.4814,-1.4007,4.3985],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls0_rill1",
@@ -5428,7 +5494,10 @@
       "position": [-0.3871,-1.0979,4.4211],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls0_rill3",
@@ -5458,7 +5527,10 @@
       "position": [-0.1833,-1.2128,4.428],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls0_rill5",
@@ -5488,7 +5560,10 @@
       "position": [-0.1044,-1.5524,4.4222],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls0_rill7",
@@ -5518,7 +5593,10 @@
       "position": [0.0464,-1.4807,4.4207],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls0_rill9",
@@ -5548,7 +5626,10 @@
       "position": [0.1753,-1.4158,4.4195],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls0_rill11",
@@ -5578,7 +5659,10 @@
       "position": [0.3646,-1.6258,4.4023],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls0_rill13",
@@ -5608,7 +5692,10 @@
       "position": [0.4654,-1.3785,4.3945],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {"id":"falls1","name":"Overflow cascade","parent":"court","position":[0,"$tide",0],"rotation":[0,51,0]},
     {
@@ -5632,7 +5719,10 @@
       "position": [-0.3079,-0.8451,4.4109],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls1_rill1",
@@ -5662,7 +5752,10 @@
       "position": [-0.1864,-0.7535,4.408],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls1_rill3",
@@ -5692,7 +5785,10 @@
       "position": [-0.0852,-1.0513,4.4312],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls1_rill5",
@@ -5722,7 +5818,10 @@
       "position": [0.0813,-1.0495,4.4432],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls1_rill7",
@@ -5752,7 +5851,10 @@
       "position": [0.1624,-0.7286,4.4083],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls1_rill9",
@@ -5782,7 +5884,10 @@
       "position": [0.3141,-0.779,4.4261],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {"id":"falls2","name":"Overflow cascade","parent":"court","position":[0,"$tide",0],"rotation":[0,-76,0]},
     {
@@ -5806,7 +5911,10 @@
       "position": [-0.2756,-0.8022,4.4041],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls2_rill1",
@@ -5836,7 +5944,10 @@
       "position": [-0.1959,-0.9177,4.4299],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls2_rill3",
@@ -5866,7 +5977,10 @@
       "position": [-0.0276,-0.8122,4.4322],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls2_rill5",
@@ -5896,7 +6010,10 @@
       "position": [0.046,-0.6924,4.417],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls2_rill7",
@@ -5926,7 +6043,10 @@
       "position": [0.1138,-0.6412,4.4091],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls2_rill9",
@@ -5956,7 +6076,10 @@
       "position": [0.2451,-0.881,4.4377],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {"id":"falls3","name":"Overflow cascade","parent":"court","position":[0,"$tide",0],"rotation":[0,132,0]},
     {
@@ -5980,7 +6103,10 @@
       "position": [-0.4686,-1.0909,4.4011],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls3_rill1",
@@ -6010,7 +6136,10 @@
       "position": [-0.2781,-1.3245,4.4044],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls3_rill3",
@@ -6040,7 +6169,10 @@
       "position": [-0.0914,-1.06,4.4405],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls3_rill5",
@@ -6070,7 +6202,10 @@
       "position": [0.1117,-1.3631,4.4358],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls3_rill7",
@@ -6100,7 +6235,10 @@
       "position": [0.2477,-1.0641,4.4284],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "falls3_rill9",
@@ -6130,7 +6268,10 @@
       "position": [0.4795,-0.978,4.3874],
       "shape": {"kind":"gem","radius":0.021,"depth":0.071,"sides":6},
       "material": "foam",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "water drop",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {
       "id": "bloom0_0",
@@ -8448,7 +8589,10 @@
       "position": [0,0.134,0],
       "shape": {"kind":"gem","radius":0.056,"depth":0.067,"sides":7},
       "material": "honey",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "pollen",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {"id":"bay1","name":"Back pond","parent":"court","position":[-1.3,"$tide",-2.964]},
     {
@@ -8476,7 +8620,10 @@
       "position": [0,0.134,0],
       "shape": {"kind":"gem","radius":0.056,"depth":0.067,"sides":7},
       "material": "honey",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "pollen",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     },
     {"id":"bay2","name":"Back pond","parent":"court","position":[-0.78,"$tide",-3.324]},
     {
@@ -8504,7 +8651,10 @@
       "position": [0,0.134,0],
       "shape": {"kind":"gem","radius":0.056,"depth":0.067,"sides":7},
       "material": "honey",
-      "rotation": [-90,0,0]
+      "rotation": [-90,0,0],
+      "role": "pollen",
+      "provenance": {"kind":"designed","evidence":"scripts/author/sanctuary.py"},
+      "relations": [{"kind":"free"}]
     }
   ]
 }

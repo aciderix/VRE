@@ -32,6 +32,10 @@ struct Named {
 #[derive(Deserialize)]
 struct Identity {
     vre_id: String,
+    #[serde(default)]
+    vre_relations: Vec<vre_core::Relation>,
+    vre_role: Option<String>,
+    vre_provenance: Option<vre_core::PartProvenance>,
 }
 
 #[derive(Deserialize)]
@@ -107,6 +111,9 @@ impl Descriptor {
         let mut parts = Vec::new();
         for (node, parent) in self.nodes.into_iter().zip(parents) {
             let mut part = Part {
+                relations: node.extras.vre_relations,
+                role: node.extras.vre_role,
+                provenance: node.extras.vre_provenance,
                 id: node.extras.vre_id,
                 name: node.name,
                 parent,
@@ -183,7 +190,8 @@ pub fn import_glb(bytes: &[u8]) -> Result<Document> {
         parts: Vec::new(),
     };
     for part in scene.parts {
-        let mut node = json!({"id":part.id,"name":part.name,"parent":part.parent});
+        let mut node = json!({"id":part.id,"name":part.name,"parent":part.parent,
+            "role":part.role, "provenance":part.provenance, "relations":part.relations});
         if let Some(mesh) = part.mesh {
             let key = document
                 .materials
@@ -203,6 +211,7 @@ pub fn import_glb(bytes: &[u8]) -> Result<Document> {
             .parts
             .push(serde_json::from_value(node).map_err(|e| e.to_string())?);
     }
+    document.version = document.required_version();
     document.compile()?;
     Ok(document)
 }
