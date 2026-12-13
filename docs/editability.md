@@ -21,7 +21,7 @@ The MCP tool `editability` takes the same arguments, and `vre call PROJECT edita
 | `raw` | Parts whose geometry includes explicit triangles: `surface` shapes, directly, nested in a repetition or inside a called recipe. `bytes` counts their JSON once per definition. |
 | `controls` | The number of controls, how many declare unit, range and purpose, `unused` controls that no part refers to, and, with `probe`, `inert` controls that change no part. `mesh_parts_driven` gives the mesh parts each control can move or reshape. |
 | `driven` | Mesh parts that at least one control reaches, and their share of the triangles. A part depends on a control when its position, rotation, scale, shape, recipe arguments or modifiers name it, directly or through [derived quantities](quickstart.md#compute-from-other-controls), or when the transform of an ancestor does. |
-| `repetition` | Recipe calls, `radial` shapes, `path_arrays` and `array` modifiers, and `duplicated_parts`: parts whose literal shape repeats another part's verbatim, with up to five example groups. |
+| `repetition` | Recipe calls, `radial` shapes, `path_arrays` and `array` modifiers, nodes that `repeat` or `mirror` and the parts they generate, and `duplicated_parts`: parts whose literal shape repeats another part's verbatim, with up to five example groups. |
 | `bytes_per_triangle` | Compact source bytes per generated triangle. |
 | `budget`, `failed` | Each check against its limit, and the names of the checks that fail. |
 
@@ -53,6 +53,8 @@ Measured on 12 December 2026 with `probe`. Every control of every example change
 The automaton passes the driven check because two controls rotate whole subassemblies: `spread` reaches 178 mesh parts through the wings and `tilt` 112 through the head. The gate's 417 raw parts come from recipes whose bodies are explicit triangles; 635 recipe calls reuse them.
 
 The [gate revision](gate-v2.md) passes all five checks with 852 mesh parts, 23 active controls, 0.83% raw data, 94.1% driven parts, 4.46% duplicated parts and 1.21 compact bytes per triangle. The six path arrays replace explicit ornament data and add links to the two chains. Shared leaf and dial recipes retain explicit triangles. Their bytes count once per definition. Transform inheritance accounts for much of the high driven share.
+
+The [VCL 3 rebuild](observatory.md) passes all five checks with 807 mesh parts generated from 175 declarations: 0% raw data, 0% duplicated shapes, 17 controls and 0.38 compact bytes per triangle. Every mesh part is driven, mostly because `span`, `courses` and `step_rise` move whole assemblies. `parts` reports `declared` nodes separately from the `total` scene parts.
 
 The small [portal](../examples/portal.json) passes every check. Its five controls and three derived quantities reach all four mesh parts, and one recipe builds both piers and the lintel.
 

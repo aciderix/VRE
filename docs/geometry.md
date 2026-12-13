@@ -33,7 +33,7 @@ Use the `kind` discriminator in each shape. Run `vre schema` for JSON types. Flo
 | `profile_sweep` | XY `profile`, XYZ `path`, direction `up`, optional `subdivisions` and `closed` | Carries an oriented polygon along a path. Caps open paths. Subdivisions per span range from 1 (default) to 64. |
 | `extrude` | XY `profile`, positive `depth` | Caps a simple polygon and extends it along +Z from 0 to depth. |
 | `lathe` | `profile` of [radius, z], `segments` from 3 to 1024 | Revolves the profile around Z. Radii must be nonnegative. For poles, put exactly one complete edge on the axis. |
-| `sweep` | XYZ `path`, positive `radius`, optional `end_radius`, `segments`, `subdivisions`, `closed` | Round tube with 3–128 sides (default 8) and 1–64 subdivisions per span (default 1). Higher subdivisions use Catmull–Rom interpolation. Open paths taper by arc length and have caps. Closed paths have constant radius. |
+| `sweep` | XYZ `path` or an [arc](#repeat-and-mirror-parts), positive `radius`, optional `end_radius`, `segments`, `subdivisions`, `closed` | Round tube with 3–128 sides (default 8) and 1–64 subdivisions per span (default 1). Higher subdivisions use Catmull–Rom interpolation. Open paths taper by arc length and have caps. Closed paths have constant radius. |
 | `gem` | Positive `radius` and `depth`, optional `sides` from 3 to 128 (default 8) | Faceted stone with its girdle at the origin and table facing +Z. |
 | `rosette` | `petals` from 2 to 64, `radius`, `amplitude`, `wire_radius`, optional `lift` | Closed periodic wire with sinusoidal Z motion. Radius must exceed the absolute amplitude plus wire radius. |
 | `path_array` | Nested `motif`, integer `count` from 1 to 128, XYZ `path`, direction `up`, optional `subdivisions` and `closed` | Places rigid copies at the centres of equal-length intervals on the sampled path. |
@@ -150,6 +150,43 @@ Supply 2–2,048 local points in metres, or at least three for `closed: true`. T
 Local X follows the interpolated tangent frame. Local Z initially follows the component of `up` perpendicular to the first tangent. Parallel transport limits roll on bends. A closed loop spreads the residual rotation around the path. Coincident controls, reversals without a tangent and an invalid initial up direction fail validation. A combined `radial` and `path_array` hierarchy has at most two repetition levels. Normal vertex and triangle limits apply to the expanded mesh.
 
 Each array has its owning part's ID and material. Copies keep separate shells. No welding or collision resolution occurs. Use the usual preview and undo flow for an edit. See the [gate](../examples/gate-v2.json) parts `rivets` and `chain_links_0`.
+
+## Repeat and mirror parts
+
+`radial`, `array` and `path_array` copy geometry inside one part. In VCL version 3 a node can instead `repeat` itself and its subtree as separate parts, each with a stable ID that tools can pick, review or protect, and `mirror` itself into a reflected twin. Declare `"version": 3`, or add `{"op":"upgrade","version":3}` to an edit. [ADR 0012](decisions/0012-vcl-repetition-and-symmetry.md) records the design.
+
+This document builds a mirrored pair of posts and an arch of stones whose number is a control:
+
+```json
+{
+  "version": 3, "id": "arcade", "name": "Arcade", "brief": "",
+  "parameters": {
+    "stones": {"value": 9, "unit": "count", "min": 5, "max": 15, "description": "Stones in the arch."}
+  },
+  "parts": [
+    {"id": "west_post", "name": "West post", "position": [-1.2, 0, 0],
+     "shape": {"kind": "extrude", "depth": 0.3, "profile": [[-0.15,0],[0.15,0],[0.15,1.5],[-0.15,1.5]]},
+     "mirror": {"axis": "x", "rename": {"from": "west", "to": "east"}}},
+    {"id": "crown", "name": "Crown", "position": [0, 1.5, 0]},
+    {"id": "stone", "name": "Stone", "parent": "crown",
+     "shape": {"kind": "bevel", "depth": 0.3, "width": 0.02, "profile": [[-0.12,0],[0.12,0],[0.16,0.3],[-0.16,0.3]]},
+     "scale": ["=1 + 0.02 * i", 1, 1],
+     "repeat": {"count": "$stones", "along": {"kind": "arc", "radius": 1.05, "start": 0, "end": 180}}},
+    {"id": "trim", "name": "Trim", "parent": "crown",
+     "shape": {"kind": "sweep", "radius": 0.02, "path": {"arc": {"radius": 1.4, "start": 0, "end": 180, "center": [0, 0, 0.32]}}}}
+  ]
+}
+```
+
+The scene holds `west_post`, `east_post`, `crown`, `stone_0` to `stone_8` and `trim`. Set `stones` to 13 and four stones appear.
+
+- **`repeat`** takes `count`, a whole number from 0 to 256: a literal, `"$key"` or an `"=expression"`. `index` names the index variable, `i` by default, from 0; the node and its descendants can read it, and it cannot reuse a control, derived or enclosing index name. Instance `k` of `stone` is `stone_k`, and descendants carry the same suffix. Nested repetitions add one suffix each. `materials` lists material IDs taken in turn by the instances.
+- **`along`** places instance frames on a curve in the parent frame. A `line` takes `from` and `to`; an `arc` takes `radius`, `start` and `end` in degrees counterclockwise from +X in the XY plane, and an optional `center`; a `path` takes 2 to 256 points and is measured by arc length. `spacing` is `cells` (default), centred in equal intervals, or `ends`, from the first end to the last. With `orient` (default true) an arc frame points local Y away from the centre with local Z on +Z, so an upright stone stands on the arc; a line or path frame points local X along the curve and local Z toward `normal`, default +Z. The node's own position, rotation and scale apply in that frame.
+- **`mirror`** reflects the node and its subtree across the parent's plane perpendicular to `axis`, default `x`. `rename` replaces `from` with `to` once in every ID of the twin subtree, which must all contain it, and in names where it appears, also capitalized. Windings are restored, and the twin follows every control the original reads.
+- **Arc paths.** A `sweep` or `profile_sweep` accepts `"path": {"arc": {...}}` with `radius`, or `radii` `[rx, ry]` for an ellipse, `start` and `end` in degrees, `segments` from 1 to 1024 (default 72) and `center`. A full turn omits the repeated end point, for closed loops.
+- **Counted controls.** A control with unit `count` takes whole values and bounds. An expression that evaluates to a whole number can set an integer field, such as a `radial` count.
+
+A node can hang from a generated part, such as `"parent": "stone_4"`, to add detail to one copy. `source` and sculpt strokes refuse a generated ID and name its declaration, since editing the declaration changes every copy. `affects` names generated parts and lists the declarations whose instance count a control sets. Expansion counts toward the scene limit of 1,024 parts.
 
 ## Preview and revise
 

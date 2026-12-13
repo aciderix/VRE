@@ -83,7 +83,7 @@ A parameter can be a bare number, as above, or an object that tells an agent wha
 }
 ```
 
-`unit` is `m`, `deg` or `ratio`. `min` and `max` are inclusive. A `set`, an `explore` branch or a `fit` bound outside the range fails with `out_of_range` and the declared range in `details`; VRE never clamps silently. To widen a range, apply `{"op":"describe","key":"rise","unit":"m","min":0.001,"max":0.03}`. A `describe` replaces the whole declaration, so repeat the fields to keep, and keeps the value, which must lie inside the new range. `define` accepts the same optional fields for a new control.
+`unit` is `m`, `deg`, `ratio` or `count`, which takes whole numbers in VCL version 3. `min` and `max` are inclusive. A `set`, an `explore` branch or a `fit` bound outside the range fails with `out_of_range` and the declared range in `details`; VRE never clamps silently. To widen a range, apply `{"op":"describe","key":"rise","unit":"m","min":0.001,"max":0.03}`. A `describe` replaces the whole declaration, so repeat the fields to keep, and keeps the value, which must lie inside the new range. `define` accepts the same optional fields for a new control.
 
 ### Compute from other controls
 
