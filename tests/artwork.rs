@@ -1,5 +1,5 @@
 //! Exercise the full editable assets at delivery resolution. Kept out of the
-//! default debug test loop because the seven scenes exceed a million triangles.
+//! default debug test loop because the scenes exceed a million triangles.
 use std::path::Path;
 use vre::{
     delivery,
@@ -7,9 +7,10 @@ use vre::{
 };
 use vre_core::{Project, read_json};
 
-const MODELS: [&str; 7] = [
+const MODELS: [&str; 8] = [
     "relic",
     "gate",
+    "gate-v2",
     "observatory",
     "guardian",
     "automaton",
@@ -118,6 +119,11 @@ fn editability_is_measured_and_every_control_acts() {
         for check in ["raw_share", "driven_share", "duplicate_share"] {
             let value = report["budget"][check]["value"].as_f64().unwrap();
             assert!((0.0..=1.0).contains(&value), "{name} {check}");
+        }
+        if name == "gate-v2" {
+            assert_eq!(report["failed"], serde_json::json!([]));
+            assert!(report["controls"]["count"].as_u64().unwrap() >= 15);
+            assert!(report["repetition"]["path_arrays"].as_u64().unwrap() >= 4);
         }
         let mesh = report["parts"]["mesh"].as_u64().unwrap();
         assert!(report["driven"]["parts"].as_u64().unwrap() <= mesh);
@@ -336,5 +342,140 @@ fn original_references_match_and_report_holdout_failures() {
                     || ((8..w - 8).contains(&(i % w)) && (8..h - 8).contains(&(i / w)))),
             "{name} clipped"
         );
+    }
+}
+
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn lens_trials_compare_the_same_border_and_report_persistent_span_errors() {
+    for name in ["relic", "automaton", "gate", "guardian", "sanctuary"] {
+        let project = Project::load(Path::new(&format!("examples/{name}.json"))).unwrap();
+        let mut spec: vre::reference::Registration =
+            read_json(Path::new(&format!("references/{name}.json"))).unwrap();
+        let png = std::fs::read(format!("references/{name}.png")).unwrap();
+        spec.lens_trials_deg = vec![12., 20., 28., 36., 45., 55., 65.];
+        let result = vre::reference::register(&project, &png, &spec).unwrap();
+        assert_eq!(result.lens_trials.len(), 8);
+        let baseline = &result.lens_trials[0];
+        assert_eq!(baseline.camera.fov_y_deg, None);
+        assert!(result.fit_rms_px <= baseline.fit_rms_px);
+        assert!(result.spans.iter().any(|s| s.check_only));
+        let delta = result.check_delta_vs_orthographic_px.unwrap();
+        assert_eq!(
+            result.warnings.iter().any(|w| w.contains("worsened check")),
+            delta > 0.
+        );
+        match name {
+            "relic" => assert!(delta > 2.),
+            "sanctuary" => {
+                assert!(delta < -15. && result.check_rms_px.unwrap() < 60.);
+                let lanterns = result
+                    .spans
+                    .iter()
+                    .find(|s| s.landmarks == ["western_cage", "eastern_cage"])
+                    .unwrap();
+                assert!(lanterns.check_only && lanterns.delta_range_px[1] < -90.);
+            }
+            "gate" => assert!(baseline.selected),
+            "automaton" | "guardian" => assert!(result.spans[0].delta_range_px[0] > 30.),
+            _ => unreachable!(),
+        }
+        let scene = project.scene().unwrap();
+        for trial in result.lens_trials {
+            assert_eq!(trial.spans_px.len(), spec.spans.len());
+            let frame = render(
+                &scene,
+                &Camera {
+                    mode: Mode::Ids,
+                    ..trial.camera
+                },
+            )
+            .unwrap();
+            let (w, h) = (frame.width as usize, frame.height as usize);
+            let pad = spec.padding_px.unwrap() as usize;
+            assert!(frame.silhouette().any(|on| on));
+            assert!(
+                frame.silhouette().enumerate().all(|(i, on)| !on
+                    || ((pad..w - pad).contains(&(i % w)) && (pad..h - pad).contains(&(i / w)))),
+                "{name} clipped"
+            );
+        }
+    }
+}
+
+/// Both studies use identical original pixels, tracing, perspective, crops and
+/// lights. These are regressions on measured geometry, never artistic grades.
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn gate_revision_preserves_support_and_reduces_mismatch_at_fixed_framing() {
+    let before = Project::load(Path::new("examples/gate.json")).unwrap();
+    let after = Project::load(Path::new("examples/gate-v2.json")).unwrap();
+    let settings: vre::reference::Review =
+        read_json(Path::new("examples/gate-v2.compare.json")).unwrap();
+    let camera: Camera = read_json(Path::new("examples/gate-v2.camera.json")).unwrap();
+    assert_eq!(settings.camera, camera);
+    let png = std::fs::read("references/gate.png").unwrap();
+    let measure = |p| {
+        vre::reference::compare(p, &png, &settings, false)
+            .unwrap()
+            .report
+    };
+    let a = measure(&before);
+    let b = measure(&after);
+    for path in [
+        "/baseline/loss",
+        "/baseline/full/contour_error_px",
+        "/baseline_spaces/expected_holes/regions/0/other_foreground_px",
+    ] {
+        let read = |r: &serde_json::Value| r.pointer(path).unwrap().as_f64().unwrap();
+        assert!(read(&b) < read(&a), "{path}");
+    }
+    assert!(b["baseline"]["full"]["iou"].as_f64().unwrap() > 0.87);
+    let sections = &b["baseline_spaces"]["expected_holes"]["regions"][0]["sections"];
+    assert_eq!(sections[1]["expected_x_px"], serde_json::json!([470, 832]));
+    assert!(sections[1]["width_delta_px"].as_i64().unwrap().abs() < 25);
+    let scene = after.scene().unwrap();
+    let review: vre::assessment::Record =
+        read_json(Path::new("examples/gate-v2.review.json")).unwrap();
+    let side: Camera = read_json(Path::new("examples/gate-v2.side.json")).unwrap();
+    assert_eq!(review.assessment.cameras, [camera, side.clone()]);
+    assert_eq!(review.assessment.reference_id, settings.reference_id);
+    let frame = render(&scene, &side).unwrap();
+    let w = side.width as usize;
+    let h = side.height as usize;
+    for (i, pixel) in frame.silhouette().enumerate() {
+        assert!(
+            !pixel || (i % w > 0 && i % w < w - 1 && i / w > 0 && i / w < h - 1),
+            "side view clips the gate"
+        );
+    }
+    let report = vre::assessment::record(&mut after.clone(), &review).unwrap();
+    assert_eq!(report["status"], "needs_work");
+    assert_eq!(report["unreviewed"], 0);
+    for (a, b, relation) in [
+        ("west_foot", "tread3_block_3", "near"),
+        ("west_high_foot", "tread3_block_2", "near"),
+        ("west_wing_foot", "tread3_block_1", "near"),
+        ("east_foot", "tread3_block_9", "near"),
+        ("east_high_foot", "tread3_block_10", "near"),
+        ("east_wing_foot", "tread3_block_11", "near"),
+        ("ecliptic", "sky", "clear"),
+        ("ecliptic", "bezel", "clear"),
+        ("west_high_roof", "outer_band", "clear"),
+        ("east_high_roof", "outer_band", "clear"),
+        ("west_lynx", "west_point", "clear"),
+        ("east_lynx", "east_point", "clear"),
+    ] {
+        let check = vre::clearance::measure(
+            &scene,
+            &vre::clearance::Clearance {
+                a: a.into(),
+                b: b.into(),
+                tolerance_m: 0.0001,
+            },
+        )
+        .unwrap();
+        assert_eq!(check["relation"], relation, "{a}, {b}");
+        assert!(check["crossing"].is_null(), "{a}, {b}");
     }
 }

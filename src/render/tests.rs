@@ -319,3 +319,100 @@ fn cutout_preserves_diagnostics_and_component_identity() {
         }
     }
 }
+
+#[test]
+fn pinhole_picks_the_true_plane_and_resolves_crossing_triangles() {
+    let c = Camera {
+        target: Some([0.; 3]),
+        span: Some(4.),
+        fov_y_deg: Some(90.),
+        ..camera(Mode::Ids)
+    };
+    let mut scene = scene();
+    let mesh = scene.parts[0].mesh.as_mut().unwrap();
+    // z = x / 2. Interpolating z linearly on screen gives the wrong
+    // result at the center and hides the small positive depth of the back.
+    mesh.positions[0][2] = -0.5;
+    mesh.positions[1][2] = 0.5;
+    mesh.positions[2][2] = 0.;
+    scene.parts[1] = triangle("back", 0.03);
+    let frame = render(&scene, &c).unwrap();
+    assert_eq!(frame.inspect(32, 32).unwrap()["part_id"], "back");
+    let v = frame.raster.view;
+    assert!((v.scale_at(1.) - 2. * v.scale).abs() < 1e-5);
+    assert_eq!(frame.report()["projection"], "perspective");
+    assert!((frame.report()["eye_distance_m"].as_f64().unwrap() - 2.).abs() < 1e-5);
+    for offset in [glam::Vec2::ZERO, glam::Vec2::new(0.35, -0.25)] {
+        let p = frame.projected_surface([37, 32], offset).unwrap().unwrap();
+        let x = (5. + offset.x) / 16.25;
+        let expected = x / (1. + x / 4.);
+        assert_eq!(p.id, "front");
+        assert!((p.point.x - expected).abs() < 1e-6);
+        assert!((p.depth - expected / 2.).abs() < 1e-6);
+        assert!((p.point.z - p.depth).abs() < 1e-6);
+        let pixel = v.project(p.point).truncate();
+        assert!(pixel.distance(glam::Vec2::new(37.5, 32.5) + offset) < 1e-5);
+    }
+    let pick = frame.inspect(37, 32).unwrap();
+    let z = pick["position_m"][2].as_f64().unwrap();
+    assert!((pick["meters_per_pixel"].as_f64().unwrap() - (1. - z / 2.) / 16.25).abs() < 1e-6);
+}
+
+#[test]
+fn pinhole_auto_fit_replays_identically_across_passes() {
+    let mut owners = None;
+    for mode in [
+        Mode::Clay,
+        Mode::Shaded,
+        Mode::Beauty,
+        Mode::Silhouette,
+        Mode::Wireframe,
+        Mode::Depth,
+        Mode::Normals,
+        Mode::Ids,
+    ] {
+        let c = Camera {
+            fov_y_deg: Some(72.),
+            yaw: 16.,
+            pitch: 10.,
+            width: 93,
+            ..camera(mode)
+        };
+        let frame = render(&scene(), &c).unwrap();
+        let current = frame.owners().collect::<Vec<_>>();
+        assert_eq!(owners.get_or_insert_with(|| current.clone()), &current);
+        assert!(current.iter().any(Option::is_some));
+        for (i, p) in current.iter().enumerate() {
+            if p.is_some() {
+                assert!((1..92).contains(&(i % 93)) && (1..64).contains(&(i / 93)));
+            }
+        }
+        let fixed: Camera = serde_json::from_value(frame.report()["camera"].clone()).unwrap();
+        assert_eq!(fixed.fov_y_deg, Some(72.));
+        assert_eq!(render(&scene(), &fixed).unwrap().rgba, frame.rgba);
+    }
+}
+
+#[test]
+fn pinhole_zoom_keeps_the_eye_fixed_and_rejects_an_invalid_frustum() {
+    let mut c = camera(Mode::Ids);
+    assert!(serde_json::to_value(&c).unwrap().get("fov_y_deg").is_none());
+    for invalid in [0., 4.99, 110.1, f32::NAN] {
+        c.fov_y_deg = Some(invalid);
+        assert!(render(&scene(), &c).is_err());
+    }
+    c.fov_y_deg = Some(60.);
+    let first = render(&scene(), &c).unwrap().report();
+    c.zoom = 2.;
+    let second = render(&scene(), &c).unwrap().report();
+    assert_eq!(first["eye_distance_m"], second["eye_distance_m"]);
+    assert!((second["effective_fov_y_deg"].as_f64().unwrap() - 32.204).abs() < 0.001);
+    c.span = Some(1.);
+    assert!(
+        render(&scene(), &c)
+            .err()
+            .unwrap()
+            .message
+            .contains("camera plane")
+    );
+}

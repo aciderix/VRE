@@ -142,6 +142,64 @@ fn frames(
     Ok(())
 }
 
+/// Sample the sweep frame by distance, keeping the motif rigid even at joints.
+/// Distances use f64 so short segments survive long paths. Include the
+/// closing segment once, with the original frame at its far end.
+pub(super) fn placements(
+    path: &[[f32; 3]],
+    up: [f32; 3],
+    subdivisions: u16,
+    closed: bool,
+    copies: usize,
+) -> Result<Vec<(Vec3, Quat)>> {
+    let count = sample_count(path, subdivisions, closed)?;
+    let stride = usize::from(subdivisions);
+    let mut pts = interpolate(path, stride, closed);
+    let mut rotations = Vec::with_capacity(count + 1);
+    frames(
+        &pts,
+        closed,
+        Some((Vec3::from_array(up), stride)),
+        |_, u, v, _, twist| {
+            let (s, c) = twist.sin_cos();
+            // Sweep section axes Y and Z have the path tangent as their cross product.
+            let basis = glam::Mat3::from_cols(u.cross(v), u * c + v * s, v * c - u * s);
+            rotations.push(Quat::from_mat3(&basis).normalize());
+        },
+    )?;
+    if closed {
+        pts.push(pts[0]);
+        rotations.push(rotations[0]);
+    }
+    let mut distances = vec![0.0f64];
+    for pair in pts.windows(2) {
+        let start = distances[distances.len() - 1];
+        let end = start + pair[0].as_dvec3().distance(pair[1].as_dvec3());
+        if !end.is_finite() || end <= start {
+            return Err(crate::Error::invalid(
+                "path_array needs distinct samples at the working scale",
+            ));
+        }
+        distances.push(end);
+    }
+    let step = distances[distances.len() - 1] / copies as f64;
+    let mut segment = 0;
+    let mut out = Vec::with_capacity(copies);
+    for i in 0..copies {
+        let at = (i as f64 + 0.5) * step;
+        while distances[segment + 1] < at {
+            segment += 1;
+        }
+        let (a, b) = (segment, segment + 1);
+        let fraction = ((at - distances[a]) / (distances[b] - distances[a])) as f32;
+        out.push((
+            pts[a].lerp(pts[b], fraction),
+            rotations[a].slerp(rotations[b], fraction),
+        ));
+    }
+    Ok(out)
+}
+
 pub(super) fn polygon(
     profile: &[[f32; 2]],
     path: &[[f32; 3]],

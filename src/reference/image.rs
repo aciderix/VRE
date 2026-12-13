@@ -35,7 +35,12 @@ impl Target {
         let frame = reader.next_frame(&mut bytes).map_err(err)?;
         reader.finish().map_err(err)?;
         let mut rgb = Vec::with_capacity(count);
-        let mut mask = Vec::with_capacity(count);
+        let mut mask = match &spec.mask {
+            Mask::Contours { contours } => {
+                super::contours::rasterize(contours, frame.width as usize, frame.height as usize)?
+            }
+            _ => Vec::with_capacity(count),
+        };
         for px in bytes[..frame.buffer_size()].chunks_exact(frame.color_type.samples()) {
             let (c, a) = match *px {
                 [g] => ([g; 3], 255),
@@ -44,7 +49,9 @@ impl Target {
                 [r, g, b, a] => ([r, g, b], a),
                 _ => return Err("unsupported reference PNG channels".into()),
             };
+            rgb.push(c);
             let visible = match spec.mask {
+                Mask::Contours { .. } => continue,
                 Mask::Alpha { threshold } => a >= threshold,
                 Mask::Key { color, tolerance } => {
                     let d2: u32 = c
@@ -59,7 +66,6 @@ impl Target {
                 }
                 Mask::Frame => true,
             };
-            rgb.push(c);
             mask.push(visible);
         }
         if !mask.contains(&true) {
@@ -84,7 +90,7 @@ pub(super) struct Picture {
 }
 
 impl Picture {
-    pub fn capture(scene: &Scene, camera: &Camera, mask: Mask) -> Result<Self> {
+    pub fn capture(scene: &Scene, camera: &Camera, mask: &Mask) -> Result<Self> {
         let frame = render::render(scene, camera)?;
         let coverage = match mask {
             Mask::Frame => vec![true; frame.rgba.len() / 4],
@@ -93,7 +99,7 @@ impl Picture {
                 .as_chunks::<4>()
                 .0
                 .iter()
-                .map(|p| p[3] >= threshold)
+                .map(|p| p[3] >= *threshold)
                 .collect(),
             _ => frame.silhouette().collect(),
         };

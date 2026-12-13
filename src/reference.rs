@@ -1,11 +1,13 @@
 //! Compare registered reference pixels with current or proposed VRE geometry.
 //! Measurements are camera dependent. The editable source and history stay intact.
 use vre_core::{Change, Error, Project, Result, Scene};
+mod contours;
 mod image;
 mod metrics;
 mod registration;
 pub use registration::{
-    Alignment, Diagnostic, Landmark, Registration, Residual, diagnose, register,
+    Alignment, Diagnostic, Landmark, LensTrial, Registration, Residual, SpanMeasurement, Tracking,
+    diagnose, register,
 };
 mod spaces;
 #[cfg(test)]
@@ -36,13 +38,19 @@ pub const MAX_PNG_BYTES: usize = 16 * 1024 * 1024;
 
 /// Segmentation is an explicit authoring choice. VRE never guesses a cutout
 /// from the corners of a photograph.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Mask {
     /// Foreground at or above the specified alpha, in 1..=255.
     Alpha { threshold: u8 },
     /// Exclude colors within this Euclidean distance of the sRGB key.
     Key { color: [u8; 3], tolerance: u16 },
+    /// Even-odd fill of implicitly closed polygons in original PNG pixels.
+    Contours {
+        /// At least three points per loop, at most 1024 total.
+        #[schemars(length(min = 1, max = 32))]
+        contours: Vec<Vec<[f64; 2]>>,
+    },
     /// Compare the entire frame, including its backdrop. No segmentation.
     Frame,
 }
@@ -84,6 +92,9 @@ pub struct Review {
     /// Pixel dimensions must match the PNG. The current framing is locked for trials.
     pub camera: Camera,
     pub mask: Mask,
+    /// Re-evaluate the annotated features under this fixed camera on each edit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tracking: Option<Tracking>,
     #[serde(default)]
     pub objective: Objective,
     /// Up to eight named details with optional protection.
@@ -97,6 +108,11 @@ pub struct Review {
     /// Ignore smaller components in the opening report only.
     #[serde(default = "minimum")]
     pub min_area_px: usize,
+    /// Optional maximum worsening in absolute width error on each sampled
+    /// row of the largest expected opening. A missing match blocks the trial.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(max = 2048))]
+    pub max_opening_error_increase_px: Option<u32>,
     /// Test a revision-bound edit against the current scene.
     #[serde(default)]
     pub preview: Option<Edit>,
@@ -148,6 +164,24 @@ impl Review {
         }
         if !matches!(self.camera.mode, Mode::Beauty | Mode::Shaded | Mode::Clay) {
             return Err("use a shaded, beauty or clay camera for comparison".into());
+        }
+        if let Some(tracking) = &self.tracking {
+            if self.camera.target.is_none()
+                || self.camera.span.is_none()
+                || self.sha256.is_none()
+                || self.asset.is_none()
+            {
+                return Err(
+                    Error::invalid("tracking requires a fixed camera, asset and SHA-256")
+                        .with_target("tracking"),
+                );
+            }
+            tracking.validate()?;
+        }
+        if let Some(limit) = self.max_opening_error_increase_px
+            && (matches!(self.mask, Mask::Frame) || limit > self.camera.width)
+        {
+            return Err(Error::invalid("opening guard requires segmentation and a tolerance no greater than the image width").with_target("max_opening_error_increase_px"));
         }
         match self.mask {
             Mask::Alpha { threshold: 0 } => return Err("alpha threshold must be positive".into()),
@@ -311,7 +345,14 @@ impl Review {
         } else {
             Value::Null
         };
+        let tracking = self
+            .tracking
+            .as_ref()
+            .map(|t| t.measure(scene, &self.camera, &picture.owner))
+            .transpose()?;
         Ok(Evaluation {
+            opening_sections: Vec::new(),
+            tracking,
             first_check,
             loss: total / weight,
             full,
@@ -324,6 +365,10 @@ impl Review {
 
 #[derive(Serialize)]
 struct Evaluation {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    opening_sections: Vec<spaces::Section>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tracking: Option<registration::Tracked>,
     first_check: Value,
     loss: f64,
     full: Metrics,
@@ -428,9 +473,28 @@ pub fn compare(project: &Project, png: &[u8], spec: &Review, sheet: bool) -> Res
         camera.target = fixed.target;
         camera.span = fixed.span;
     }
-    let capture = |scene: &Scene| Picture::capture(scene, &camera, spec.mask);
+    let capture = |scene: &Scene| Picture::capture(scene, &camera, &spec.mask);
     let baseline = capture(&scene)?;
     let initial = spec.evaluate(&target, &baseline, &baseline, &scene)?;
+    let spaces = |p: &Picture| {
+        if matches!(spec.mask, Mask::Frame) {
+            return (Value::Null, Vec::new());
+        }
+        let ids = p.ids.iter().map(String::as_str).collect::<Vec<_>>();
+        spaces::analyze(
+            camera.width as usize,
+            &target.mask,
+            &p.mask,
+            &p.owner,
+            &ids,
+            spec.min_area_px,
+        )
+    };
+    let (baseline_spaces, probes) = spaces(&baseline);
+    if spec.max_opening_error_increase_px.is_some() && probes.is_empty() {
+        return Err(Error::invalid("no reference opening meets min_area_px")
+            .with_target("max_opening_error_increase_px"));
+    }
     let mut best_loss = initial.loss;
     let mut best = None;
     let mut trials = Vec::new();
@@ -459,7 +523,27 @@ pub fn compare(project: &Project, png: &[u8], spec: &Review, sheet: bool) -> Res
     for (index, edit) in edits.iter().enumerate() {
         let trial = edit.preview(project).and_then(|next| {
             let p = capture(&next)?;
-            let eval = spec.evaluate(&target, &p, &baseline, &next)?;
+            let mut eval = spec.evaluate(&target, &p, &baseline, &next)?;
+            if let (Some(limit), Some(before), Some(after)) = (
+                spec.tracking.as_ref().and_then(|t| t.max_span_increase_px),
+                &initial.tracking,
+                &eval.tracking,
+            ) {
+                for (a, b) in before.spans.iter().zip(&after.spans) {
+                    if b.delta_px.abs() > a.delta_px.abs() + limit {
+                        eval.blocked
+                            .push(format!("span({},{})", a.landmarks[0], a.landmarks[1]));
+                    }
+                }
+            }
+            if let Some(limit) = spec.max_opening_error_increase_px {
+                eval.opening_sections = spaces::remeasure(camera.width as usize, &p, &probes);
+                for (before, after) in probes.iter().zip(&eval.opening_sections) {
+                    if after.regressed(before, limit) {
+                        eval.blocked.push(format!("opening(y={})", before.y_px));
+                    }
+                }
+            }
             Ok((p, crate::diff(&scene, &next), eval))
         });
         let (p, diff, eval) = match trial {
@@ -479,26 +563,18 @@ pub fn compare(project: &Project, png: &[u8], spec: &Review, sheet: bool) -> Res
     }
     let chosen = best.as_ref().map(|item| item.0);
     let selected = best.as_ref().map_or(&baseline, |(_, p)| p);
-    let spaces = |p: &Picture| {
-        if matches!(spec.mask, Mask::Frame) {
-            return Value::Null;
+    let mask = match &spec.mask {
+        Mask::Contours { contours } => {
+            json!({"kind":"contours","loops":contours.len(),"points":contours.iter().map(Vec::len).sum::<usize>()})
         }
-        let ids = p.ids.iter().map(String::as_str).collect::<Vec<_>>();
-        spaces::analyze(
-            camera.width as usize,
-            &target.mask,
-            &p.mask,
-            &p.owner,
-            &ids,
-            spec.min_area_px,
-        )
+        other => json!(other),
     };
     let report = json!({
         "reference_id":spec.reference_id,"sha256":hash,"asset":scene.id,"revision":project.revision(),
-        "camera":camera,"mask":spec.mask,"objective":spec.objective,
-        "baseline":initial,"baseline_spaces":spaces(&baseline),"trials":trials,
+        "camera":camera,"mask":mask,"objective":spec.objective,
+        "baseline":initial,"baseline_spaces":baseline_spaces,"trials":trials,
         "selected_trial":chosen,"selected_loss":best_loss,
-        "selected_spaces":chosen.map(|_| spaces(selected)),
+        "selected_spaces":chosen.map(|_| spaces(selected).0),
         "proposed_edit":chosen.map(|i| &edits[i]),
         "limitations":"Registered image evidence only. Inspect depth, materials, contacts and hidden surfaces from other angles before applying."
     });

@@ -47,6 +47,12 @@
     22,
     15
   ],
+  "spans": [
+    ["east_pupil", "west_pupil"],
+    ["east_hoop", "west_hoop"],
+    ["bindi", "nose"],
+    ["nose", "ankh"]
+  ],
   "landmarks": [
     {
       "name": "east_pupil",

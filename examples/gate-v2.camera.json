@@ -1,0 +1,23 @@
+{
+  "width": 1254,
+  "height": 1254,
+  "yaw": -18,
+  "pitch": 3.2,
+  "zoom": 1.0,
+  "target": [
+    -0.12,
+    3.98,
+    0
+  ],
+  "span": 10.95,
+  "mode": "beauty",
+  "exposure_ev": 0.28,
+  "key_light": [
+    -0.49,
+    0.68,
+    0.59
+  ],
+  "ground_shadow": true,
+  "transparent": false,
+  "fov_y_deg": 31
+}

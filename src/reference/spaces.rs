@@ -58,7 +58,109 @@ struct Frame<'a> {
     min_area: usize,
 }
 
+/// Return consecutive half-open runs, ordered left to right.
+fn runs(row: &[bool]) -> impl Iterator<Item = (usize, usize)> + '_ {
+    let mut x = 0;
+    std::iter::from_fn(move || {
+        x += row[x..].iter().position(|&occupied| occupied)?;
+        let start = x;
+        x += row[x..].iter().take_while(|&&occupied| occupied).count();
+        Some((start, x))
+    })
+}
+
+#[derive(serde::Serialize)]
+pub(super) struct Section {
+    pub y_px: usize,
+    expected_x_px: [usize; 2],
+    overlapping_runs: usize,
+    actual_x_px: Option<(usize, usize)>,
+    pub width_delta_px: Option<i32>,
+    border_parts: Option<[Option<String>; 2]>,
+}
+
+impl Section {
+    pub fn regressed(&self, before: &Self, allowance: u32) -> bool {
+        match (before.width_delta_px, self.width_delta_px) {
+            (Some(a), Some(b)) => b.unsigned_abs() > a.unsigned_abs() + allowance,
+            (_, None) => true,
+            (None, Some(_)) => false,
+        }
+    }
+}
+
+/// Only the rendered openings change during trials. Preserve the reference
+/// probe positions, including when a candidate splits or plugs the passage.
+pub(super) fn remeasure(
+    width: usize,
+    picture: &super::Picture,
+    probes: &[Section],
+) -> Vec<Section> {
+    let ids: Vec<_> = picture.ids.iter().map(String::as_str).collect();
+    let frame = Frame {
+        width,
+        owner: &picture.owner,
+        ids: &ids,
+        min_area: 1,
+    };
+    let rendered = holes(&picture.mask, width);
+    probes
+        .iter()
+        .map(|p| frame.section(p.y_px, p.expected_x_px, &rendered))
+        .collect()
+}
+
 impl Frame<'_> {
+    fn section(&self, y: usize, [left, right]: [usize; 2], rendered: &[bool]) -> Section {
+        let start = y * self.width;
+        let mut count = 0;
+        let best = runs(&rendered[start..start + self.width])
+            .filter(|&(a, b)| a < right && b > left)
+            .inspect(|_| count += 1)
+            .max_by_key(|&(a, b)| (b.min(right) - a.max(left), Reverse(a)));
+        let owner = |x: usize| self.owner[start + x].map(|i| self.ids[i].to_owned());
+        Section {
+            y_px: y,
+            expected_x_px: [left, right],
+            overlapping_runs: count,
+            actual_x_px: best,
+            width_delta_px: best.map(|(a, b)| (b - a) as i32 - (right - left) as i32),
+            // Enclosed runs never touch either image edge.
+            border_parts: best.map(|(a, b)| [owner(a - 1), owner(b)]),
+        }
+    }
+
+    /// Probe the largest expected opening at three heights. Use its widest
+    /// uninterrupted span on each row. A pendant can split the passage, so
+    /// report the ambiguity and never bridge a blocked or exterior pixel.
+    fn sections(&self, pixels: &[usize], rendered: &[bool]) -> Vec<Section> {
+        let w = self.width;
+        let y0 = pixels[0] / w; // First pixel discovered in row-major order.
+        let height = pixels.iter().max().unwrap() / w + 1 - y0;
+        let mut sections = Vec::new();
+        let mut previous = None;
+        for quarter in 1..=3 {
+            let y = y0 + height * quarter / 4;
+            if previous == Some(y) {
+                continue;
+            }
+            previous = Some(y);
+            let start = y * w;
+            let mut reference = vec![false; w];
+            for &i in pixels {
+                if (start..start + w).contains(&i) {
+                    reference[i - start] = true;
+                }
+            }
+            // Every row of the connected component has a foreground run.
+            let (left, right) = runs(&reference)
+                .max_by_key(|&(a, b)| (b - a, Reverse(a)))
+                .unwrap();
+            sections.push(self.section(y, [left, right], rendered));
+        }
+        sections
+    }
+
     fn describe(&self, pixels: &[usize], other: Option<(&[bool], &[bool])>) -> Value {
         let w = self.width;
         let (mut x0, mut y0, mut x1, mut y1) = (w, self.owner.len() / w, 0, 0);
@@ -106,7 +208,12 @@ impl Frame<'_> {
         summary
     }
 
-    fn regions(&self, mut mask: Vec<bool>, other: Option<(&[bool], &[bool])>) -> Value {
+    fn regions(
+        &self,
+        mut mask: Vec<bool>,
+        other: Option<(&[bool], &[bool])>,
+        probes: Option<&mut Vec<Section>>,
+    ) -> Value {
         let mut queue = Vec::new();
         let mut best: Vec<Vec<usize>> = Vec::new();
         let mut below = 0;
@@ -131,7 +238,11 @@ impl Frame<'_> {
                 best.insert(place, queue.clone());
             }
         }
-        let regions: Vec<_> = best.iter().map(|p| self.describe(p, other)).collect();
+        let mut regions: Vec<_> = best.iter().map(|p| self.describe(p, other)).collect();
+        if let (Some(sections), Some(pixels), Some((_, rendered))) = (probes, best.first(), other) {
+            *sections = self.sections(pixels, rendered);
+            regions[0]["sections"] = json!(sections);
+        }
         json!({"count":count,"below_min_area":below,"truncated":count>regions.len(),"regions":regions})
     }
 }
@@ -146,7 +257,7 @@ pub(super) fn analyze(
     owner: &[Option<usize>],
     ids: &[&str],
     min_area: usize,
-) -> Value {
+) -> (Value, Vec<Section>) {
     let frame = Frame {
         width,
         owner,
@@ -156,14 +267,16 @@ pub(super) fn analyze(
     let reference = holes(expected, width);
     let rendered = holes(actual, width);
     let difference = |a: &[bool], b: &[bool]| a.iter().zip(b).map(|(&x, &y)| x && !y).collect();
-    json!({
+    let mut probes = Vec::new();
+    let report = json!({
         "connectivity":4,
         "min_area_px":min_area,
-        "expected_holes":frame.regions(reference.clone(),Some((actual,&rendered))),
-        "actual_holes":frame.regions(rendered.clone(),Some((expected,&reference))),
-        "missing_foreground":frame.regions(difference(expected,actual),None),
-        "extra_foreground":frame.regions(difference(actual,expected),None)
-    })
+        "expected_holes":frame.regions(reference.clone(),Some((actual,&rendered)),Some(&mut probes)),
+        "actual_holes":frame.regions(rendered.clone(),Some((expected,&reference)),None),
+        "missing_foreground":frame.regions(difference(expected,actual),None,None),
+        "extra_foreground":frame.regions(difference(actual,expected),None,None)
+    });
+    (report, probes)
 }
 
 #[cfg(test)]
@@ -189,6 +302,28 @@ mod tests {
             &["frame"],
             min_area,
         )
+        .0
+    }
+
+    #[test]
+    fn opening_sections_measure_the_best_matching_run_and_expose_splits() {
+        let expected = ["########", "##....##", "##....##", "##....##", "########"];
+        let actual = ["########", "#.....##", "##.#..##", "########", "########"];
+        let result = check(&expected, &actual, 1);
+        let rows = &result["expected_holes"]["regions"][0]["sections"];
+        assert_eq!(rows[0]["expected_x_px"], json!([2, 6]));
+        assert_eq!(rows[0]["width_delta_px"], 1);
+        assert_eq!(rows[1]["overlapping_runs"], 2);
+        assert_eq!(rows[1]["actual_x_px"], json!([4, 6]));
+        assert_eq!(rows[1]["width_delta_px"], -2);
+        assert_eq!(rows[1]["border_parts"], json!(["frame", "frame"]));
+        assert_eq!(rows[2]["overlapping_runs"], 0);
+        assert!(rows[2]["width_delta_px"].is_null());
+        let ring = ["###", "#.#", "###"];
+        let split = check(&ring, &["###", "#..", "###"], 1);
+        let short = &split["expected_holes"]["regions"][0]["sections"];
+        assert_eq!(short.as_array().unwrap().len(), 1);
+        assert!(short[0]["actual_x_px"].is_null());
     }
 
     #[test]
@@ -270,7 +405,7 @@ mod tests {
     fn stable_ids_prioritize_foreground_owners_and_limit_adjacent_parts() {
         let ids = ["rim", "clip", "gold", "chain", "stone", "back"];
         let owner = [Some(0), Some(1), Some(2), Some(3), Some(4), Some(5)];
-        let result = analyze(
+        let (result, _) = analyze(
             6,
             &[true, true, false, false, true, true],
             &[true; 6],
@@ -282,7 +417,7 @@ mod tests {
             result["extra_foreground"]["regions"][0]["nearby_parts"],
             json!(["chain", "gold", "clip", "stone"])
         );
-        let result = analyze(6, &[false; 6], &[true; 6], &owner, &ids, 1);
+        let (result, _) = analyze(6, &[false; 6], &[true; 6], &owner, &ids, 1);
         assert_eq!(
             result["extra_foreground"]["regions"][0]["nearby_parts"],
             json!(["chain", "clip", "gold", "stone"])

@@ -225,7 +225,7 @@ fn prune_definitions(schema: &mut Value) {
 /// Remove schema noise that costs agent context without adding meaning:
 /// the `$schema` URI, the root title and numeric `format` annotations that
 /// repeat what `type` and `minimum` already say.
-fn compact(mut schema: Value, inline_edit: bool) -> Value {
+fn compact(mut schema: Value, tool: &str) -> Value {
     fn strip(value: &mut Value) {
         match value {
             Value::Object(map) => {
@@ -259,7 +259,18 @@ fn compact(mut schema: Value, inline_edit: bool) -> Value {
     }
     strip(&mut schema);
     point(&mut schema, &RESOURCES);
-    if !inline_edit {
+    // Keep typed camera settings and range checks everywhere. Describe
+    // every camera property once, on render and in the full schema resource.
+    if tool != "render"
+        && let Some(camera) = schema.pointer_mut("/$defs/Camera")
+        && let Some(props) = camera["properties"].as_object_mut()
+    {
+        for prop in props.values_mut().filter_map(Value::as_object_mut) {
+            prop.remove("description");
+        }
+        camera["description"] = json!("See render or vre://schema/camera for units and defaults.");
+    }
+    if !matches!(tool, "preview" | "apply") {
         point_to_edit(&mut schema);
     }
     prune_definitions(&mut schema);
@@ -281,7 +292,7 @@ pub fn catalog(export: bool) -> Vec<Tool> {
                 description: $help,
                 schema: compact(
                     serde_json::to_value(schemars::schema_for!($ty)).unwrap_or_default(),
-                    matches!($name, "preview" | "apply"),
+                    $name,
                 ),
                 hints: $hints,
             }
@@ -387,13 +398,13 @@ pub fn catalog(export: bool) -> Vec<Tool> {
             "register",
             Register,
             READ,
-            "Verify an original PNG by SHA-256, fit an orthographic camera from named part landmarks and return settings for compare."
+            "Verify an original PNG by SHA-256, fit a camera or compare perspective lenses, measure named landmark spans and return settings for compare."
         ),
         tool!(
             "compare",
             Compare,
             READ,
-            "Measure a registered reference PNG and rank local edits without modifying the project. Optional four-panel image."
+            "Compare a PNG using alpha, key, frame or traced contours. Rank edits with optional landmark span and opening width guards. Optional four-panel image."
         ),
         tool!(
             "clearance",
@@ -744,6 +755,17 @@ mod tests {
         assert!(render.schema["$defs"].get("Edit").is_none());
         let preview = tools.iter().find(|t| t.name == "preview").unwrap();
         assert!(preview.schema["$defs"].get("Change").is_some());
+        assert!(
+            render
+                .schema
+                .pointer("/$defs/Camera/properties/fov_y_deg/description")
+                .is_some()
+        );
+        let pick = tools.iter().find(|t| t.name == "pick").unwrap();
+        assert_eq!(
+            pick.schema["$defs"]["Camera"]["properties"]["fov_y_deg"]["maximum"],
+            110.
+        );
         let apply = tools.iter().find(|t| t.name == "apply").unwrap();
         assert!(apply.schema.get("$defs").is_none(), "{}", apply.schema);
         assert!(apply.schema["properties"]["changes"]["items"]["description"].is_string());

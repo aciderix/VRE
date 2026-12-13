@@ -101,6 +101,20 @@ impl Viewport {
                             .changed();
                     }
                 });
+            let mut perspective = self.camera.fov_y_deg.is_some();
+            if ui.checkbox(&mut perspective, "Perspective").changed() {
+                self.camera.fov_y_deg = perspective.then_some(35.);
+                self.invalidate();
+            }
+            if let Some(fov) = &mut self.camera.fov_y_deg {
+                self.dirty |= ui
+                    .add(
+                        egui::Slider::new(fov, 5.0..=110.0)
+                            .text("Vertical FOV")
+                            .suffix("°"),
+                    )
+                    .changed();
+            }
             if self.camera.mode == Mode::Beauty {
                 self.dirty |= ui
                     .add(egui::Slider::new(&mut self.camera.exposure_ev, -4.0..=4.0).text("EV"))

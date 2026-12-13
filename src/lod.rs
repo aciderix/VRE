@@ -99,7 +99,7 @@ fn reduce(shape: &mut Value, ratio: f32) {
             // Triangles on a sampled surface grow roughly with resolution².
             scale_count(shape, "resolution", 8, 8, ratio.sqrt());
         }
-        Some("radial") => reduce(&mut shape["motif"], ratio),
+        Some("radial" | "path_array") => reduce(&mut shape["motif"], ratio),
         _ => {}
     }
 }

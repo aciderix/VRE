@@ -1,0 +1,23 @@
+{
+  "width": 820,
+  "height": 820,
+  "yaw": 59,
+  "pitch": 16,
+  "zoom": 1.0,
+  "target": [
+    -0.12,
+    3.54,
+    0
+  ],
+  "span": 12.85,
+  "mode": "clay",
+  "exposure_ev": 0.28,
+  "key_light": [
+    -0.49,
+    0.68,
+    0.59
+  ],
+  "ground_shadow": true,
+  "transparent": false,
+  "fov_y_deg": 31
+}

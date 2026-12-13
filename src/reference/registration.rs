@@ -1,12 +1,16 @@
-//! Orthographic resection from declared semantic correspondences. No pixel or
+//! Camera resection from declared semantic correspondences. No pixel or
 //! grade can establish which two features correspond without an annotation.
+mod lenses;
+mod spans;
 use super::{Review, Target};
 use crate::render::{self, Camera, Mode, View};
 use glam::{DVec2, DVec3, Vec3};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+pub(super) use spans::Tracked;
+pub use spans::{SpanMeasurement, Tracking};
 use std::collections::{BTreeMap, BTreeSet};
-use vre_core::{Project, Result, Scene};
+use vre_core::{Error, Project, Result, Scene};
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -20,7 +24,16 @@ pub struct Registration {
     pub review: Review,
     /// Half widths around camera yaw and pitch. Zero locks an axis.
     pub search_deg: [f64; 2],
-    /// Reserve this image border around all projected vertices after solving.
+    /// Compare a constrained orthographic fit with up to eight vertical fields
+    /// of view. Leave empty to fit only the seed projection.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(length(max = 8), inner(range(min = 5.0, max = 110.0)))]
+    pub lens_trials_deg: Vec<f32>,
+    /// Optional pairs of landmark names to measure after fitting. Never affect the solve.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(length(max = 64))]
+    pub spans: Vec<[String; 2]>,
+    /// Reserve this image border around all projected vertices.
     #[serde(default)]
     pub padding_px: Option<u32>,
     #[schemars(length(min = 4, max = 64))]
@@ -59,8 +72,28 @@ pub struct Alignment {
     pub check_rms_px: Option<f64>,
     pub landmarks: Vec<Residual>,
     pub warnings: Vec<String>,
+    /// All lens hypotheses. Only the fitting points influence selection.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lens_trials: Vec<LensTrial>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub spans: Vec<SpanMeasurement>,
+    /// Positive means the selected lens increased the held-out error.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub check_delta_vs_orthographic_px: Option<f64>,
     /// Pass directly to compare. The framing is fixed across edits.
     pub comparison: Review,
+}
+
+#[derive(Serialize, Debug)]
+pub struct LensTrial {
+    pub camera: Camera,
+    pub fit_rms_px: f64,
+    pub check_rms_px: Option<f64>,
+    pub ambiguous: bool,
+    pub selected: bool,
+    /// Projected lengths in the same order as the requested landmark pairs.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub spans_px: Vec<f64>,
 }
 
 #[derive(Serialize, Debug)]
@@ -80,12 +113,11 @@ struct Point {
     image: DVec2,
 }
 
-fn points(scene: &Scene, spec: &Registration) -> Result<Vec<Point>> {
-    let c = &spec.review.camera;
+fn points(scene: &Scene, c: &Camera, landmarks: &[Landmark]) -> Result<Vec<Point>> {
     let mut names = BTreeSet::new();
     let mut bounds = BTreeMap::new();
     let mut result = Vec::new();
-    for lm in &spec.landmarks {
+    for lm in landmarks {
         let [x, y] = lm.pixel;
         if lm.name.trim().is_empty()
             || lm.name.len() > 80
@@ -104,7 +136,7 @@ fn points(scene: &Scene, spec: &Registration) -> Result<Vec<Point>> {
             .iter()
             .find(|p| p.id == lm.part)
             .and_then(|p| p.mesh.as_ref())
-            .ok_or_else(|| format!("expected a mesh for landmark {}", lm.name))?;
+            .ok_or_else(|| Error::not_found("landmark mesh", &lm.part))?;
         let (lo, hi) = *bounds.entry(&lm.part).or_insert_with(|| {
             mesh.positions
                 .iter()
@@ -131,7 +163,7 @@ struct Fit {
 
 // At each pose solve translation and a single positive magnification analytically.
 // Centering keeps the solve independent of the scene origin and world scale.
-fn solve(points: &[Point], camera: &Camera, range: DVec2) -> Result<(Fit, bool)> {
+fn orthographic(points: &[Point], camera: &Camera, range: DVec2) -> Result<(Fit, bool)> {
     let n = points.len() as f64;
     let mean_world = points.iter().map(|p| p.world).sum::<DVec3>() / n;
     let mean_image = points.iter().map(|p| p.image).sum::<DVec2>() / n;
@@ -142,22 +174,8 @@ fn solve(points: &[Point], camera: &Camera, range: DVec2) -> Result<(Fit, bool)>
             image: p.image - mean_image,
         })
         .collect();
+    validate_shape(&centered)?;
     let extent = center_extent(&centered);
-    if extent.0 <= 0.
-        || extent.1 < 1.
-        || !centered.iter().any(|p| {
-            centered
-                .iter()
-                .any(|q| p.world.cross(q.world).length() > extent.0 * 1e-5)
-        })
-        || !centered.iter().any(|p| {
-            centered
-                .iter()
-                .any(|q| p.image.perp_dot(q.image).abs() > extent.1 * 1e-5)
-        })
-    {
-        return Err("landmarks must span a non-collinear shape in both model and reference".into());
-    }
     let half = DVec2::new(camera.width as f64, camera.height as f64) * 0.5;
     let evaluate = |angles: DVec2| -> Option<Fit> {
         let (sy, cy) = angles.x.to_radians().sin_cos();
@@ -189,6 +207,34 @@ fn solve(points: &[Point], camera: &Camera, range: DVec2) -> Result<(Fit, bool)>
             mse,
         })
     };
+    search(camera, range, evaluate)
+}
+
+fn validate_shape(centered: &[Point]) -> Result<()> {
+    let extent = center_extent(centered);
+    if extent.0 <= 0.
+        || extent.1 < 1.
+        || !centered.iter().any(|p| {
+            centered
+                .iter()
+                .any(|q| p.world.cross(q.world).length() > extent.0 * 1e-5)
+        })
+        || !centered.iter().any(|p| {
+            centered
+                .iter()
+                .any(|q| p.image.perp_dot(q.image).abs() > extent.1 * 1e-5)
+        })
+    {
+        return Err("landmarks must span a non-collinear shape in both model and reference".into());
+    }
+    Ok(())
+}
+
+fn search(
+    camera: &Camera,
+    range: DVec2,
+    evaluate: impl Fn(DVec2) -> Option<Fit>,
+) -> Result<(Fit, bool)> {
     let seed = DVec2::new(camera.yaw.into(), camera.pitch.into());
     let mut grid = Vec::new();
     for i in -8..=8 {
@@ -242,7 +288,12 @@ fn center_extent(points: &[Point]) -> (f64, f64) {
 }
 
 fn projected(view: &View, p: Point) -> DVec2 {
-    view.project(p.world.as_vec3()).truncate().as_dvec2()
+    let at = view.project(p.world.as_vec3());
+    // An AABB landmark can be closer than every vertex of a rotated mesh.
+    if view.distance.is_some_and(|d| at.z >= d * 0.9999) {
+        return DVec2::NAN;
+    }
+    at.truncate().as_dvec2()
 }
 fn rms(view: &View, points: &[Point]) -> f64 {
     (points
@@ -302,6 +353,35 @@ pub fn diagnose(project: &Project, png: &[u8], spec: &Registration) -> Result<Di
     })
 }
 
+fn residuals(
+    scene: &Scene,
+    view: &View,
+    all: &[Point],
+    annotations: &[Landmark],
+    visibility: &[usize],
+) -> Vec<Residual> {
+    all.iter()
+        .zip(annotations)
+        .map(|(&p, lm)| {
+            let at = projected(view, p);
+            let idx = scene
+                .parts
+                .iter()
+                .position(|v| v.id == lm.part)
+                .expect("validated landmark");
+            Residual {
+                name: lm.name.clone(),
+                part: lm.part.clone(),
+                check_only: lm.check_only,
+                observed_px: lm.pixel,
+                projected_px: at.to_array(),
+                error_px: at.distance(p.image),
+                visible_part_pixels: visibility[idx],
+            }
+        })
+        .collect()
+}
+
 fn solve_registration(
     project: &Project,
     png: &[u8],
@@ -325,10 +405,33 @@ fn solve_registration(
         || !(-360.0..=360.0).contains(&seed.yaw)
         || seed.pitch.abs() as f64 + pitch > 90.
         || !(4..=64).contains(&spec.landmarks.len())
+        || review.tracking.is_some()
         || review.preview.is_some()
         || !review.candidates.is_empty()
     {
-        return Err("expected 4..64 landmarks, no trials, seed yaw within ±360°, ranges 0..90° and 0..60° within pitch limits".into());
+        return Err("expected 4..64 landmarks, no edit trials or tracking, seed yaw within ±360°, ranges 0..90° and 0..60° within pitch limits".into());
+    }
+    if spec.lens_trials_deg.len() > 8 {
+        return Err(Error::limit("at most eight lens trials").with_target("lens_trials_deg"));
+    }
+    if !spec.lens_trials_deg.is_empty() && seed.fov_y_deg.is_some() {
+        return Err(
+            Error::invalid("lens trials need an orthographic seed").with_target("lens_trials_deg")
+        );
+    }
+    for (i, fov) in spec.lens_trials_deg.iter().enumerate() {
+        if !(5.0..=110.).contains(fov) {
+            return Err(Error::range(
+                "lens trials require vertical fields of view in 5..=110 degrees",
+            )
+            .with_target("lens_trials_deg"));
+        }
+        if spec.lens_trials_deg[..i].contains(fov) {
+            return Err(
+                Error::invalid("lens trials require distinct fields of view")
+                    .with_target("lens_trials_deg"),
+            );
+        }
     }
     review.verify(project, png)?;
     if spec
@@ -339,7 +442,8 @@ fn solve_registration(
     }
     let target = Target::read(png, review)?;
     let scene = project.scene()?;
-    let all = points(&scene, spec)?;
+    let all = points(&scene, seed, &spec.landmarks)?;
+    let spans = spans::resolve(&spec.landmarks, &spec.spans, &all)?;
     let mut fit = Vec::new();
     let mut check = Vec::new();
     for (i, (&point, lm)) in all.iter().zip(&spec.landmarks).enumerate() {
@@ -360,20 +464,36 @@ fn solve_registration(
     }
     let start = View::new(&scene, seed)?;
     let range = DVec2::from(spec.search_deg);
-    let (solution, ambiguous) = solve(&fit, seed, range)?;
     let mut comparison = review.clone();
-    comparison.camera = Camera {
-        yaw: solution.angles.x as f32,
-        pitch: solution.angles.y as f32,
-        zoom: 1.,
-        span: Some((seed.height as f64 / solution.scale) as f32),
-        target: Some(solution.target.as_vec3().to_array()),
-        ..seed.clone()
-    };
-    let constrained = if let Some(px) = spec.padding_px {
-        contain(&scene, &mut comparison.camera, px)?
+    if !spans.is_empty() {
+        comparison.tracking = Some(Tracking {
+            landmarks: spec.landmarks.clone(),
+            spans: spec.spans.clone(),
+            max_span_increase_px: None,
+        });
+    }
+    let mut lens_trials = Vec::new();
+    let (ambiguous, constrained) = if !spec.lens_trials_deg.is_empty() || seed.fov_y_deg.is_some() {
+        let selection = lenses::select(&scene, spec, &fit, &check, &spans)?;
+        comparison.camera = selection.camera;
+        lens_trials = selection.trials;
+        (selection.ambiguous, false)
     } else {
-        false
+        let (solution, ambiguous) = orthographic(&fit, seed, range)?;
+        comparison.camera = Camera {
+            yaw: solution.angles.x as f32,
+            pitch: solution.angles.y as f32,
+            zoom: 1.,
+            span: Some((seed.height as f64 / solution.scale) as f32),
+            target: Some(solution.target.as_vec3().to_array()),
+            ..seed.clone()
+        };
+        let constrained = if let Some(px) = spec.padding_px {
+            contain(&scene, &mut comparison.camera, px)?
+        } else {
+            false
+        };
+        (ambiguous, constrained)
     };
     let view = View::new(&scene, &comparison.camera)?;
     let frame = render::render(
@@ -398,27 +518,7 @@ fn solve_registration(
             "no visible geometry after fitting",
         ));
     }
-    let landmarks: Vec<_> = all
-        .iter()
-        .zip(&spec.landmarks)
-        .map(|(&p, lm)| {
-            let at = projected(&view, p);
-            let idx = scene
-                .parts
-                .iter()
-                .position(|v| v.id == lm.part)
-                .expect("validated landmark");
-            Residual {
-                name: lm.name.clone(),
-                part: lm.part.clone(),
-                check_only: lm.check_only,
-                observed_px: lm.pixel,
-                projected_px: at.to_array(),
-                error_px: at.distance(p.image),
-                visible_part_pixels: visibility[idx],
-            }
-        })
-        .collect();
+    let landmarks = residuals(&scene, &view, &all, &spec.landmarks, &visibility);
     let mut warnings = Vec::new();
     if constrained {
         warnings.push("framing adjusted to preserve the requested border".into());
@@ -432,7 +532,11 @@ fn solve_registration(
     if landmarks.iter().any(|r| r.visible_part_pixels == 0) {
         warnings.push("a landmark mesh has no visible pixels".into());
     }
-    let delta = (solution.angles - DVec2::new(seed.yaw.into(), seed.pitch.into())).abs();
+    let delta = DVec2::new(
+        (comparison.camera.yaw - seed.yaw).into(),
+        (comparison.camera.pitch - seed.pitch).into(),
+    )
+    .abs();
     if (yaw > 0. && yaw - delta.x < 0.01) || (pitch > 0. && pitch - delta.y < 0.01) {
         warnings.push("fit reached an angular limit".into());
     }
@@ -442,7 +546,10 @@ fn solve_registration(
         || !fit_rms_px.is_finite()
         || landmarks.iter().any(|p| !p.error_px.is_finite())
     {
-        return Err("nonfinite projected landmarks".into());
+        return Err(
+            Error::precondition("invalid projected landmarks, check camera plane")
+                .with_target("camera"),
+        );
     }
     let seed_check_rms_px = (!check.is_empty()).then(|| rms(&start, &check));
     let check_rms_px = (!check.is_empty()).then(|| rms(&view, &check));
@@ -450,7 +557,28 @@ fn solve_registration(
         warnings.push("fit error increased after framing constraints".into());
     }
     if seed_check_rms_px.is_some_and(|v| !v.is_finite()) {
-        return Err("nonfinite check landmarks".into());
+        return Err(
+            Error::precondition("invalid check landmarks, check camera plane")
+                .with_target("camera"),
+        );
+    }
+    let mut check_delta_vs_orthographic_px = None;
+    if let Some(baseline) = lens_trials.first().filter(|l| l.camera.fov_y_deg.is_none()) {
+        check_delta_vs_orthographic_px = check_rms_px
+            .zip(baseline.check_rms_px)
+            .map(|(e, base)| e - base);
+        if check_delta_vs_orthographic_px.is_some_and(|delta| delta > 0.) {
+            warnings.push(
+                "selected lens worsened check error against the constrained orthographic fit"
+                    .into(),
+            );
+        }
+        if lens_trials
+            .iter()
+            .any(|trial| !trial.selected && trial.fit_rms_px <= fit_rms_px + 1.)
+        {
+            warnings.push("competing lens fits within 1 px RMS, focal length is uncertain".into());
+        }
     }
     if check_rms_px > seed_check_rms_px {
         warnings
@@ -465,7 +593,18 @@ fn solve_registration(
             source: spec.source.clone(),
             rights: spec.rights.clone(),
             intent: spec.intent.clone(),
-            projection: "estimated orthographic, no roll, no physical scale inferred",
+            projection: if comparison.camera.fov_y_deg.is_some() {
+                "estimated perspective, no roll or distortion, no physical scale inferred"
+            } else {
+                "estimated orthographic, no roll, no physical scale inferred"
+            },
+            spans: spans
+                .iter()
+                .enumerate()
+                .map(|(i, s)| s.measure(i, &view, &lens_trials))
+                .collect(),
+            check_delta_vs_orthographic_px,
+            lens_trials,
             seed_rms_px,
             fit_rms_px,
             seed_check_rms_px,

@@ -20,7 +20,7 @@ pub enum Mode {
     Ids,
 }
 
-/// Right-handed orthographic camera. Front is viewed from +Z, up is +Y.
+/// Right-handed camera, orthographic by default. Front is viewed from +Z, up is +Y.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Camera {
@@ -38,6 +38,11 @@ pub struct Camera {
     pub target: Option<[f32; 3]>,
     /// Vertical span at unit zoom in metres. Defaults to fit with a 12% margin.
     pub span: Option<f32>,
+    /// Vertical pinhole field of view at unit zoom in degrees. Omit for parallel rays.
+    /// The span is measured at the target plane.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 5.0, max = 110.0))]
+    pub fov_y_deg: Option<f32>,
     pub mode: Mode,
     /// Beauty pass exposure compensation in stops, from -4 through 4.
     pub exposure_ev: f32,
@@ -59,6 +64,7 @@ impl Default for Camera {
             zoom: 1.,
             target: None,
             span: None,
+            fov_y_deg: None,
             mode: Mode::Shaded,
             exposure_ev: 0.,
             key_light: [-0.49, 0.68, 0.59],
@@ -85,6 +91,12 @@ impl Camera {
             return Err(Error::range(
                 "expected finite yaw and target, pitch in ±90°, zoom in 0.01..=100 and positive finite span",
             ));
+        }
+        if self.fov_y_deg.is_some_and(|f| !(5.0..=110.).contains(&f)) {
+            return Err(
+                Error::range("vertical field of view must be in 5..=110 degrees")
+                    .with_target("fov_y_deg"),
+            );
         }
         if !(-4.0..=4.0).contains(&self.exposure_ev)
             || Vec3::from(self.key_light).try_normalize().is_none()

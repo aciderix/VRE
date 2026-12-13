@@ -88,8 +88,10 @@ fn has_surface(doc: &Document, shape: &Value, depth: usize) -> bool {
 fn shape_counts(value: &Value, counts: &mut BTreeMap<&'static str, usize>) {
     match value {
         Value::Object(map) => {
-            if map.get("kind").and_then(Value::as_str) == Some("radial") {
-                *counts.entry("radial").or_default() += 1;
+            match map.get("kind").and_then(Value::as_str) {
+                Some("radial") => *counts.entry("radial").or_default() += 1,
+                Some("path_array") => *counts.entry("path_array").or_default() += 1,
+                _ => (),
             }
             if map.get("recipe").is_some() {
                 *counts.entry("recipe_calls").or_default() += 1;
@@ -337,6 +339,7 @@ pub fn report(doc: &Document, scene: &Scene, query: &Query) -> Result<Value> {
         "repetition": {
             "recipe_calls": counts.get("recipe_calls").copied().unwrap_or(0),
             "radial_shapes": counts.get("radial").copied().unwrap_or(0),
+            "path_arrays": counts.get("path_array").copied().unwrap_or(0),
             "array_modifiers": arrays,
             "repeated_nodes": doc.parts.iter().filter(|n| n.repeat.is_some()).count(),
             "mirrored_nodes": doc.parts.iter().filter(|n| n.mirror.is_some()).count(),

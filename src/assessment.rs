@@ -460,6 +460,33 @@ mod tests {
         (project, spec)
     }
     #[test]
+    fn stored_review_replays_perspective_after_reload() {
+        let (mut project, mut spec) = fixture();
+        spec.cameras[0].fov_y_deg = Some(42.);
+        record(
+            &mut project,
+            &Record {
+                assessment: spec.clone(),
+                accept: true,
+                passes: 2,
+            },
+        )
+        .unwrap();
+        let restored = Project::from_bytes(&project.to_bytes().unwrap()).unwrap();
+        let views = &restored.reviews()[0].cameras;
+        assert_eq!(views[0].fov_y_deg, Some(42.));
+        assert_eq!(views[1].fov_y_deg, None);
+        let scene = restored.scene().unwrap();
+        for (original, fixed) in spec.cameras.iter().zip(views) {
+            assert!(fixed.span.is_some() && fixed.target.is_some());
+            assert_eq!(
+                render::render(&scene, original).unwrap().rgba,
+                render::render(&scene, fixed).unwrap().rgba
+            );
+        }
+    }
+
+    #[test]
     fn a_single_low_local_grade_blocks_a_strong_overall_score() {
         let (p, mut spec) = fixture();
         assert_eq!(assess(&p, &spec).unwrap()["status"], "meets_rubric");

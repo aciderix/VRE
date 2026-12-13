@@ -61,7 +61,7 @@ jobs:
       - name: Export the examples to GLB
         run: |
           mkdir -p out/glb
-          for model in relic gate guardian automaton sanctuary plume; do
+          for model in relic gate gate-v2 guardian automaton sanctuary plume; do
             target/release/vre export "examples/$model.json" "out/glb/$model.glb"
           done
       - name: Validate with the Khronos glTF-Validator
