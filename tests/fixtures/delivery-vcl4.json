@@ -1,0 +1,106 @@
+{
+  "version": 4,
+  "id": "garden",
+  "name": "Garden",
+  "brief": "",
+  "recipes": {
+    "block": {
+      "parameters": {},
+      "shape": {
+        "kind": "extrude",
+        "depth": 1,
+        "profile": [
+          [
+            -0.5,
+            0
+          ],
+          [
+            0.5,
+            0
+          ],
+          [
+            0.5,
+            1
+          ],
+          [
+            -0.5,
+            1
+          ]
+        ]
+      }
+    }
+  },
+  "parts": [
+    {
+      "id": "floor",
+      "name": "Floor",
+      "shape": {
+        "recipe": "block"
+      },
+      "scale": [
+        12,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "west",
+      "name": "West",
+      "position": [
+        -2,
+        1,
+        0
+      ],
+      "mirror": {
+        "rename": {
+          "from": "west",
+          "to": "east"
+        }
+      },
+      "repeat": {
+        "count": 2
+      }
+    },
+    {
+      "id": "west_base",
+      "name": "Base",
+      "parent": "west",
+      "shape": {
+        "recipe": "block"
+      },
+      "position": [
+        "=-i * 2",
+        0,
+        0
+      ],
+      "relations": [
+        {
+          "kind": "rests_on",
+          "target": "floor"
+        }
+      ]
+    },
+    {
+      "id": "west_post",
+      "name": "Post",
+      "parent": "west_base",
+      "repeat": {
+        "count": 2,
+        "index": "j"
+      },
+      "shape": {
+        "recipe": "block"
+      },
+      "scale": [
+        0.25,
+        1,
+        1
+      ],
+      "position": [
+        "=j * 0.5 - 0.25",
+        1,
+        0
+      ]
+    }
+  ]
+}

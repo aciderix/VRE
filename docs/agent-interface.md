@@ -90,7 +90,7 @@ The initial tool vocabulary should be deliberately small. Expand it based on rea
 | Inspection | render view, generate turntable, inspect silhouette, inspect topology |
 | Validation | run checks, retrieve diagnostics, compare revisions |
 | History | preview diff, undo, redo, create revision, restore |
-| Delivery | export, package, validate export |
+| Delivery | [Measure a revision or preview with `delivery`, then write a checked GLB with `export_glb`](delivery.md#agent-contract). Portable packaging is planned. |
 
 These names are conceptual. Final tool names and schemas should be established by the first protocol implementation and tested with multiple agent clients.
 

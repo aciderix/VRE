@@ -247,7 +247,7 @@ impl Tests {
     fn visit(&mut self, faces: [&[Face]; 2], nodes: [&Tree; 2], best: &mut Witness) -> Result<()> {
         self.boxes += 1;
         if self.boxes > MAX_BOX_PAIRS {
-            return Err(BUDGET_ERROR.into());
+            return Err(vre_core::Error::limit(BUDGET_ERROR));
         }
         let [a, b] = nodes;
         if a.lower_bound_squared(b) >= best.squared {
@@ -272,7 +272,7 @@ impl Tests {
                 for right in &faces[1][b.range.clone()] {
                     self.triangles += 1;
                     if self.triangles > MAX_FACE_PAIRS {
-                        return Err(BUDGET_ERROR.into());
+                        return Err(vre_core::Error::limit(BUDGET_ERROR));
                     }
                     best.compare(left, right);
                     if best.squared == 0. {

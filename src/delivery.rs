@@ -8,9 +8,12 @@ use serde_json::{Value, json};
 
 mod ao;
 mod import;
+mod indexed;
 mod inspection;
+mod report;
 pub use ao::bake_ao;
 pub use import::import_glb;
+pub use report::{Export, Package, Request, prepare};
 
 // Position (3), normal (3), UV (2) and source vertex ID (1), all float32.
 const STRIDE: usize = 9 * 4;
@@ -76,7 +79,6 @@ fn layout(scene: &Scene) -> Result<Layout> {
             result.roots.push(i);
         }
 
-        let Some(mesh) = &part.mesh else { continue };
         let mat = &part.material;
         if !mat
             .color
@@ -92,6 +94,7 @@ fn layout(scene: &Scene) -> Result<Layout> {
         {
             return Err(err!("{id}: invalid material channels"));
         }
+        let Some(mesh) = &part.mesh else { continue };
         if mesh.indices.is_empty() {
             return Err(err!("{id}: empty mesh"));
         }
@@ -225,6 +228,35 @@ fn write_triangle(
 
 /// Produce a self-contained glTF 2.0 binary. No files are touched.
 pub fn glb(scene: &Scene) -> Result<Vec<u8>> {
+    glb_with_profile(scene, Profile::Atlas)
+}
+
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Profile {
+    /// Isolated triangle UV charts for the ambient occlusion atlas.
+    #[default]
+    Atlas,
+    /// Reuse vertices across matching normals. No texture coordinates.
+    Indexed,
+}
+
+pub fn glb_with_profile(scene: &Scene, profile: Profile) -> Result<Vec<u8>> {
+    Ok(encode(scene, profile)?.0)
+}
+
+fn encode(scene: &Scene, profile: Profile) -> Result<(Vec<u8>, usize)> {
+    let mut vertices = 0;
     let layout = layout(scene)?;
     if layout.triangles == 0 {
         return Err(vre_core::Error::precondition(
@@ -244,6 +276,9 @@ pub fn glb(scene: &Scene) -> Result<Vec<u8>> {
     let mut accessors = Vec::new();
     for (i, part) in scene.parts.iter().enumerate() {
         let mut node = json!({"name":part.name,"extras":{"vre_id":part.id}});
+        if part.mesh.is_none() && part.material != Material::default() {
+            node["extras"]["vre_group_material"] = json!(part.material);
+        }
         if let Some(role) = &part.role {
             node["extras"]["vre_role"] = json!(role);
         }
@@ -257,33 +292,50 @@ pub fn glb(scene: &Scene) -> Result<Vec<u8>> {
             node["children"] = json!(layout.children[i]);
         }
         if let (Some(mesh), Some(bounds)) = (&part.mesh, layout.bounds[i]) {
-            let offset = bin.len();
-            let normals = part.material.smooth.then(|| crate::normals::smooth(mesh));
-            for (face, indices) in mesh.indices.iter().enumerate() {
-                write_triangle(
+            let mut primitive = if profile == Profile::Indexed {
+                let (primitive, count) = indexed::write(
+                    mesh,
+                    bounds,
+                    part.material.smooth,
                     &mut bin,
-                    triangle(mesh, *indices),
-                    *indices,
-                    normals.as_ref().map(|n| &n[face]),
-                    tile,
-                    side,
+                    &mut views,
+                    &mut accessors,
                 );
-                tile += 1;
-            }
-            let view = views.len();
-            views.push(json!({
-                "buffer":0, "byteOffset":offset, "byteLength":bin.len()-offset,
-                "byteStride":STRIDE, "target":34962
-            }));
-            let base = accessors.len();
-            for (byte_offset, format) in [(0, "VEC3"), (12, "VEC3"), (24, "VEC2"), (32, "SCALAR")] {
-                accessors.push(json!({
-                    "bufferView":view, "byteOffset":byte_offset, "componentType":5126,
-                    "count":mesh.indices.len()*3, "type":format
+                vertices += count;
+                primitive
+            } else {
+                vertices += mesh.indices.len() * 3;
+                let offset = bin.len();
+                let normals = part.material.smooth.then(|| crate::normals::smooth(mesh));
+                for (face, indices) in mesh.indices.iter().enumerate() {
+                    write_triangle(
+                        &mut bin,
+                        triangle(mesh, *indices),
+                        *indices,
+                        normals.as_ref().map(|n| &n[face]),
+                        tile,
+                        side,
+                    );
+                    tile += 1;
+                }
+                let view = views.len();
+                views.push(json!({
+                    "buffer":0, "byteOffset":offset, "byteLength":bin.len()-offset,
+                    "byteStride":STRIDE, "target":34962
                 }));
-            }
-            accessors[base]["min"] = json!(bounds.min.to_array());
-            accessors[base]["max"] = json!(bounds.max.to_array());
+                let base = accessors.len();
+                for (byte_offset, format) in
+                    [(0, "VEC3"), (12, "VEC3"), (24, "VEC2"), (32, "SCALAR")]
+                {
+                    accessors.push(json!({
+                        "bufferView":view, "byteOffset":byte_offset, "componentType":5126,
+                        "count":mesh.indices.len()*3, "type":format
+                    }));
+                }
+                accessors[base]["min"] = json!(bounds.min.to_array());
+                accessors[base]["max"] = json!(bounds.max.to_array());
+                json!({"attributes":{"POSITION":base, "NORMAL":base+1, "TEXCOORD_0":base+2, "_VRE_VERTEX":base+3}})
+            };
             let material = palette
                 .iter()
                 .position(|m| *m == &part.material)
@@ -293,11 +345,8 @@ pub fn glb(scene: &Scene) -> Result<Vec<u8>> {
                     materials.len() - 1
                 });
             node["mesh"] = json!(meshes.len());
-            meshes.push(json!({
-                "name":part.name,
-                "primitives":[{"attributes":{"POSITION":base, "NORMAL":base+1, "TEXCOORD_0":base+2, "_VRE_VERTEX":base+3},
-                    "material":material}]
-            }));
+            primitive["material"] = json!(material);
+            meshes.push(json!({"name":part.name,"primitives":[primitive]}));
         }
         nodes.push(node);
     }
@@ -331,5 +380,5 @@ pub fn glb(scene: &Scene) -> Result<Vec<u8>> {
         out.extend(tag);
         out.extend(bytes);
     }
-    Ok(out)
+    Ok((out, vertices))
 }

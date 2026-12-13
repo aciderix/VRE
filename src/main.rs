@@ -42,7 +42,8 @@ const HELP: &str = r#"VRE — agent-native 3D workshop
   vre views PROJECT OUTPUT.png
   vre turntable PROJECT OUTPUT.png
   vre bake PROJECT OUTPUT.png SIZE DISTANCE_M
-  vre export PROJECT OUTPUT.glb
+  vre delivery PROJECT [QUERY [PROOF.png]]
+  vre export PROJECT OUTPUT.glb [atlas|indexed]
   vre schema
   vre mcp PROJECT [OUTPUT.glb]
 PROJECT accepts either a VCL source or a .vre project. Editing commands replace
@@ -263,8 +264,7 @@ fn run(args: &[String]) -> Result<Value> {
         }
         ("preview", [edit, output @ ..]) if output.len() <= 1 => {
             let edit: vre::Edit = read_json(Path::new(edit))?;
-            let preview = edit.preview(&project)?;
-            let mut result = vre::diff(&project.scene()?, &preview);
+            let (mut result, preview) = edit.preview_diff(&project)?;
             if let Some(output) = output.first() {
                 result["image"] = artifact(
                     path,
@@ -345,7 +345,42 @@ fn run(args: &[String]) -> Result<Value> {
             out,
             delivery::bake_ao(&project.scene()?, parse(size)?, parse(distance)?)?,
         ),
-        ("export", [out]) => artifact(path, out, delivery::glb(&project.scene()?)?),
+        ("delivery", args) if args.len() <= 2 => {
+            let query = args.first().map_or(Ok(json!({})), |q| json_argument(q))?;
+            let mut request: delivery::Request =
+                serde_json::from_value(query).map_err(|e| Error::invalid(e.to_string()))?;
+            if args.len() == 2 {
+                request.proof_camera.get_or_insert_default();
+            } else if request.proof_camera.is_some() {
+                return Err(Error::invalid(
+                    "supply a PNG destination for proof_camera or use vre call",
+                ));
+            }
+            let mut package = delivery::prepare(&project, &request)?;
+            if let (Some(out), Some(png)) = (args.get(1), package.proof) {
+                if Path::new(out).exists()
+                    && std::fs::canonicalize(out).ok() == std::fs::canonicalize(&args[0]).ok()
+                {
+                    return Err(Error::invalid("proof would overwrite its query"));
+                }
+                package.report["sheet"] = artifact(path, out, png)?;
+            }
+            Ok(package.report)
+        }
+        ("export", [out, profile @ ..]) if profile.len() <= 1 => {
+            let profile = profile.first().map_or("atlas", String::as_str);
+            let host = vre::tools::Host {
+                project: path,
+                export: Some(Path::new(out)),
+                actor: "cli",
+            };
+            Ok(vre::tools::call(
+                &host,
+                "export_glb",
+                json!({"revision":project.revision(),"profile":profile}),
+            )?
+            .data)
+        }
         ("source", [out]) => artifact(
             path,
             out,

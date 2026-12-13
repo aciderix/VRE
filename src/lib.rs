@@ -47,6 +47,15 @@ impl Edit {
         project.check(self.revision, &self.label)?;
         Ok(project.evaluate(&self.changes)?.1)
     }
+    /// Include document-only changes that a geometry diff cannot see.
+    pub fn preview_diff(&self, project: &Project) -> Result<(Value, Scene)> {
+        project.check(self.revision, &self.label)?;
+        let (doc, scene) = project.evaluate(&self.changes)?;
+        let mut result = diff(&project.scene()?, &scene);
+        result["requirements_changed"] = json!(doc.requirements != project.document().requirements);
+        result["version_changed"] = json!(doc.version != project.document().version);
+        Ok((result, scene))
+    }
     pub fn commit(&self, project: &mut Project) -> Result<()> {
         project.commit(self.revision, &self.label, &self.changes)
     }
@@ -73,6 +82,10 @@ pub fn summary(project: &Project) -> Value {
         "history":{"states":project.history().count(),"dropped_states":project.dropped_states(),
             "journal":project.journal().len()}
     });
+    if let Some(req) = &doc.requirements {
+        summary["version"] = json!(doc.version);
+        summary["requirements"] = json!({"intent":req.intent,"checks":req.checks.len()});
+    }
     if !derived.is_empty() {
         summary["version"] = json!(doc.version);
         summary["derived"] = Value::Object(derived);
@@ -97,6 +110,8 @@ pub fn diff(before: &Scene, after: &Scene) -> Value {
 
 pub fn schemas() -> Value {
     json!({
+        "delivery":schemars::schema_for!(delivery::Request),
+        "requirements":schemars::schema_for!(vre_core::Requirements),
         "vcl":schemars::schema_for!(vre_core::Document),
         "shape":schemars::schema_for!(vre_core::geometry::Shape),
         "repeat":schemars::schema_for!(vre_core::Repeat),

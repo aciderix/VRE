@@ -22,6 +22,9 @@ pub struct Document {
     pub id: String,
     pub name: String,
     pub brief: String,
+    /// VCL 5 design intent and measurable delivery requirements.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requirements: Option<crate::Requirements>,
     /// Named controls, each a bare number or a declaration with unit, range and purpose.
     #[serde(default)]
     pub parameters: BTreeMap<String, Parameter>,
@@ -64,8 +67,8 @@ pub struct Derived {
 
 /// Newest VCL version this build reads. Version 2 adds expressions and
 /// derived quantities, version 3 repetition, mirroring and the `count`
-/// unit, and version 4 declared relations. Every older document is valid in a newer version.
-pub const VCL_VERSION: u32 = 4;
+/// unit, version 4 declared relations and version 5 delivery requirements.
+pub const VCL_VERSION: u32 = 5;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -464,6 +467,9 @@ impl Document {
 
     /// The first version that holds every feature the document uses.
     pub fn required_version(&self) -> u32 {
+        if self.requirements.is_some() {
+            return 5;
+        }
         if self
             .parts
             .iter()
@@ -612,7 +618,9 @@ impl Document {
         }
         let required = self.required_version();
         if self.version < required {
-            let feature = if required == 4 {
+            let feature = if required == 5 {
+                "delivery requirements need VCL version 5"
+            } else if required == 4 {
                 "relations, roles and part provenance need VCL version 4"
             } else if required == 3 {
                 "repetition, mirroring and counted controls need VCL version 3"
@@ -781,6 +789,9 @@ impl Document {
                 Ok(())
             })();
             result.map_err(|e| in_node(e, &instance.id))?;
+        }
+        if let Some(requirements) = &self.requirements {
+            requirements.validate(&parts)?;
         }
         Ok(Scene {
             id: self.id.clone(),

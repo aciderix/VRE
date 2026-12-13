@@ -626,3 +626,51 @@ fn the_review_loop_behaves_the_same_through_cli_and_mcp() {
     }
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn delivery_previews_checks_and_guards_the_previous_export() {
+    let dir = temp("delivery");
+    let file = dir.join("garden.vre");
+    let path = file.to_str().unwrap();
+    let png = dir.join("proof.png");
+    let glb = dir.join("garden.glb");
+    let out = glb.to_str().unwrap();
+    cli(&["open", "tests/fixtures/delivery-vcl4.json", path], true);
+    let initial = std::fs::read(path).unwrap();
+    let query = json!({"profile":"indexed","proof_camera":{"width":64,"height":64},
+    "preview":{"revision":0,"label":"Require an atlas","changes":[{"op":"upgrade","version":5},
+    {"op":"requirements","requirements":{"intent":"redesign","checks":{
+        "uv":{"kind":"uv_atlas"},"joints":{"kind":"joints"},"budget":{"kind":"triangles","max":1},
+        "height":{"kind":"extent","axis":"y","min_m":2.9,"max_m":3.1},
+        "gap":{"kind":"gap","a":"west_base_0","b":"east_base_0","min_m":2.9},
+        "floating":{"kind":"floating","max":0}
+    }}}]}});
+    let edit = dir.join("edit.json");
+    std::fs::write(&edit, query["preview"].to_string()).unwrap();
+    let edit = edit.to_str().unwrap();
+    let diff = cli(&["preview", path, edit], true);
+    assert_eq!(diff["requirements_changed"], true);
+    assert_eq!(diff["version_changed"], true);
+    assert_eq!(diff["changed"], json!([]));
+    let args = ["delivery", path, &query.to_string(), png.to_str().unwrap()];
+    let report = cli(&args, true);
+    assert_eq!(report["preview"], true);
+    assert_eq!(report["blocked"], json!(["budget", "uv"]), "{report}");
+    assert_eq!(report["proof"]["changed_pixels"], 0);
+    assert!(std::fs::read(&png).unwrap().starts_with(b"\x89PNG"));
+    assert_eq!(std::fs::read(path).unwrap(), initial);
+    cli(&["apply", path, edit], true);
+    assert_eq!(cli(&args, false)["error"]["code"], "stale_revision");
+    std::fs::write(out, b"last good export").unwrap();
+    let err = cli(&["export", path, out, "indexed"], false);
+    assert_eq!(err["error"]["code"], "precondition");
+    assert_eq!(err["error"]["target"], "budget");
+    assert_eq!(err["error"]["details"]["blocked"], report["blocked"]);
+    assert_eq!(std::fs::read(out).unwrap(), b"last good export");
+    cli(&["undo", path], true);
+    let approved = cli(&["export", path, out, "indexed"], true);
+    assert_eq!(approved["status"], "ready");
+    assert_eq!(approved["sha256"], report["sha256"]);
+    assert_eq!(approved["bytes"], std::fs::metadata(out).unwrap().len());
+    std::fs::remove_dir_all(dir).unwrap();
+}

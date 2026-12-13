@@ -22,6 +22,8 @@ The [gate study](docs/gate-v2.md) keeps the original PNG and both editable sourc
 
 The [VCL 4 assembly](docs/assembly.md) checks 24 declared joints, including the mirrored hems and the meridian bearings. Its piers and towers are declared once and mirrored, the `flank` control sets how many stones repeat around the arch, and no part holds explicit triangles.
 
+The [VCL 5 delivery example](docs/delivery.md#measuring-a-proposed-delivery) tests a proposed brief on this gate. It measures the opening and the download size, then shows which surface detail a standard viewer can lose.
+
 ### Fit the camera to an original image
 
 [Compare the owl and its reference](docs/artwork/automaton-landmarks.png) or [repeat the five registration trials](docs/registration.md). VRE can [compare perspective and orthographic cameras](docs/perspective.md), then measure the distance between named features under a fixed view. Withheld points favor the new framing on the sanctuary and flag a regression on the pendant. A review checkpoint preserves the original PNG, editable project, decision and both camera views.
@@ -121,6 +123,7 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [ADR 0011](docs/decisions/0011-annotated-openings-and-path-arrays.md) — annotated openings in a reference and rigid copies along a curve.
 - [ADR 0012](docs/decisions/0012-vcl-repetition-and-symmetry.md) — VCL version 3: repeated parts, mirrored twins, arc paths and counted controls.
 - [ADR 0013](docs/decisions/0013-assembly-contacts-and-relations.md) — VCL 4 contact checks, semantic roles and per-part provenance.
+- [ADR 0014](docs/decisions/0014-delivery-requirements-and-indexed-glb.md) — VCL 5 delivery briefs and indexed GLB.
 - [December 2026 audit](docs/audits/2026-12-12-audit.md) — independent verification of the prototype and the plan that followed, in French.
 
 ## Roadmap at a glance

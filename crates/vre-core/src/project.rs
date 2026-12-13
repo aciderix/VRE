@@ -72,6 +72,11 @@ pub enum Change {
         id: String,
         recipe: Recipe,
     },
+    /// Replace the VCL 5 delivery brief and all its checks.
+    Requirements {
+        requirements: crate::Requirements,
+    },
+    ClearRequirements {},
     Brief {
         text: String,
     },
@@ -87,7 +92,7 @@ pub enum Change {
     },
     /// Raise the document to a newer VCL version, at most the newest this
     /// build reads. Version 2 adds expressions and derived quantities,
-    /// version 3 repetition, mirroring and counted controls, version 4 joint intent.
+    /// version 3 repetition, mirroring and counted controls, version 4 joint intent, version 5 delivery checks.
     Upgrade {
         version: u32,
     },
@@ -105,6 +110,8 @@ impl Change {
             Change::Remove { id } => ("remove", Some(id.clone()), None),
             Change::Material { id, .. } => ("material", Some(id.clone()), None),
             Change::Recipe { id, .. } => ("recipe", Some(id.clone()), None),
+            Change::Requirements { .. } => ("requirements", None, None),
+            Change::ClearRequirements {} => ("clear_requirements", None, None),
             Change::Brief { .. } => ("brief", None, None),
             Change::Derive { key, .. } => ("derive", Some(key.clone()), None),
             Change::Undefine { key } => ("undefine", Some(key.clone()), None),
@@ -187,6 +194,8 @@ impl Change {
             Change::Recipe { id, recipe } => {
                 doc.recipes.insert(id.clone(), recipe.clone());
             }
+            Change::Requirements { requirements } => doc.requirements = Some(requirements.clone()),
+            Change::ClearRequirements {} => doc.requirements = None,
             Change::Brief { text } => doc.brief = text.clone(),
             Change::Derive { key, derived } => {
                 if doc.parameters.contains_key(key) {

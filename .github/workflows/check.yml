@@ -35,7 +35,7 @@ jobs:
       - run: rustup toolchain install 1.89.0 --profile minimal
       - run: cargo +1.89.0 check --locked --workspace --all-targets --all-features
 
-  # The six editable examples at full resolution: topology, framing,
+  # The editable examples at full resolution: topology, framing,
   # declared parameter ranges, registration and bounded agent responses.
   artwork:
     runs-on: ubuntu-latest
@@ -61,8 +61,9 @@ jobs:
       - name: Export the examples to GLB
         run: |
           mkdir -p out/glb
-          for model in relic gate gate-v2 guardian automaton sanctuary plume; do
+          for model in relic gate gate-v2 guardian automaton sanctuary plume portal; do
             target/release/vre export "examples/$model.json" "out/glb/$model.glb"
+            target/release/vre export "examples/$model.json" "out/glb/$model-indexed.glb" indexed
           done
       - name: Validate with the Khronos glTF-Validator
         run: |

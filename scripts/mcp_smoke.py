@@ -31,7 +31,7 @@ async def exercise(session, export):
     check(hints["summary"].readOnlyHint and not hints["apply"].readOnlyHint, "wrong tool hints")
     check(hints["apply"].destructiveHint, "apply must be marked destructive")
     required = {"assembly", "settle", "create", "inspect", "summary", "preview", "render", "pick",
-                "apply", "undo", "redo", "export_glb", "inlay", "register", "compare", "clearance", "assess",
+                "apply", "undo", "redo", "delivery", "export_glb", "inlay", "register", "compare", "clearance", "assess",
                 "review", "reviews", "repair", "revert"}
     check(required <= tools, f"missing tools: {required - tools}")
     check(hints["reviews"].readOnlyHint and not hints["review"].readOnlyHint, "wrong review hints")
@@ -55,7 +55,7 @@ async def exercise(session, export):
             check(result.isError and expect_error in block.text, f"{name}: {block.text}")
             return
         check(not result.isError, f"{name}: {block.text}")
-        if name == "render":
+        if name == "render" or (name == "delivery" and "proof_camera" in args):
             image = result.content[1]
             check(isinstance(image, ImageContent) and image.mimeType == "image/png", "missing PNG")
             data = base64.b64decode(image.data, validate=True)
@@ -63,7 +63,7 @@ async def exercise(session, export):
         return json.loads(block.text)
 
     schemas = await read("vre://schema")
-    check({"relation", "assembly", "vcl", "shape", "edit", "inlay", "comparison", "clearance", "assessment"} <= schemas.keys(), "missing VCL schemas")
+    check({"requirements", "delivery", "relation", "assembly", "vcl", "shape", "edit", "inlay", "comparison", "clearance", "assessment"} <= schemas.keys(), "missing VCL schemas")
     source = json.loads((ROOT / "examples/relic.json").read_text(encoding="utf-8"))
     created = await call("create", source)
     await call("create", source, expect_error="already exists")
@@ -163,6 +163,13 @@ async def exercise(session, export):
     data = export.read_bytes()
     check(struct.unpack_from("<4sII", data) == (b"glTF", 2, len(data)), "invalid GLB header")
     check(artifact["bytes"] == len(data), "wrong export length")
+    check(hints["delivery"].readOnlyHint, "delivery should be read-only")
+    preview = await call("delivery", {"profile": "indexed", "proof_camera": {"width": 64, "height": 64}})
+    check(preview["status"] == "ready" and export.read_bytes() == data, "delivery wrote to disk")
+    compact = await call("export_glb", {"revision": final["revision"], "profile": "indexed"})
+    check(compact["sha256"] == preview["sha256"] == hashlib.sha256(export.read_bytes()).hexdigest(),
+          "export differed from the inspected package")
+    check(compact["bytes"] < len(data), "expected a smaller indexed relic")
     print(f"MCP {handshake.protocolVersion}: {len(tools)} tools, "
           f"{stats['triangles']} triangles, {len(data)} GLB bytes")
 

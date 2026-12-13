@@ -152,6 +152,17 @@ pub fn run(project: &mut Project, spec: &Repair) -> Result<Value> {
             .filter(|f| f.name != target.name)
             .collect(),
     };
+    if spec.edit.changes.iter().any(|change| {
+        matches!(
+            change,
+            vre_core::Change::Requirements { .. } | vre_core::Change::ClearRequirements {}
+        )
+    }) {
+        return Err(
+            Error::precondition("edit delivery requirements separately from a repair")
+                .with_target("edit.changes"),
+        );
+    }
     let before = project.scene()?;
     let after = spec.edit.preview(project)?;
     let target_parts: BTreeSet<&str> = target.parts.iter().map(String::as_str).collect();
@@ -465,6 +476,15 @@ mod tests {
         assert_eq!(
             run(&mut p, &large).unwrap_err().code,
             vre_core::ErrorCode::OutOfRange
+        );
+        let mut erase = pass(&p, "post", 0.6);
+        erase
+            .edit
+            .changes
+            .push(vre_core::Change::ClearRequirements {});
+        assert_eq!(
+            run(&mut p, &erase).unwrap_err().target.as_deref(),
+            Some("edit.changes")
         );
         // Only blocked cells can be addressed.
         let mut passing = pass(&p, "post", 0.6);

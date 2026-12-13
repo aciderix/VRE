@@ -79,7 +79,9 @@ The Cargo workspace declares Rust 2024 with a minimum Rust version of 1.89. The 
 
 VCL version 1 describes one asset. Each part has a stable ID and a name. A parent relationship composes local transforms. A group can omit its shape. A shape may reference a recipe and named parameters. The compiler resolves these references, validates concrete shape inputs and emits world-space geometry. The GLB preserves the hierarchy with identity node transforms so placement is applied exactly once.
 
-VCL 4 adds [declared relations, roles and provenance](assembly.md). The core validates declarations and binds generated targets in shared repeat and mirror scopes. The workshop measures the compiled surfaces, including for preview and repair. Requirements live in editable sources and in the static GLB profile as resolved node metadata. Explicit document upgrades preserve existing project history in wrapper format 3.
+VCL 4 adds [declared relations, roles and provenance](assembly.md). The core validates declarations and binds generated targets in shared repeat and mirror scopes. The workshop measures the compiled surfaces, including for preview and repair. Joint declarations live in editable sources and in the static GLB profile as resolved node metadata. Explicit document upgrades preserve existing project history in wrapper format 3.
+
+VCL 5 adds optional [delivery requirements](delivery.md#defining-a-brief) in the source document. The compiler checks the declaration and mesh targets. The workshop measures the compiled geometry and the actual archive, with the same checks available in a preview. Both GLB profiles preserve the resolved assembly. The editable brief stays in the project.
 
 ### Longer-term boundaries
 

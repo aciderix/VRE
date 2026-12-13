@@ -298,3 +298,67 @@ fn static_profile_preserves_vcl4_intent_and_revalidates_its_targets() {
     }];
     assert!(import_glb(&glb(&scene).unwrap()).is_err());
 }
+
+#[test]
+fn indexed_profile_shares_smooth_corners_but_respects_creases_and_indices() {
+    let mut scene = sample();
+    let encode = |scene: &Scene| {
+        let (data, n) = super::encode(scene, Profile::Indexed).unwrap();
+        let recovered = import_glb(&data).unwrap().compile().unwrap();
+        assert_eq!(recovered, *scene);
+        assert_eq!(
+            glb_with_profile(&recovered, Profile::Indexed).unwrap(),
+            data
+        );
+        (data, n)
+    };
+    let (mut bytes, n) = encode(&scene);
+    assert_eq!(n, 4);
+    let json_len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    let doc: Value = serde_json::from_slice(&bytes[20..20 + json_len]).unwrap();
+    let primitive = &doc["meshes"][0]["primitives"][0];
+    assert!(primitive["attributes"].get("TEXCOORD_0").is_none());
+    assert_eq!(primitive["indices"], 3);
+    assert_eq!(doc["accessors"][3]["count"], 6);
+    assert_eq!(doc["accessors"][3]["componentType"], 5123);
+    let end = bytes.len();
+    bytes[end - 2..].copy_from_slice(&u16::MAX.to_le_bytes());
+    assert!(import_glb(&bytes).is_err());
+    scene.parts[1].mesh.as_mut().unwrap().positions[3][2] += 0.1;
+    assert_eq!(encode(&scene).1, 6);
+    scene.parts[1].material.smooth = true;
+    assert_eq!(encode(&scene).1, 4);
+    scene.parts[1].mesh.as_mut().unwrap().indices.pop();
+    scene.parts[1].mesh.as_mut().unwrap().positions.pop();
+    assert_eq!(encode(&scene).1, 3);
+}
+
+#[test]
+fn indexed_large_mesh_uses_u32_without_the_restart_index() {
+    let mut scene = sample();
+    let mesh = scene.parts[1].mesh.as_mut().unwrap();
+    mesh.positions.clear();
+    mesh.indices.clear();
+    for i in 0..21846 {
+        let x = i as f32 * 0.01;
+        mesh.positions
+            .extend([[x, 0., 0.], [x + 1., 0., 0.], [x, 1., 0.]]);
+        mesh.indices.push([i * 3, i * 3 + 1, i * 3 + 2]);
+    }
+    let bytes = glb_with_profile(&scene, Profile::Indexed).unwrap();
+    let len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    let doc: Value = serde_json::from_slice(&bytes[20..20 + len]).unwrap();
+    assert_eq!(doc["accessors"][3]["componentType"], 5125);
+    assert_eq!(import_glb(&bytes).unwrap().compile().unwrap(), scene);
+}
+
+#[test]
+fn material_on_a_meshless_group_survives_both_profiles() {
+    let mut scene = sample();
+    scene.parts[0].material.metallic = 0.7;
+    for profile in [Profile::Indexed, Profile::Atlas] {
+        let bytes = glb_with_profile(&scene, profile).unwrap();
+        let recovered = import_glb(&bytes).unwrap().compile().unwrap();
+        assert_eq!(recovered.parts, scene.parts);
+    }
+}

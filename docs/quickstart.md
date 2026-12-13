@@ -143,6 +143,8 @@ Branch on `code`: `invalid_input`, `invalid_document`, `not_found`, `already_exi
 | `restore DIRECTORY NEW.vre` | Check the stored evidence and recover the project in a new file. |
 | `compare PROJECT REFERENCE.png SETTINGS.json [SHEET.png]` | [Compare a registered reference](refinement.md), test proposed changes and protect approved regions. |
 | `clearance PROJECT SETTINGS.json` | Measure the nearest surface points of two named mesh parts in metres. |
+| `delivery PROJECT [QUERY [PROOF.png]]` | [Test a delivery brief](delivery.md#measuring-a-proposed-delivery), reopen the archive in memory and optionally compare surface grain. |
+| `export PROJECT OUTPUT.glb [PROFILE]` | Check and write the saved revision. Use `atlas` (default) for UVs or `indexed` for compact untextured meshes. |
 | `assembly PROJECT [QUERY]` | [Check contacts and VCL 4 relations](assembly.md) in the current scene or in an edit preview. |
 | `settle PROJECT SETTINGS` | [Propose lowering](assembly.md#lower-floating-parts-onto-their-support) up to 32 floating parts along −Y onto the first surface below, as an edit to preview and apply. |
 | `assess PROJECT ASSESSMENT.json` | Check an agent or artist's five-criterion critique in two views. |
@@ -184,7 +186,7 @@ The server returns short workflow instructions at initialization and marks each 
 
 The journal attributes MCP edits to `mcp:CLIENT/VERSION` from the client's `clientInfo`, CLI edits to `VRE_ACTOR` or `cli`, and Studio edits to `studio`. On the largest example every default response stays under 16 KiB. `vre call PROJECT TOOL ARGUMENTS` runs the same tools from a shell, and a test checks that both surfaces return the same data.
 
-The [Python smoke test](../scripts/mcp_smoke.py) drives the server with the official SDK on disposable paths: discovery, hints including those of the review tools, resources, creation, registration, preview, picking, comparison, assessment, structured errors, undo, redo, attribution and export. CI runs it on every push.
+The [Python smoke test](../scripts/mcp_smoke.py) drives the server with the official SDK on disposable paths: discovery, hints including those of the review tools, resources, creation, registration, preview, picking, comparison, assessment, structured errors, undo, redo, attribution, delivery proofs and export digest checks. CI runs it on every push.
 
 ```sh
 python3 -m venv /tmp/vre-client
@@ -205,6 +207,6 @@ cargo test --locked --workspace --all-features
 cargo test --release --locked --test artwork -- --ignored
 ```
 
-The default tests include property tests on geometry invariants, declared parameters, errors and history; raise `PROPTEST_CASES` for a longer search. The ignored release tests build the six examples at full resolution, check every declared parameter at both ends of its range and bound the default agent responses. CI also checks Rust 1.89, runs the tests on macOS and Windows, validates the exported GLBs with the Khronos glTF-Validator through [`scripts/validate_gltf.mjs`](../scripts/validate_gltf.mjs) and runs the MCP smoke test.
+The default tests include property tests on geometry invariants, declared parameters, errors and history; raise `PROPTEST_CASES` for a longer search. The ignored release tests build the seven artwork examples at full resolution, check every declared parameter at both ends of its range and bound the default agent responses. CI also checks Rust 1.89, runs the tests on macOS and Windows, validates both GLB profiles on eight examples with the Khronos glTF-Validator through [`scripts/validate_gltf.mjs`](../scripts/validate_gltf.mjs) and runs the MCP smoke test.
 
-The [roadmap](roadmap.md#implementation-status) tracks the remaining milestones. The prototype uses full recomputation, bounded linear history, local operations and a limited static GLB profile. Inspect assembly intersections beyond the [measured pairs](refinement.md#measure-a-contact). A reviewing agent or artist supplies the [artistic judgments](refinement.md#assess-the-artwork).
+The [roadmap](roadmap.md#implementation-status) tracks the remaining milestones. The prototype uses full recomputation, bounded linear history, local operations and two static GLB profiles. Inspect assembly intersections beyond the [measured pairs](refinement.md#measure-a-contact). A reviewing agent or artist supplies the [artistic judgments](refinement.md#assess-the-artwork).

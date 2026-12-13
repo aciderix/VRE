@@ -656,6 +656,7 @@ pub fn source(project: &Project, query: &SourceQuery) -> Result<Value> {
     Ok(json!({
         "revision": project.revision(),
         "id": doc.id, "name": doc.name, "version": doc.version, "brief": doc.brief,
+        "requirements":doc.requirements,
         "parameters": doc.parameters,
         "derived": doc.derived,
         "material_ids": doc.materials.keys().collect::<Vec<_>>(),

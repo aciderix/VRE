@@ -146,6 +146,7 @@ fn default_agent_responses_stay_small_on_the_largest_scene() {
     };
     for (name, args) in [
         ("summary", serde_json::json!({})),
+        ("delivery", serde_json::json!({})),
         ("inspect", serde_json::json!({})),
         ("inspect", serde_json::json!({"detail":"parts"})),
         ("critique", serde_json::json!({})),
@@ -516,4 +517,40 @@ fn gate_revision_preserves_support_and_reduces_mismatch_at_fixed_framing() {
         assert_eq!(check["relation"], relation, "{a}, {b}");
         assert!(check["crossing"].is_null(), "{a}, {b}");
     }
+}
+
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn gate_delivery_catches_both_profile_and_geometry_regressions() {
+    let mut project = Project::load(Path::new("examples/gate-v2.json")).unwrap();
+    let request: delivery::Request =
+        read_json(Path::new("examples/gate-v2.delivery.json")).unwrap();
+    let preview = delivery::prepare(&project, &request).unwrap();
+    assert_eq!(preview.report["status"], "ready");
+    assert!(preview.proof.as_ref().unwrap().starts_with(b"\x89PNG"));
+    assert!(preview.report["proof"]["changed_pixels"].as_u64().unwrap() > 0);
+    request.preview.unwrap().commit(&mut project).unwrap();
+    let indexed = delivery::Request {
+        profile: delivery::Profile::Indexed,
+        ..Default::default()
+    };
+    let (report, bytes) = delivery::prepare(&project, &indexed)
+        .unwrap()
+        .into_export()
+        .unwrap();
+    assert_eq!(preview.report["sha256"], report["sha256"]);
+    assert_eq!(report["bytes"], bytes.len());
+    let atlas = delivery::prepare(&project, &Default::default()).unwrap();
+    assert_eq!(atlas.report["blocked"], serde_json::json!(["download"]));
+    assert_eq!(atlas.report["triangles"], report["triangles"]);
+    assert!(atlas.into_export().is_err());
+    project.set("opening", 3.50).unwrap();
+    let narrow = delivery::prepare(&project, &indexed).unwrap();
+    assert_eq!(narrow.report["blocked"], serde_json::json!(["passage"]));
+    assert!(
+        narrow.report["checks"]["passage"]["actual"]
+            .as_f64()
+            .unwrap()
+            < 3.4
+    );
 }

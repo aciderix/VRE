@@ -117,7 +117,11 @@ struct Compare {
 
 /// Node features described by a schema resource rather than repeated in
 /// every tool that accepts a node, as shapes already are.
-const RESOURCES: [(&str, &str); 2] = [
+const RESOURCES: [(&str, &str); 3] = [
+    (
+        "#/$defs/Requirements",
+        "VCL 5 intent, viewing_distances_m, exclusions and named checks. See vre://schema/requirements.",
+    ),
     (
         "#/$defs/Repeat",
         "VCL 3: instantiate the node and its subtree count times, optionally along a line, arc or path. Schema: vre://schema/repeat.",
@@ -152,7 +156,7 @@ fn point(value: &mut Value, table: &[(&str, &str)]) {
 /// `apply` takes exactly what `preview` takes: its changes point there.
 const CHANGES: [(&str, &str); 1] = [(
     "#/$defs/Change",
-    "One change, exactly as accepted in the changes of the preview tool: set, define, describe, put, remove, material, recipe, brief, derive, undefine or upgrade.",
+    "One change, exactly as accepted in the changes of the preview tool: set, define, describe, put, remove, material, recipe, brief, requirements, clear_requirements, derive, undefine or upgrade.",
 )];
 
 /// Nested schemas that another tool already describes in full.
@@ -483,12 +487,14 @@ pub fn catalog(export: bool) -> Vec<Tool> {
         point(&mut apply.schema, &CHANGES);
         prune_definitions(&mut apply.schema);
     }
+    list.push(tool!("delivery",delivery::Request,READ,
+        "Measure delivery checks, reopen a GLB in memory and optionally prove grain loss. Supports preview. No files written."));
     if export {
         list.push(tool!(
             "export_glb",
-            AtRevision,
+            delivery::Export,
             write(true, true),
-            "Write the current scene to the GLB path chosen by the host, replacing that export."
+            "Verify the brief and write the chosen GLB profile at this revision. A blocked delivery leaves the destination intact."
         ));
     }
     list
@@ -557,7 +563,15 @@ pub fn tidy(value: &mut Value) {
             }
         }
         Value::Array(items) => items.iter_mut().for_each(tidy),
-        Value::Object(map) => map.values_mut().for_each(tidy),
+        Value::Object(map) => {
+            // Keep f64 thresholds and their measured evidence distinguishable
+            // even when a value misses its limit by less than one f32 ULP.
+            for (key, field) in map {
+                if key != "requirements" && key != "checks" {
+                    tidy(field);
+                }
+            }
+        }
         _ => {}
     }
 }
@@ -628,7 +642,7 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                 "affects" => query::affects(&project, &decode(args)?)?,
                 "preview" => {
                     let edit: Edit = decode(args)?;
-                    crate::diff(&project.scene()?, &edit.preview(&project)?)
+                    edit.preview_diff(&project)?.0
                 }
                 "render" => {
                     let Show {
@@ -713,8 +727,13 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                     changes: crate::aging::propose(doc, &decode(args)?)?
                 }),
                 "fit" => crate::fit::solve(doc, &decode(args)?)?,
+                "delivery" => {
+                    let package = delivery::prepare(&project, &decode(args)?)?;
+                    images.extend(package.proof);
+                    package.report
+                }
                 "export_glb" => {
-                    let AtRevision { revision } = decode(args)?;
+                    let delivery::Export { revision, profile } = decode(args)?;
                     if revision != project.revision() {
                         return Err(Error::stale(revision, project.revision()));
                     }
@@ -722,7 +741,14 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                         Error::precondition("no GLB destination was configured")
                             .with_hint("start the server as `vre mcp PROJECT OUTPUT.glb`")
                     })?;
-                    let bytes = delivery::glb(&project.scene()?)?;
+                    let (mut report, bytes) = delivery::prepare(
+                        &project,
+                        &delivery::Request {
+                            profile,
+                            ..Default::default()
+                        },
+                    )?
+                    .into_export()?;
                     if path.exists()
                         && std::fs::canonicalize(path).ok()
                             == std::fs::canonicalize(host.project).ok()
@@ -730,7 +756,8 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                         return Err(Error::invalid("output would overwrite project"));
                     }
                     vre_core::write_atomic(path, &bytes)?;
-                    json!({"path": path.display().to_string(), "bytes": bytes.len()})
+                    report["path"] = json!(path.display().to_string());
+                    report
                 }
                 _ => return Err(Error::not_found("tool", name)),
             }
