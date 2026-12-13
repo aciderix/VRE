@@ -151,6 +151,7 @@ fn view(id: &str, window_px: [u32; 4], role: Role) -> View {
         features: Vec::new(),
         origin: ViewOrigin::Detected,
         note: String::new(),
+        silhouette: None,
     }
 }
 
@@ -265,6 +266,38 @@ fn an_agent_builds_corrects_and_checks_a_workspace() {
     .unwrap_err();
     assert_eq!(escape.code, ErrorCode::InvalidInput);
     assert_eq!(std::fs::read(&path).unwrap(), before);
+
+    // The measured outline can be approved and stored on the view.
+    let (measured, overlay) = mask(
+        &path,
+        &MaskRequest {
+            view: "front".into(),
+            settings: crate::vision::Settings::default(),
+            max_px: 128,
+        },
+    )
+    .unwrap();
+    assert_eq!(measured["mask"]["parts"], 1);
+    assert_eq!(measured["mask"]["bounds_px"], json!([30, 40, 190, 260]));
+    assert_eq!(decode(&overlay).unwrap().height, 128);
+    let mut approved = load(&path).unwrap().view("front").unwrap().clone();
+    approved.silhouette = Some(serde_json::from_value(measured["silhouette"].clone()).unwrap());
+    edit(
+        &path,
+        "test",
+        &change(json!({"revision": 4, "label": "approve the outline",
+        "changes": [{"op": "put_view", "view": approved}]})),
+    )
+    .unwrap();
+    let outline = load(&path)
+        .unwrap()
+        .view("front")
+        .unwrap()
+        .silhouette
+        .clone()
+        .unwrap();
+    assert_eq!(outline.outer.len(), 1);
+    assert_eq!(outline.outer[0].len(), 4);
 
     // The crop maps its landmark back to the source.
     let (data, image) = crop(

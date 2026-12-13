@@ -20,6 +20,7 @@ The four tools need a workspace chosen by the host. Elsewhere they fail with `pr
 | `views` | Sources with their bytes checked (`verified`, `changed` or `missing`), counts by role, overlapping windows and the views. `detail` `parts` pages them with `offset` and `limit` (1–200, default 50). `full` returns every field. | No |
 | `detect_views` | Proposes one window per object on a source, in reading order, each matched to the existing view it covers. | No |
 | `view_image` | Returns one view's crop as a PNG, reduced to `max_px` (64–2048, default 768), with landmarks marked and the transform to source pixels. | No |
+| `view_mask` | Measures one view's subject: a mask without backdrop or soft shadows, holes, outlines as polygons in source pixels, mirror axes and an overlay PNG. | No |
 | `views_edit` | Adds sources and puts or removes views at the workspace revision, all or none. | The workspace file |
 
 ### Detect the panels of a sheet
@@ -39,7 +40,7 @@ Each proposal gives `row`, `column`, `window_px`, `object_px`, `area_px`, `touch
 An edit names the `revision` it was planned at (0 creates the file), a `label` and its `changes`:
 
 - `add_source`: `id`, `file`, `kind` (`sheet` or `image`), optional `rights` and `origin`. VRE reads the PNG and records its SHA-256 and size.
-- `put_view`: a whole view, which replaces the view with the same ID. `window_px` is `[left, top, right, bottom)` in source pixels, at least 8 × 8. `role` is `fit`, `holdout` or `unused`. Optional fields: `orientation` (free text), `camera` (`yaw_deg` −180 to 180, `pitch_deg` −90 to 90, a hypothesis), `visibility` (`complete`, `partial`, `occluded`), `landmarks` in source pixels inside the window (at most 64), `features`, `origin` (`detected`, `agent`, `human`, `imported`) and `note`.
+- `put_view`: a whole view, which replaces the view with the same ID. `window_px` is `[left, top, right, bottom)` in source pixels, at least 8 × 8. `role` is `fit`, `holdout` or `unused`. Optional fields: `orientation` (free text), `camera` (`yaw_deg` −180 to 180, `pitch_deg` −90 to 90, a hypothesis), `visibility` (`complete`, `partial`, `occluded`), `landmarks` in source pixels inside the window (at most 64), `features`, `origin` (`detected`, `agent`, `human`, `imported`), `note` and `silhouette`. A `silhouette` holds `outer` and `holes`, closed loops of at least three points in source pixels inside the window, at most 4,096 points in all.
 - `remove_view`: `id`.
 - `remove_source`: `id`, once no view uses it.
 
@@ -56,6 +57,21 @@ The response gives the new revision and any overlapping windows. Failures change
 
 Each journal entry keeps what its changes replaced. To reverse a correction, put the replaced view back with another edit.
 
+### Measure a view's subject
+
+`view_mask` takes a `view`, an optional `max_px` for the overlay (64–2048, default 768) and optional `settings`:
+
+| Setting | Unit, range | Default | Meaning |
+|---|---|---|---|
+| `step` | 8-bit level, 1–64 | from the border, 3–12 | The largest difference between neighbouring backdrop pixels. Soft shadows and gradients stay below it. Raise it for a steep shadow; lower it if a light part of the subject leaks. |
+| `drift` | 8-bit level, 1–255 | 160 | The largest difference between backdrop and the border's median colour. |
+| `holes` | boolean | true | Find enclosed regions that show the backdrop, such as a passage under an arch. |
+| `hole_tolerance` | 8-bit level, 0–64 | 12 | The largest difference between a hole and the smooth backdrop model at its place. |
+| `min_area_px` | pixels, 1–100,000 | 64 | Smaller parts and holes are dropped. A hole must also cover half a percent of the window. |
+| `simplify_px` | pixels, 0–8 | 1 | The largest distance between the traced outline and its polygon. |
+
+The result gives `backdrop` (border colour, the step used and `shaded_px`, the shadow and gradient pixels kept out of the subject) and `mask` (`area_px`, `share`, `bounds_px`, `parts`, `holes`, `hole_px`, `specks_removed_px`). It also gives `silhouette` with `outer` and `holes` in source pixels, the `simplify_px` used, and `symmetry` with the best `vertical` and `horizontal` mirror axis (`at_px`, `iou`). The overlay shows backdrop in pink, holes in amber, outlines in green and the vertical axis dashed. Nothing is stored. To approve an outline, put the reported `silhouette` on the view with `views_edit`. [ADR 0018](decisions/0018-view-masks-and-outlines.md) records the method and its tests against exact render coverage.
+
 ## Example: the cube
 
 ```sh
@@ -67,5 +83,7 @@ w=references/cube/views.json
 ```
 
 `views` reports two verified sources and nine views: six `fit`, two `holdout` and one `unused`. `detect_views` finds the sheet's eight objects in two rows of four. Each matches its recorded view, from `front` to `rear_oblique`, and none is missing. The ninth view is the separate three-quarter image. It repeats the front oblique's viewpoint, so it stays `unused`.
+
+`view_mask` gives one part per view with automatic settings. The steps chosen from the border are 3 or 4, and there are no holes. The six face views are mirror-symmetric to 0.98 or more about their vertical axis, the obliques to about 0.90. The eight sheet outlines, from 75 to 188 points, are stored in the workspace at revision 1.
 
 To correct a crop, read the view with `views` and `detail` `full`. Change `window_px` and put it back at the current revision. To record a panel that a sheet lacks, leave it out. The protocol then reports that view as unevaluated.

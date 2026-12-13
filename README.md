@@ -131,6 +131,7 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [ADR 0015](docs/decisions/0015-native-multiview.md) — a native multi-view workflow for one host agent.
 - [ADR 0016](docs/decisions/0016-progress-cancellation-and-background-tasks.md) — progress and cancellation of long operations, and background tasks over the shared tools.
 - [ADR 0017](docs/decisions/0017-reference-workspace.md) — a reference workspace for any number of views, from sheets or separate images.
+- [ADR 0018](docs/decisions/0018-view-masks-and-outlines.md) — view masks without backdrop or soft shadows, holes, editable outlines and mirror axes.
 - [December 2026 audit](docs/audits/2026-12-12-audit.md) — independent verification of the prototype and the plan that followed, in French.
 
 ## Roadmap at a glance

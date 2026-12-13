@@ -22,6 +22,7 @@ pub mod tasks;
 pub mod tools;
 mod vertical;
 pub mod views;
+pub mod vision;
 
 pub fn relic() -> Result<vre_core::Project> {
     vre_core::Project::new(
@@ -127,6 +128,7 @@ pub fn schemas() -> Value {
         "workspace":schemars::schema_for!(vre_core::views::Workspace),
         "views_edit":schemars::schema_for!(views::Edit),
         "detect_views":schemars::schema_for!(views::Detect),
+        "view_mask":schemars::schema_for!(views::MaskRequest),
         "assessment":schemars::schema_for!(assessment::Assessment),
         "review":schemars::schema_for!(assessment::Record),
         "repair":schemars::schema_for!(repair::Repair),

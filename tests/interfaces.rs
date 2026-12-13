@@ -832,7 +832,13 @@ fn views_tools_reach_the_cube_workspace_from_cli_and_mcp() {
         .iter()
         .map(|t| t["name"].as_str().unwrap())
         .collect();
-    for tool in ["views", "detect_views", "view_image", "views_edit"] {
+    for tool in [
+        "views",
+        "detect_views",
+        "view_image",
+        "view_mask",
+        "views_edit",
+    ] {
         assert!(names.contains(&tool), "{tool}");
     }
     let content = &replies[1]["result"]["content"];

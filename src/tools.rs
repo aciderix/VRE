@@ -44,7 +44,7 @@ pub struct Features {
     pub export: bool,
     /// Background tasks: `start`, `task`, `cancel`.
     pub tasks: bool,
-    /// A reference workspace: `views`, `detect_views`, `view_image`, `views_edit`.
+    /// A reference workspace: `views`, `detect_views`, `view_image`, `view_mask`, `views_edit`.
     pub views: bool,
 }
 
@@ -142,7 +142,7 @@ struct Compare {
 const RESOURCES: [(&str, &str); 4] = [
     (
         "#/$defs/View",
-        "A view: id, source, window_px [left, top, right, bottom) in source pixels, role fit, holdout or unused, and optional orientation, camera, visibility, landmarks in source pixels, features, origin and note. Schema: vre://schema/workspace.",
+        "A view: id, source, window_px [left, top, right, bottom) in source pixels, role fit, holdout or unused, and optional orientation, camera, visibility, landmarks, features, origin, note and silhouette. Schema: vre://schema/workspace.",
     ),
     (
         "#/$defs/Requirements",
@@ -577,6 +577,12 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "A view's crop as PNG, reduced to max_px, with landmarks marked and the transform back to source pixels."
         ));
         list.push(tool!(
+            "view_mask",
+            crate::views::MaskRequest,
+            READ,
+            "Measure a view's subject: mask without backdrop or soft shadows, holes, outline polygons in source pixels, mirror axes, and an overlay PNG. Stores nothing."
+        ));
+        list.push(tool!(
             "views_edit",
             crate::views::Edit,
             write(true, false),
@@ -716,7 +722,7 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
             let repair: crate::repair::Repair = decode(args)?;
             host.update_with(|project| crate::repair::run(project, &repair))?
         }
-        "views" | "detect_views" | "view_image" | "views_edit" => {
+        "views" | "detect_views" | "view_image" | "view_mask" | "views_edit" => {
             let (data, pngs) = crate::views::call(host.views, host.actor, name, args)?;
             images.extend(pngs);
             data

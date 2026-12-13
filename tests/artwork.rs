@@ -636,3 +636,96 @@ fn a_long_comparison_runs_as_a_task_cancels_and_reports_stale_results() {
     let refused = call("apply", nudge(0)).unwrap_err();
     assert_eq!(refused.code, vre_core::ErrorCode::StaleRevision);
 }
+
+/// Masks are checked on renders whose exact coverage is known before they
+/// measure a supplied sheet: a dark gradient backdrop with a ground shadow,
+/// and the gate, whose passage must open as a hole.
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn view_masks_match_the_exact_coverage_of_calibrated_renders() {
+    use vre::vision::{Settings, segment};
+    // Model, yaw, pitch, least IoU, a ground shadow in frame, a passage.
+    let cases = [
+        ("portal", 0.0, 0.0, 0.97, true, false),
+        ("gate-v2", -18.0, 3.0, 0.95, true, true),
+        ("relic", 30.0, 10.0, 0.95, false, false),
+    ];
+    for (name, yaw, pitch, floor, shadow, passage) in cases {
+        let scene = Project::load(Path::new(&format!("examples/{name}.json")))
+            .unwrap()
+            .scene()
+            .unwrap();
+        let camera = Camera {
+            width: 512,
+            height: 512,
+            yaw,
+            pitch,
+            mode: Mode::Beauty,
+            ground_shadow: true,
+            ..Camera::default()
+        };
+        let frame = render(&scene, &camera).unwrap();
+        let raster = vre::views::Raster {
+            width: frame.width,
+            height: frame.height,
+            rgba: frame
+                .rgba
+                .chunks_exact(4)
+                .map(|p| [p[0], p[1], p[2], p[3]])
+                .collect(),
+        };
+        let seg = segment(&raster, [0, 0, 512, 512], &Settings::default()).unwrap();
+        let truth: Vec<bool> = frame.silhouette().collect();
+        let both = seg
+            .inside
+            .iter()
+            .zip(&truth)
+            .filter(|(a, b)| **a && **b)
+            .count();
+        let either = seg
+            .inside
+            .iter()
+            .zip(&truth)
+            .filter(|(a, b)| **a || **b)
+            .count();
+        let iou = both as f64 / either as f64;
+        assert!(iou >= floor, "{name}: IoU {iou:.4}");
+        if shadow {
+            assert!(
+                seg.shaded_backdrop_px > 0,
+                "{name}: the ground shadow stays backdrop"
+            );
+        }
+        println!("{name}: IoU {iou:.4}, shaded {}", seg.shaded_backdrop_px);
+        if passage {
+            assert!(seg.hole.iter().any(|&h| h), "{name}: the passage is a hole");
+        }
+    }
+}
+
+/// With automatic settings, each of the cube's sheet views gives one part
+/// without holes, and the face views are mirror-symmetric.
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn the_cube_views_give_one_symmetric_part_each() {
+    let path = Path::new("references/cube/views.json");
+    let workspace = vre::views::load(path).unwrap();
+    for view in workspace.views.iter().filter(|v| v.source == "sheet") {
+        let request =
+            serde_json::from_value(serde_json::json!({"view": view.id, "max_px": 64})).unwrap();
+        let (report, _) = vre::views::mask(path, &request).unwrap();
+        assert_eq!(report["mask"]["parts"], 1, "{}", view.id);
+        assert_eq!(report["mask"]["holes"], 0, "{}", view.id);
+        let symmetry = report["symmetry"]["vertical"]["iou"].as_f64().unwrap();
+        let floor = if view.id.ends_with("oblique") {
+            0.85
+        } else {
+            0.97
+        };
+        assert!(symmetry >= floor, "{}: {symmetry}", view.id);
+        // The stored outline is the one measured now.
+        let measured: vre_core::views::Silhouette =
+            serde_json::from_value(report["silhouette"].clone()).unwrap();
+        assert_eq!(view.silhouette.as_ref(), Some(&measured), "{}", view.id);
+    }
+}

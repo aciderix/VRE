@@ -41,8 +41,8 @@ pub struct Workspace {
     pub sources: Vec<Source>,
     #[serde(default)]
     pub views: Vec<View>,
-    /// Applied edits, oldest first, each with what its changes replaced. The
-    /// latest 256 are kept.
+    /// Applied edits, oldest first: each change's operation and ID, and what
+    /// it replaced. The latest 256 are kept.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub journal: Vec<Value>,
 }
@@ -124,6 +124,19 @@ pub struct CameraHint {
     pub pitch_deg: f64,
 }
 
+/// An approved outline in source pixels: closed loops on the pixel-corner
+/// lattice, the subject's outer loops and its holes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Silhouette {
+    pub outer: Vec<Vec<[f64; 2]>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub holes: Vec<Vec<[f64; 2]>>,
+}
+
+/// Points an outline may hold in all.
+pub const MAX_OUTLINE_POINTS: usize = 4096;
+
 /// One view: a window on one source.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -150,6 +163,10 @@ pub struct View {
     pub origin: ViewOrigin,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub note: String,
+    /// The subject's outline in this view, once approved, for example from
+    /// `view_mask`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub silhouette: Option<Silhouette>,
 }
 
 impl View {
@@ -362,6 +379,32 @@ impl Workspace {
                         .with_target(&view.id),
                 );
             }
+            if let Some(outline) = &view.silhouette {
+                let loops = outline.outer.iter().chain(&outline.holes);
+                let points: usize = loops.clone().map(Vec::len).sum();
+                if outline.outer.is_empty() || points > MAX_OUTLINE_POINTS {
+                    return Err(Error::limit(format!(
+                        "a silhouette needs an outer loop and at most {MAX_OUTLINE_POINTS} points"
+                    ))
+                    .with_target(&view.id));
+                }
+                for points in loops {
+                    let inside = points.iter().all(|&[x, y]| {
+                        x.is_finite()
+                            && y.is_finite()
+                            && x >= f64::from(l)
+                            && x <= f64::from(r)
+                            && y >= f64::from(t)
+                            && y <= f64::from(b)
+                    });
+                    if points.len() < 3 || !inside {
+                        return Err(Error::range(
+                            "each silhouette loop needs 3 points or more inside the window",
+                        )
+                        .with_target(&view.id));
+                    }
+                }
+            }
             for other in &self.views[..i] {
                 if other.source == view.source
                     && overlap(other.window_px, view.window_px) >= DUPLICATE_OVERLAP
@@ -466,9 +509,20 @@ impl Workspace {
         let at = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
+        // The new values are in the record already; the journal keeps what
+        // each change replaced, so a correction can be reversed.
+        let summary: Vec<Value> = changes
+            .iter()
+            .map(|change| match change {
+                ViewChange::AddSource { source } => json!({"op": "add_source", "id": source.id}),
+                ViewChange::PutView { view } => json!({"op": "put_view", "id": view.id}),
+                ViewChange::RemoveView { id } => json!({"op": "remove_view", "id": id}),
+                ViewChange::RemoveSource { id } => json!({"op": "remove_source", "id": id}),
+            })
+            .collect();
         next.journal.push(json!({
             "revision": next.revision, "label": label, "actor": actor, "at": at,
-            "changes": changes, "replaced": replaced,
+            "changes": summary, "replaced": replaced,
         }));
         let excess = next.journal.len().saturating_sub(JOURNAL);
         next.journal.drain(..excess);
@@ -511,6 +565,7 @@ mod tests {
             features: Vec::new(),
             origin: ViewOrigin::Agent,
             note: String::new(),
+            silhouette: None,
         }
     }
 

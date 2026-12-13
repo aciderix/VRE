@@ -438,6 +438,39 @@ fn directory(path: &Path) -> PathBuf {
         .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
 }
 
+/// Put every array of plain numbers on one line, so a point or a window
+/// reads as `[12, 40]` and an outline stays a few lines per loop.
+fn inline_numbers(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('[') {
+        out.push_str(&rest[..open]);
+        out.push('[');
+        let tail = &rest[open + 1..];
+        rest = tail;
+        let Some(end) = tail.find([']', '[', '{', '"']) else {
+            continue;
+        };
+        if tail.as_bytes()[end] != b']' {
+            continue;
+        }
+        let items: Vec<&str> = tail[..end].split(',').map(str::trim).collect();
+        let numbers = items.iter().all(|item| {
+            !item.is_empty()
+                && item
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || matches!(b, b'-' | b'+' | b'.' | b'e' | b'E'))
+        });
+        if numbers {
+            out.push_str(&items.join(", "));
+            out.push(']');
+            rest = &tail[end + 1..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 /// Read and validate the workspace at `path`.
 pub fn load(path: &Path) -> Result<Workspace> {
     let workspace: Workspace = vre_core::read_json(path)?;
@@ -592,19 +625,48 @@ pub fn crop(path: &Path, request: &Crop) -> Result<(Value, Vec<u8>)> {
     let workspace = load(path)?;
     let view = workspace.view(&request.view)?;
     let raster = source_raster(path, workspace.source(&view.source)?)?;
-    let scale = (f64::from(request.max_px) / f64::from(view.width().max(view.height()))).min(1.0);
-    let ow = ((f64::from(view.width()) * scale).round() as u32).max(1);
-    let oh = ((f64::from(view.height()) * scale).round() as u32).max(1);
+    let (mut out, ow, oh, scale) = reduce(&raster, view.window_px, request.max_px);
+    let mut marks = BTreeMap::new();
+    for (name, &point) in &view.landmarks {
+        let [x, y] = view.to_crop(point, scale);
+        marks.insert(name.clone(), [x, y]);
+        if request.landmarks {
+            let (cx, cy) = (x.round() as i64, y.round() as i64);
+            for d in -6i64..=6 {
+                for (px, py) in [(cx + d, cy), (cx, cy + d)] {
+                    if px >= 0 && py >= 0 && px < i64::from(ow) && py < i64::from(oh) {
+                        let at = ((py as u32 * ow + px as u32) * 4) as usize;
+                        out[at..at + 4].copy_from_slice(&[255, 0, 64, 255]);
+                    }
+                }
+            }
+        }
+    }
+    let png = encode(&out, ow, oh)?;
+    let data = json!({
+        "view": view.id, "source": view.source, "window_px": view.window_px, "role": view.role,
+        "image_px": [ow, oh], "scale": scale,
+        "to_source": "source = window_px[0..2] + image / scale",
+        "landmarks_image_px": marks,
+    });
+    Ok((data, png))
+}
+
+/// A window of `raster` reduced so its longest side is at most `max_px`,
+/// averaging the source pixels each output pixel covers. Returns RGBA bytes,
+/// the output size and the scale from source to output.
+pub(crate) fn reduce(raster: &Raster, window: [u32; 4], max_px: u32) -> (Vec<u8>, u32, u32, f64) {
+    let (w, h) = (window[2] - window[0], window[3] - window[1]);
+    let scale = (f64::from(max_px) / f64::from(w.max(h))).min(1.0);
+    let ow = ((f64::from(w) * scale).round() as u32).max(1);
+    let oh = ((f64::from(h) * scale).round() as u32).max(1);
     let mut out = vec![0u8; (ow * oh * 4) as usize];
-    // Box filter: average the source pixels each output pixel covers.
     for oy in 0..oh {
-        let y0 = view.window_px[1] + (f64::from(oy) / scale) as u32;
-        let y1 =
-            (view.window_px[1] + (f64::from(oy + 1) / scale).ceil() as u32).min(view.window_px[3]);
+        let y0 = window[1] + (f64::from(oy) / scale) as u32;
+        let y1 = (window[1] + (f64::from(oy + 1) / scale).ceil() as u32).min(window[3]);
         for ox in 0..ow {
-            let x0 = view.window_px[0] + (f64::from(ox) / scale) as u32;
-            let x1 = (view.window_px[0] + (f64::from(ox + 1) / scale).ceil() as u32)
-                .min(view.window_px[2]);
+            let x0 = window[0] + (f64::from(ox) / scale) as u32;
+            let x1 = (window[0] + (f64::from(ox + 1) / scale).ceil() as u32).min(window[2]);
             let mut sum = [0u64; 4];
             let mut n = 0u64;
             for y in y0..y1.max(y0 + 1) {
@@ -622,41 +684,120 @@ pub fn crop(path: &Path, request: &Crop) -> Result<(Value, Vec<u8>)> {
             }
         }
     }
-    let mut marks = BTreeMap::new();
-    for (name, &point) in &view.landmarks {
-        let [x, y] = view.to_crop(point, scale);
-        marks.insert(name.clone(), [x, y]);
-        if request.landmarks {
-            let (cx, cy) = (x.round() as i64, y.round() as i64);
-            for d in -6i64..=6 {
-                for (px, py) in [(cx + d, cy), (cx, cy + d)] {
-                    if px >= 0 && py >= 0 && px < i64::from(ow) && py < i64::from(oh) {
-                        let at = ((py as u32 * ow + px as u32) * 4) as usize;
-                        out[at..at + 4].copy_from_slice(&[255, 0, 64, 255]);
-                    }
+    (out, ow, oh, scale)
+}
+
+/// RGBA bytes as a PNG.
+pub(crate) fn encode(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>> {
+    let mut png = Vec::new();
+    let mut encoder = png::Encoder::new(&mut png, width, height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let mut writer = encoder
+        .write_header()
+        .map_err(|e| Error::internal(e.to_string()))?;
+    writer
+        .write_image_data(rgba)
+        .map_err(|e| Error::internal(e.to_string()))?;
+    drop(writer);
+    Ok(png)
+}
+
+/// Arguments of `view_mask`.
+#[derive(Clone, Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct MaskRequest {
+    pub view: String,
+    #[serde(default)]
+    pub settings: crate::vision::Settings,
+    /// Longest side of the returned overlay, 64 to 2048. Default 768.
+    #[serde(default = "max_px")]
+    #[schemars(range(min = 64, max = 2048))]
+    pub max_px: u32,
+}
+
+fn line(out: &mut [u8], w: u32, h: u32, a: [f64; 2], b: [f64; 2], colour: [u8; 4]) {
+    let steps = ((b[0] - a[0]).abs().max((b[1] - a[1]).abs()).ceil() as usize).max(1);
+    for k in 0..=steps {
+        let t = k as f64 / steps as f64;
+        let (x, y) = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+        let (x, y) = (x.round() as i64, y.round() as i64);
+        if x >= 0 && y >= 0 && x < i64::from(w) && y < i64::from(h) {
+            let at = ((y as u32 * w + x as u32) * 4) as usize;
+            out[at..at + 4].copy_from_slice(&colour);
+        }
+    }
+}
+
+/// `view_mask`: the subject's mask in one view, its outline and holes as
+/// polygons in source pixels, mirror axes, and an overlay for approval.
+pub fn mask(path: &Path, request: &MaskRequest) -> Result<(Value, Vec<u8>)> {
+    if !(64..=2048).contains(&request.max_px) {
+        return Err(Error::range("max_px must be 64 to 2048").with_target("max_px"));
+    }
+    let workspace = load(path)?;
+    let view = workspace.view(&request.view)?;
+    let raster = source_raster(path, workspace.source(&view.source)?)?;
+    let (mut data, seg, outer, holes) =
+        crate::vision::report(&raster, view.window_px, &request.settings)?;
+    let (mut out, ow, oh, scale) = reduce(&raster, view.window_px, request.max_px);
+    // Backdrop in pink, holes in amber; outlines on top.
+    for oy in 0..oh {
+        for ox in 0..ow {
+            let x = ((f64::from(ox) + 0.5) / scale) as u32;
+            let y = ((f64::from(oy) + 0.5) / scale) as u32;
+            let i = (y.min(seg.height - 1) * seg.width + x.min(seg.width - 1)) as usize;
+            let tint: Option<[u8; 3]> = if seg.hole[i] {
+                Some([255, 176, 0])
+            } else if !seg.inside[i] {
+                Some([255, 105, 180])
+            } else {
+                None
+            };
+            if let Some(tint) = tint {
+                let at = ((oy * ow + ox) * 4) as usize;
+                for c in 0..3 {
+                    out[at + c] = ((u32::from(out[at + c]) * 3 + u32::from(tint[c]) * 2) / 5) as u8;
                 }
             }
         }
     }
-    let mut png = Vec::new();
-    {
-        let mut encoder = png::Encoder::new(&mut png, ow, oh);
-        encoder.set_color(png::ColorType::Rgba);
-        encoder.set_depth(png::BitDepth::Eight);
-        let mut writer = encoder
-            .write_header()
-            .map_err(|e| Error::internal(e.to_string()))?;
-        writer
-            .write_image_data(&out)
-            .map_err(|e| Error::internal(e.to_string()))?;
+    for (loops, colour) in [(&outer, [0, 200, 70, 255]), (&holes, [255, 140, 0, 255])] {
+        for points in loops {
+            for k in 0..points.len() {
+                let (a, b) = (points[k], points[(k + 1) % points.len()]);
+                line(
+                    &mut out,
+                    ow,
+                    oh,
+                    [a[0] * scale, a[1] * scale],
+                    [b[0] * scale, b[1] * scale],
+                    colour,
+                );
+            }
+        }
     }
-    let data = json!({
-        "view": view.id, "source": view.source, "window_px": view.window_px, "role": view.role,
-        "image_px": [ow, oh], "scale": scale,
-        "to_source": "source = window_px[0..2] + image / scale",
-        "landmarks_image_px": marks,
-    });
-    Ok((data, png))
+    if let Some(at) = data["symmetry"]["vertical"]["at_px"].as_f64() {
+        let x = (at - f64::from(view.window_px[0])) * scale;
+        for y in (0..oh).step_by(6) {
+            line(
+                &mut out,
+                ow,
+                oh,
+                [x, f64::from(y)],
+                [x, f64::from(y + 2)],
+                [0, 190, 255, 255],
+            );
+        }
+    }
+    data["view"] = json!(view.id);
+    data["role"] = json!(view.role);
+    data["image_px"] = json!([ow, oh]);
+    data["scale"] = json!(scale);
+    data["note"] = json!(
+        "Nothing is stored. Approve the outline by putting it in the view's silhouette with views_edit. Adjust step, drift or holes if the overlay shows a shadow inside the subject or a light panel outside it."
+    );
+    Ok((data, encode(&out, ow, oh)?))
 }
 
 /// `views_edit`: apply changes at the workspace's revision under its lock,
@@ -733,10 +874,9 @@ pub fn edit(path: &Path, actor: &str, edit: &Edit) -> Result<Value> {
         }
     }
     workspace = next;
-    let mut text =
-        serde_json::to_vec_pretty(&workspace).map_err(|e| Error::internal(e.to_string()))?;
-    text.push(b'\n');
-    vre_core::write_atomic(path, &text)?;
+    let text =
+        serde_json::to_string_pretty(&workspace).map_err(|e| Error::internal(e.to_string()))?;
+    vre_core::write_atomic(path, format!("{}\n", inline_numbers(&text)).as_bytes())?;
     let overlaps: Vec<Value> = workspace
         .overlaps()
         .into_iter()
@@ -769,6 +909,10 @@ pub fn call(
         "detect_views" => (propose(path, &decode(args)?)?, Vec::new()),
         "view_image" => {
             let (data, png) = crop(path, &decode(args)?)?;
+            (data, vec![png])
+        }
+        "view_mask" => {
+            let (data, png) = mask(path, &decode(args)?)?;
             (data, vec![png])
         }
         "views_edit" => (edit(path, actor, &decode(args)?)?, Vec::new()),
