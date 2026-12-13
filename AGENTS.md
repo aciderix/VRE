@@ -88,6 +88,14 @@ In this codebase, that means:
 - Report known limitations explicitly.
 - Never silently break the project schema; use explicit migrations. Add a migration step and a fixture of the older format under `tests/fixtures/` for every format change.
 
+## Handing work over between agents
+
+Several agents work on this repository, one at a time on a given branch.
+
+- Before anything else, read `HANDOFF.md` at the repository root if it exists. It states the goal, what is done and what is not, the branch and last pushed commit, the next steps in order, the commands that verify the work and the decisions already taken. Follow it unless the person says otherwise.
+- Fetch the branch and merge what another agent pushed before you change anything. Never rewrite or force-push history another agent pushed.
+- When you stop before a task is finished, bring the work to a consistent point, commit and push it, and rewrite `HANDOFF.md` for the next agent, who knows nothing of your conversation. Delete it in the commit that finishes the task.
+
 ## Repository status
 
 The project begins as a design foundation. If a feature is not implemented yet, treat documentation as a plan, not as evidence of existing functionality.
