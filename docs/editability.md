@@ -52,9 +52,7 @@ Measured on 12 December 2026 with `probe`. Every control of every example change
 
 The automaton passes the driven check because two controls rotate whole subassemblies: `spread` reaches 178 mesh parts through the wings and `tilt` 112 through the head. The gate's 417 raw parts come from recipes whose bodies are explicit triangles; 635 recipe calls reuse them.
 
-The [gate revision](gate-v2.md) passes all five checks with 852 mesh parts, 23 active controls, 0.83% raw data, 94.1% driven parts, 4.46% duplicated parts and 1.21 compact bytes per triangle. The six path arrays replace explicit ornament data and add links to the two chains. Shared leaf and dial recipes retain explicit triangles. Their bytes count once per definition. Transform inheritance accounts for much of the high driven share.
-
-The [VCL 3 rebuild](observatory.md) passes all five checks with 807 mesh parts generated from 175 declarations: 0% raw data, 0% duplicated shapes, 17 controls and 0.41 compact bytes per triangle. Every mesh part is driven, mostly because `span`, `courses` and `step_rise` move whole assemblies. `parts` reports `declared` nodes separately from the `total` scene parts.
+The [gate revision](gate-v2.md) passes all five checks with 852 mesh parts, 24 active controls, 0% raw data, 94.1% driven parts, 1.06% duplicated parts and 0.92 compact bytes per triangle. Mirroring and repetition expand its 657 declarations into 878 scene parts; `parts` reports `declared` nodes separately from the `total` scene parts. The six path arrays replace explicit ornament data and add links to the two chains. Relief shapes build the leaves and banner ornaments that held the last explicit triangles. Transform inheritance accounts for much of the high driven share.
 
 The small [portal](../examples/portal.json) passes every check. Its five controls and three derived quantities reach all four mesh parts, and one recipe builds both piers and the lintel.
 

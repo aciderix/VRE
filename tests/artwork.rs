@@ -7,11 +7,10 @@ use vre::{
 };
 use vre_core::{Project, read_json};
 
-const MODELS: [&str; 8] = [
+const MODELS: [&str; 7] = [
     "relic",
     "gate",
     "gate-v2",
-    "observatory",
     "guardian",
     "automaton",
     "sanctuary",

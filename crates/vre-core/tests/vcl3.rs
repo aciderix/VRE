@@ -98,6 +98,17 @@ fn a_repetition_places_stones_along_an_arc_with_stable_ids() {
             "stone_gem_6"
         ]
     );
+    let name = |id: &str| {
+        scene
+            .parts
+            .iter()
+            .find(|p| p.id == id)
+            .unwrap()
+            .name
+            .clone()
+    };
+    assert_eq!(name("stone_3"), "Voussoir 3");
+    assert_eq!(name("stone_gem_3"), "Stone gem 3");
     // Cells: the middle stone sits at the crown, upright.
     let crown = centroid(&scene, "stone_3");
     assert!(crown.x.abs() < 1e-4, "{crown}");
@@ -404,4 +415,32 @@ fn sweeps_follow_arc_paths_and_counts_reach_shapes() {
         broken.parts[0].shape = Some(json!({"kind":"sweep","radius":0.02,"path":{"arc":bad}}));
         assert!(broken.compile().is_err());
     }
+}
+
+#[test]
+fn a_side_variable_lets_mirrored_twins_shift_the_same_way() {
+    let doc = document(json!({
+        "version":3,"id":"towers","name":"Towers","brief":"",
+        "parameters":{"stagger":{"value":0.4,"unit":"m","min":0,"max":1,"description":"Eastward shift of both towers."}},
+        "parts":[
+            {"id":"west_tower","name":"West tower","position":["=-2 + s * stagger",0,0],
+             "shape":{"kind":"gem","radius":0.2,"depth":0.2},
+             "mirror":{"rename":{"from":"west","to":"east"},"side":"s"}}
+        ]
+    }));
+    let scene = doc.compile().unwrap();
+    let (w, e) = (
+        centroid(&scene, "west_tower"),
+        centroid(&scene, "east_tower"),
+    );
+    // Both sit 0.4 m east of their symmetric places.
+    assert!((w.x + 1.6).abs() < 1e-4, "{w}");
+    assert!((e.x - 2.4).abs() < 1e-4, "{e}");
+    // The side name follows the rules of an index.
+    let mut clash = doc.clone();
+    clash.parts[0].mirror.as_mut().unwrap().side = Some("stagger".into());
+    assert_eq!(
+        clash.compile().unwrap_err().code,
+        ErrorCode::InvalidDocument
+    );
 }

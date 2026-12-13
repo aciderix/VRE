@@ -20,7 +20,7 @@ VRE rendered this gallery from the editable examples. The [reference inventory](
 
 The [gate study](docs/gate-v2.md) keeps the original PNG and both editable sources. VRE measures the passage between the piers, identifies its borders and can reject a higher-scoring edit that makes the opening less faithful. The [two-view critique](examples/gate-v2.review.json) records remaining problems with the guardians, lighting and stonework.
 
-A [second rebuild in VCL 3](docs/observatory.md) keeps the first study's design and states it with mirrored twins and parts repeated along arcs, lines and paths: 175 declarations instead of 787, 17 controls, no explicit triangles.
+The revision is written in [VCL 3](docs/decisions/0012-vcl-repetition-and-symmetry.md). Its piers and towers are declared once and mirrored, the `flank` control sets how many stones repeat around the arch, and no part holds explicit triangles.
 
 ### Fit the camera to an original image
 

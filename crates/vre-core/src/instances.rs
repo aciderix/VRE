@@ -129,6 +129,12 @@ pub struct Mirror {
     /// Text replaced once in every ID of the twin subtree, which must
     /// contain it, and in names where it appears, also capitalized.
     pub rename: Rename,
+    /// Name of a variable that is 1 in the original subtree and -1 in the
+    /// twin, for a deliberate asymmetry: a term `s * offset` along the
+    /// mirrored axis moves both sides the same way once reflected. Under the
+    /// same rules as an index name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub side: Option<String>,
 }
 
 fn x_axis() -> Axis {
@@ -348,17 +354,39 @@ impl<'a, 'v> Expander<'a, 'v> {
 
     /// A node, then its mirrored twin if it declares one.
     fn visit(&mut self, node: &'a Node, parent: Option<&str>, scope: &Scope<'a>) -> Result<()> {
-        self.place(node, parent, scope, None)?;
-        if let Some(mirror) = &node.mirror {
-            if mirror.rename.from.is_empty() || mirror.rename.from == mirror.rename.to {
-                return Err(Error::document(
-                    "mirror rename needs a nonempty `from` different from `to`",
-                )
-                .with_target(&node.id));
-            }
-            let mut twin = scope.clone();
-            twin.renames.push(&mirror.rename);
-            self.place(node, parent, &twin, Some(mirror.axis))?;
+        let Some(mirror) = &node.mirror else {
+            return self.place(node, parent, scope, None);
+        };
+        if mirror.rename.from.is_empty() || mirror.rename.from == mirror.rename.to {
+            return Err(Error::document(
+                "mirror rename needs a nonempty `from` different from `to`",
+            )
+            .with_target(&node.id));
+        }
+        let mut original = scope.clone();
+        let mut twin = scope.clone();
+        twin.renames.push(&mirror.rename);
+        if let Some(side) = &mirror.side {
+            self.check_local(side, scope, &node.id)?;
+            original.locals.push((side.as_str(), 1.0));
+            twin.locals.push((side.as_str(), -1.0));
+        }
+        self.place(node, parent, &original, None)?;
+        self.place(node, parent, &twin, Some(mirror.axis))
+    }
+
+    /// A local variable name must be an identifier that hides no control,
+    /// derived quantity or enclosing variable.
+    fn check_local(&self, name: &str, scope: &Scope<'a>, node: &str) -> Result<()> {
+        crate::vcl::identifier(name)?;
+        if self.doc.parameters.contains_key(name)
+            || self.doc.derived.contains_key(name)
+            || scope.locals.iter().any(|(outer, _)| *outer == name)
+        {
+            return Err(Error::document(format!(
+                "{name} reuses the name of a control, a derived quantity or an enclosing variable"
+            ))
+            .with_target(node));
         }
         Ok(())
     }
@@ -385,16 +413,7 @@ impl<'a, 'v> Expander<'a, 'v> {
         }
         let count = count as usize;
         let name = repeat.index.as_str();
-        crate::vcl::identifier(name)?;
-        if self.doc.parameters.contains_key(name)
-            || self.doc.derived.contains_key(name)
-            || scope.locals.iter().any(|(outer, _)| *outer == name)
-        {
-            return Err(Error::document(format!(
-                "index {name} reuses the name of a control, a derived quantity or an enclosing index"
-            ))
-            .with_target(&node.id));
-        }
+        self.check_local(name, scope, &node.id)?;
         for k in 0..count {
             let placed = match &repeat.along {
                 Some(curve) => pre * curve.frame(curve.spacing().fraction(k, count), &values)?,
@@ -422,7 +441,8 @@ impl<'a, 'v> Expander<'a, 'v> {
         material: Option<&'a str>,
     ) -> Result<()> {
         let mut id = format!("{}{}", node.id, scope.suffix);
-        let mut name = node.name.clone();
+        // Generated parts are told apart by name too: `Voussoir 3`.
+        let mut name = format!("{}{}", node.name, scope.suffix.replace('_', " "));
         for rename in &scope.renames {
             if !id.contains(&rename.from) {
                 return Err(Error::document(format!(

@@ -22,7 +22,7 @@ The [editability baseline](editability.md#baseline-of-the-examples) measures how
 
 ## Observatory Gate — High Noon
 
-See the [VCL 2 revision and matched-camera measurements](gate-v2.md), and the [VCL 3 rebuild](observatory.md) that keeps this study's design with symmetry and repetition. The original study below remains available for comparison.
+See the [VCL 3 revision and matched-camera measurements](gate-v2.md). The original study below remains available for comparison.
 
 [Open the source](../examples/gate.json). Fifteen voussoirs span two ribbed limestone piers. The dial combines twelve rays, a swept meridian and a plumb line. Check that the open space beneath it stays readable in silhouette.
 
