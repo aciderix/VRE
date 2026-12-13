@@ -286,6 +286,9 @@ fn compact(mut schema: Value, tool: &str) -> Value {
     if let Value::Object(map) = &mut schema {
         map.remove("$schema");
         map.remove("title");
+        // Tool descriptions already introduce each request. Preserve field
+        // descriptions and the full schema resources.
+        map.remove("description");
     }
     strip(&mut schema);
     point(&mut schema, &RESOURCES);
@@ -299,6 +302,16 @@ fn compact(mut schema: Value, tool: &str) -> Value {
             prop.remove("description");
         }
         camera["description"] = json!("See render or vre://schema/camera for units and defaults.");
+    }
+    // Describe the shared detail levels once. Keep the enum and defaults.
+    if tool != "inspect"
+        && let Some(choices) = schema
+            .pointer_mut("/$defs/Detail/oneOf")
+            .and_then(Value::as_array_mut)
+    {
+        for choice in choices.iter_mut().filter_map(Value::as_object_mut) {
+            choice.remove("description");
+        }
     }
     if !matches!(tool, "preview" | "apply") {
         point_to_edit(&mut schema);
@@ -589,6 +602,12 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "Fit parallel cameras and the subject's relative box to views with yaw and pitch hypotheses: scale, centre and residuals per view, and the views the others cannot explain."
         ));
         list.push(tool!(
+            "visual_hull",
+            crate::hull::Request,
+            READ,
+            "Intersect approved fit silhouettes under parallel cameras. Full detail proposes an inferred VCL surface. No writes."
+        ));
+        list.push(tool!(
             "views_edit",
             crate::views::Edit,
             write(true, false),
@@ -728,8 +747,10 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
             let repair: crate::repair::Repair = decode(args)?;
             host.update_with(|project| crate::repair::run(project, &repair))?
         }
-        "views" | "detect_views" | "view_image" | "view_mask" | "fit_cameras" | "views_edit" => {
-            let (data, pngs) = crate::views::call(host.views, host.actor, name, args)?;
+        "views" | "detect_views" | "view_image" | "view_mask" | "fit_cameras" | "visual_hull"
+        | "views_edit" => {
+            let (data, pngs) =
+                crate::views::call_controlled(host.views, host.actor, name, args, &host.control)?;
             images.extend(pngs);
             data
         }
@@ -926,7 +947,7 @@ mod tests {
             views: false,
         });
         assert!(size(&mcp) < 72 * 1024, "{}", size(&mcp));
-        // A reference workspace adds four tools.
+        // Include the workspace tools in the larger budget.
         let tools = catalog_for(Features {
             export: true,
             tasks: true,

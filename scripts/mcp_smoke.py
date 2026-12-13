@@ -64,6 +64,11 @@ async def exercise(session, export):
 
     schemas = await read("vre://schema")
     check({"requirements", "delivery", "relation", "assembly", "vcl", "shape", "edit", "inlay", "comparison", "clearance", "assessment"} <= schemas.keys(), "missing VCL schemas")
+    check("visual_hull" in schemas and hints["visual_hull"].readOnlyHint, "missing hull contract")
+    hull = await call("visual_hull", {"resolution": 48})
+    check(hull["view_count"] == 6 and hull["occupied"] == 84299, "unexpected cube envelope")
+    check("changes" not in hull and hull["spanning"], "unexpected hull summary")
+    await call("visual_hull", {"views": ["front", "front_oblique"]}, expect_error="precondition")
     source = json.loads((ROOT / "examples/relic.json").read_text(encoding="utf-8"))
     created = await call("create", source)
     await call("create", source, expect_error="already exists")
@@ -197,7 +202,7 @@ async def main():
         export = Path(work) / "smoke.glb"
         server = StdioServerParameters(
             command=str(ROOT / "target/debug/vre"),
-            args=["mcp", str(project), str(export)],
+            args=["mcp", str(project), str(export), "--views", str(ROOT / "references/cube/views.json")],
         )
         async with stdio_client(server) as streams:
             async with ClientSession(*streams) as session:

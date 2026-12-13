@@ -11,7 +11,7 @@ vre views WORKSPACE TOOL [ARGUMENTS [OUTPUT.png]]
 vre mcp PROJECT [OUTPUT.glb] --views WORKSPACE
 ```
 
-The four tools need a workspace chosen by the host. Elsewhere they fail with `precondition`. Arguments never contain paths: a source's file is a plain name in the workspace's directory.
+The workspace tools need a workspace chosen by the host. Elsewhere they fail with `precondition`. Arguments never contain paths: a source's file is a plain name in the workspace's directory.
 
 ## Tools
 
@@ -22,6 +22,7 @@ The four tools need a workspace chosen by the host. Elsewhere they fail with `pr
 | `view_image` | Returns one view's crop as a PNG, reduced to `max_px` (64–2048, default 768), with landmarks marked and the transform to source pixels. | No |
 | `view_mask` | Measures one view's subject: a mask without backdrop or soft shadows, holes, outlines as polygons in source pixels, mirror axes and an overlay PNG. | No |
 | `fit_cameras` | Fits parallel cameras and the subject's relative bounding box to views with yaw and pitch hypotheses, and reports the views the others cannot explain. | No |
+| [`visual_hull`](#reconstruct-a-visual-hull) | Estimates a shared volume from approved fit silhouettes and proposes an inferred surface. | No |
 | `views_edit` | Adds sources and puts or removes views at the workspace revision, all or none. | The workspace file |
 
 ### Detect the panels of a sheet
@@ -85,6 +86,28 @@ The result gives `backdrop` (border colour, the step used and `shaded_px`, the s
 
 The result gives `subject` with `width`, `height` and `depth`, relative with the largest at 1, plus `unobserved` sides. It also gives `scales` in pixels per unit, and `views` with each view's scale, `centre_px`, observed and predicted extents and residuals. It then lists `inconsistent` views and `rms_px`. A view without a camera hypothesis fails with `precondition`. [ADR 0019](decisions/0019-camera-hypotheses-and-view-consistency.md) records the model.
 
+### Reconstruct a visual hull
+
+Use `visual_hull` for a first estimate of the volume consistent with several silhouettes. Check the masks and camera hypotheses first. The tool verifies each contributing source against the workspace, fits parallel cameras and intersects the approved outlines, including holes. Neither the workspace nor the project changes. MCP clients can follow progress and cancel the calculation.
+
+| Field | Unit, range | Default | Meaning |
+|---|---|---|---|
+| `views` | 2–512 distinct IDs | all eligible views | Only complete `fit` views with a camera and a stored silhouette qualify. Omitted or empty lists skip other views. Explicitly selecting one of those other views fails. |
+| `scale` | `view` or `source` | `view` | Use a separate scale per view or share one per source. |
+| `resolution` | 16–128 cells | 48 | Cells along the longest side of the fitted box. |
+| `unit_m` | 0.001–1000 m | 1 | Assumed length of that side before carving. |
+| `part` | VCL ID | `visual_hull` | Target for the proposed surface. |
+| `detail` | `summary`, `parts`, `full` | `summary` | First 25 views, a page, or all views and a proposed edit for a nonempty hull. |
+| `offset`, `limit` | nonnegative index, 1–200 views | 0, 25 | Page controls for `parts`. Follow `next_offset` until null. |
+
+The response identifies the workspace and its `revision`. In X, Y, Z order, `grid` gives cell counts, rounded box size in metres, voxel size and half-open occupied bounds. `subject_m` measures the surviving envelope. `occupied`, `fill` and `volume_m3` give its cell count, fraction of the grid and estimated volume. Absolute measurements depend on `assumptions.unit_m`. An unobserved side defaults to this length. Check `spanning` for a warning about insufficient independent viewing directions.
+
+Each view reports `consistent` at 3% extent tolerance, `carved_alone` (cells only this view excludes) and its share of the grid. A large count warrants checking the mask and pose. An empty hull has no edit. Its `conflicts` list names views whose individual removal would restore cells at fixed cameras, with `would_keep` counts. Only the first 25 appear outside full detail. Several incompatible masks can leave this list empty.
+
+A changed source fails with `integrity`. Missing evidence fails with `precondition`. Reduce resolution for the 128 × 2²⁰ projection or 150,000 triangle limits. Reduce window sizes, outline complexity or view count for raster limits of 64 × 2²⁰ pixels per view, 256 × 2²⁰ total pixels and 256 × 2²⁰ summed products of window height and outline point count.
+
+Full detail adds `triangles` and `changes` for a fresh project. The edit upgrades to VCL 4 and puts a surface with inferred provenance. Use the **project** revision for preview and apply. In an existing project, omit the upgrade at VCL 4 or later and choose an unused part ID because `put` replaces a matching part. Inspect topology after applying and use `undo` to reverse the edit. [ADR 0020](decisions/0020-visual-hull.md) explains the sampling limits.
+
 ## Example: the cube
 
 ```sh
@@ -102,3 +125,27 @@ w=references/cube/views.json
 `fit_cameras` shows that the sheet is not drawn at one scale. One edge measures 297 to 333 pixels across the panels, and with one scale the front, rear and base views are inconsistent. With `"scale":"view"` the six views agree within 1.8%: width 0.953, height 1 and depth 0.933, relative. A face pitch from 0 to 15° fits the outlines equally well, so the elevation must come from shared landmarks.
 
 To correct a crop, read the view with `views` and `detail` `full`. Change `window_px` and put it back at the current revision. To record a panel that a sheet lacks, leave it out. The protocol then reports that view as unevaluated.
+
+### Build and inspect the cube envelope
+
+Run from the checkout after a release build, with `jq` available.
+
+```sh
+d=$(mktemp -d)
+v=target/release/vre
+"$v" views references/cube/views.json visual_hull '{"detail":"full"}' > "$d/hull.json"
+jq -e 'select(.changes) | {revision:0,label:"Build inferred cube",changes}' "$d/hull.json" > "$d/edit.json"
+"$v" new "$d/cube.vre" blockout Cube
+"$v" preview "$d/cube.vre" "$d/edit.json"
+"$v" apply "$d/cube.vre" "$d/edit.json"
+"$v" inspect "$d/cube.vre" '{"detail":"full"}'
+echo '{"width":560,"height":480,"yaw":32,"pitch":23,"mode":"beauty"}' > "$d/camera.json"
+"$v" render "$d/cube.vre" "$d/hull.png" "$d/camera.json"
+"$v" export "$d/cube.vre" "$d/cube.glb" indexed
+```
+
+At workspace revision 2 the six fit outlines leave 84,299 cells in a 46 × 48 × 45 grid (84.84%). With the longest box side assumed to be 1 m the envelope spans 0.917 × 1 × 0.938 m. The 448 triangles have zero boundary edges, non-manifold edges or winding conflicts. The indexed GLB is 19,036 bytes. Undo removes the part and redo restores it.
+
+![VRE render of the cube envelope with stepped ridges along the sides](artwork/cube-hull.png)
+
+The ridges show where the silhouettes narrow. They extend across the faces because the outlines give no measurements of the interior panels. The surface still fills the grille recesses and the centre mechanism. Keep the two obliques out of construction for the later independent comparison.

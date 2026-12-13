@@ -33,7 +33,7 @@ pub struct Fit {
     pub tolerance: f64,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, JsonSchema)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, serde::Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Grouping {
     #[default]
@@ -102,11 +102,18 @@ impl Fitted {
 
     /// A point of the box's frame, in relative units, in source pixels.
     pub fn project(&self, p: [f64; 3]) -> [f64; 2] {
+        self.projector()(p)
+    }
+
+    /// Cache orientation for projecting many points with this camera.
+    pub(crate) fn projector(&self) -> impl Fn([f64; 3]) -> [f64; 2] + '_ {
         let (right, up) = self.axes();
-        [
-            self.centre_px[0] + self.scale * dot(right, p),
-            self.centre_px[1] - self.scale * dot(up, p),
-        ]
+        move |p| {
+            [
+                self.centre_px[0] + self.scale * dot(right, p),
+                self.centre_px[1] - self.scale * dot(up, p),
+            ]
+        }
     }
 
     /// The direction from the subject toward the eye.
@@ -302,6 +309,9 @@ pub fn observations(
     if !(0.001..=0.2).contains(&fit.tolerance) {
         return Err(Error::range("tolerance must be 0.001 to 0.2").with_target("tolerance"));
     }
+    if fit.views.len() > vre_core::views::MAX_VIEWS {
+        return Err(Error::limit("at most 512 camera observations").with_target("views"));
+    }
     let chosen: Vec<&vre_core::views::View> = if fit.views.is_empty() {
         workspace
             .views
@@ -321,6 +331,18 @@ pub fn observations(
             chosen.len()
         ))
         .with_hint("set yaw_deg and pitch_deg in each view's camera with views_edit"));
+    }
+    let mut ids = std::collections::BTreeSet::new();
+    for view in &chosen {
+        if view.role != Role::Fit {
+            return Err(
+                Error::precondition("only fit views can determine cameras or geometry")
+                    .with_target(&view.id),
+            );
+        }
+        if !ids.insert(&view.id) {
+            return Err(Error::invalid("duplicate camera observation").with_target(&view.id));
+        }
     }
     chosen
         .into_iter()

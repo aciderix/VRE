@@ -128,7 +128,8 @@ fn one() -> [Value; 3] {
     [json!(1), json!(1), json!(1)]
 }
 
-pub(crate) fn identifier(id: &str) -> Result<()> {
+/// Check a VCL identifier before proposing a named part or control.
+pub fn identifier(id: &str) -> Result<()> {
     if id.is_empty()
         || id.len() > 80
         || !id

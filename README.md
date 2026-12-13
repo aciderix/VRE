@@ -14,9 +14,9 @@ VRE is a 3D workshop designed for AI agents and human artists. An agent should b
 
 VRE rendered this gallery from the editable examples. The [reference inventory](docs/reference-targets.md) distinguishes these images from the five external art targets, records the lessons from SVG & 3D Design and lists what to inspect next on each model.
 
-### Next benchmark · one object from eight views
+### Benchmark in progress · one object from eight views
 
-The [Mechanical Cube plan](docs/native-multiview.md) adds a multi-view reconstruction exercise. One host agent interprets the references and directs edits. VRE will measure contours, estimate a shared volume, fit editable parts and check two withheld angles using local Rust tools. This path requires no additional AI model. The [roadmap](docs/roadmap.md#next-steps) separates planned work from working prototypes.
+The [Mechanical Cube plan](docs/native-multiview.md) adds a multi-view reconstruction exercise. One host agent interprets the references and directs edits. VRE measures contours, fits parallel cameras and estimates a [first envelope from six silhouettes](docs/views.md#build-and-inspect-the-cube-envelope) using local Rust tools. Fitting editable components and checking two withheld angles come next. This path requires no additional AI model. The [roadmap](docs/roadmap.md#next-steps) separates planned work from working prototypes.
 
 ### Revise the Observatory Gate
 
@@ -133,6 +133,7 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [ADR 0017](docs/decisions/0017-reference-workspace.md) — a reference workspace for any number of views, from sheets or separate images.
 - [ADR 0018](docs/decisions/0018-view-masks-and-outlines.md) — view masks without backdrop or soft shadows, holes, editable outlines and mirror axes.
 - [ADR 0019](docs/decisions/0019-camera-hypotheses-and-view-consistency.md) — parallel camera hypotheses for any number of views, relative scale and inconsistent views.
+- [ADR 0020](docs/decisions/0020-visual-hull.md) — a visual hull from approved silhouettes with per-view evidence.
 - [December 2026 audit](docs/audits/2026-12-12-audit.md) — independent verification of the prototype and the plan that followed, in French.
 
 ## Roadmap at a glance

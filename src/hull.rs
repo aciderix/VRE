@@ -2,15 +2,17 @@
 //! fall inside the approved silhouette of every view, under the fitted
 //! parallel cameras.
 //!
-//! A hull bounds the subject from outside. It cannot show a recess no
+//! Finite sampling approximates the outer envelope. It cannot show a recess no
 //! silhouette reveals, so the result is labelled inferred, with the views it
 //! came from, and every view reports what it alone carved away.
 use crate::cameras::{self, Fitted, Grouping};
+use crate::tools::query::{Detail, MAX_LIMIT};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vre_core::views::{View, Workspace};
-use vre_core::{Error, Result};
+use std::collections::HashMap;
+use vre_core::views::{Role, View, Visibility, Workspace};
+use vre_core::{Control, Error, Result};
 
 /// Arguments of `visual_hull`.
 #[derive(Clone, Debug, Deserialize, JsonSchema)]
@@ -36,12 +38,18 @@ pub struct Request {
     /// The ID of the proposed part. Default `visual_hull`.
     #[serde(default = "part")]
     pub part: String,
-    /// `summary`: the measurements. `full`: also the proposed part and the
-    /// changes that add it, which can be large.
+    /// Summary, parts (page of views), or full (all views and VCL changes).
     #[serde(default)]
-    pub detail: crate::tools::query::Detail,
+    pub detail: Detail,
+    #[serde(default)]
+    pub offset: usize,
+    #[serde(default = "page_size")]
+    pub limit: usize,
 }
 
+fn page_size() -> usize {
+    25
+}
 fn per_view() -> Grouping {
     Grouping::View
 }
@@ -63,7 +71,7 @@ struct Stencil {
 
 impl Stencil {
     /// Even-odd fill of all loops at pixel centres, so holes stay open.
-    fn new(view: &View) -> Result<Self> {
+    fn new(view: &View, control: &Control) -> Result<Self> {
         let outline = view.silhouette.as_ref().ok_or_else(|| {
             Error::precondition("this view has no approved silhouette")
                 .with_target(&view.id)
@@ -74,6 +82,9 @@ impl Stencil {
         let mut inside = vec![false; (w * h) as usize];
         let loops: Vec<&Vec<[f64; 2]>> = outline.outer.iter().chain(&outline.holes).collect();
         for y in 0..h {
+            if y % 64 == 0 {
+                control.check()?;
+            }
             let sy = f64::from(t + y) + 0.5;
             let mut crossings = Vec::new();
             for points in &loops {
@@ -85,13 +96,12 @@ impl Stencil {
                 }
             }
             crossings.sort_by(f64::total_cmp);
-            for pair in crossings.chunks_exact(2) {
+            for pair in crossings.as_chunks::<2>().0 {
                 let from = (pair[0] - f64::from(l) - 0.5).ceil().max(0.) as u32;
-                let to = (pair[1] - f64::from(l) - 0.5).floor().min(f64::from(w) - 1.);
-                if to < 0. {
-                    continue;
-                }
-                for x in from..=(to as u32) {
+                let end = (pair[1] - f64::from(l) - 0.5)
+                    .ceil()
+                    .clamp(0., f64::from(w)) as u32;
+                for x in from..end {
                     inside[(y * w + x) as usize] = true;
                 }
             }
@@ -121,11 +131,16 @@ pub struct Hull {
     /// The box's sides in relative units, the largest 1.
     pub sides: [f64; 3],
     pub occupied: Vec<bool>,
+    /// Number of supporting silhouettes per cell, x fastest.
+    pub support: Vec<u16>,
     /// For each view, the voxels inside every other view but outside it.
     pub alone: Vec<usize>,
     /// When nothing remains: views without which something would.
     pub conflicts: Vec<(String, usize)>,
     pub cameras: Vec<Fitted>,
+    pub inconsistent: Vec<String>,
+    /// Half-open cell bounds of the surviving volume, if any.
+    pub bounds: Option<[[usize; 3]; 2]>,
 }
 
 impl Hull {
@@ -155,13 +170,21 @@ impl Hull {
 
     /// Boundary faces merged into rectangles, as triangles in metres: the
     /// largest side measures `unit_m` and the hull rests on y = 0.
-    pub fn mesh(&self, unit_m: f64) -> (Vec<[f32; 3]>, Vec<[u32; 3]>) {
+    pub fn mesh(&self, unit_m: f64, control: &Control) -> Result<vre_core::Mesh> {
+        if !(0.001..=1000.).contains(&unit_m) {
+            return Err(Error::range("invalid hull scale").with_target("unit_m"));
+        }
+        let mut rectangles = Vec::new();
+        let mut vertices = HashMap::new();
         let mut positions: Vec<[f32; 3]> = Vec::new();
         let mut indices: Vec<[u32; 3]> = Vec::new();
+        let bottom = self
+            .bounds
+            .ok_or_else(|| Error::precondition("empty hull has no surface"))?[0][1];
         let corner = |p: [f64; 3]| -> [f32; 3] {
             [
                 ((p[0] * self.voxel - self.sides[0] / 2.) * unit_m) as f32,
-                (p[1] * self.voxel * unit_m) as f32,
+                ((p[1] - bottom as f64) * self.voxel * unit_m) as f32,
                 ((p[2] * self.voxel - self.sides[2] / 2.) * unit_m) as f32,
             ]
         };
@@ -169,6 +192,7 @@ impl Hull {
             let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
             for sign in [-1i64, 1] {
                 for slice in 0..self.cells[axis] {
+                    control.check()?;
                     let (nu, nv) = (self.cells[u], self.cells[v]);
                     let mut mask = vec![false; nu * nv];
                     for j in 0..nv {
@@ -209,123 +233,219 @@ impl Hull {
                                     mask[row * nu + i + k] = false;
                                 }
                             }
-                            let plane = slice as f64 + if sign > 0 { 1. } else { 0. };
-                            let point = |a: f64, b: f64| {
-                                let mut p = [0.; 3];
-                                p[axis] = plane;
+                            if rectangles.len() >= 75_000 {
+                                return Err(mesh_limit());
+                            }
+                            let point = |a: usize, b: usize| {
+                                let mut p = [0; 3];
+                                p[axis] = slice + usize::from(sign > 0);
                                 p[u] = a;
                                 p[v] = b;
-                                corner(p)
+                                p
                             };
-                            let (a0, a1) = (i as f64, (i + width) as f64);
-                            let (b0, b1) = (j as f64, (j + height) as f64);
-                            let quad = [point(a0, b0), point(a1, b0), point(a1, b1), point(a0, b1)];
-                            let base = positions.len() as u32;
-                            positions.extend(quad);
-                            // (u, v, axis) is right-handed: u × v points along +axis.
-                            if sign > 0 {
-                                indices.push([base, base + 1, base + 2]);
-                                indices.push([base, base + 2, base + 3]);
-                            } else {
-                                indices.push([base, base + 2, base + 1]);
-                                indices.push([base, base + 3, base + 2]);
+                            let mut quad = [
+                                point(i, j),
+                                point(i + width, j),
+                                point(i + width, j + height),
+                                point(i, j + height),
+                            ];
+                            if sign < 0 {
+                                quad.reverse();
                             }
+                            for p in quad {
+                                vertices.entry(p).or_insert_with(|| {
+                                    positions.push(corner(p.map(|x| x as f64)));
+                                    (positions.len() - 1) as u32
+                                });
+                            }
+                            rectangles.push(quad);
                             i += width;
                         }
                     }
                 }
             }
         }
-        (positions, indices)
+        // Neighbours may end partway along a merged edge. Include every such
+        // corner on both sides so that an L-shaped step leaves no open seam.
+        let mut ring = Vec::new();
+        for quad in rectangles {
+            control.check()?;
+            ring.clear();
+            for i in 0..4 {
+                let (a, b) = (quad[i], quad[(i + 1) % 4]);
+                let delta: [i32; 3] = std::array::from_fn(|j| b[j] as i32 - a[j] as i32);
+                let length = delta.iter().map(|x| x.abs()).max().unwrap();
+                for t in 0..length {
+                    let p: [usize; 3] =
+                        std::array::from_fn(|j| (a[j] as i32 + t * delta[j].signum()) as usize);
+                    if let Some(&v) = vertices.get(&p) {
+                        ring.push(v);
+                    }
+                }
+            }
+            if let &[a, b, c, d] = ring.as_slice() {
+                indices.extend([[a, b, c], [a, c, d]]);
+            } else {
+                let mid = std::array::from_fn(|j| (quad[0][j] + quad[2][j]) as f64 * 0.5);
+                let centre = positions.len() as u32;
+                positions.push(corner(mid));
+                for i in 0..ring.len() {
+                    indices.push([centre, ring[i], ring[(i + 1) % ring.len()]]);
+                }
+            }
+            if indices.len() > 150_000 {
+                return Err(mesh_limit());
+            }
+        }
+        Ok(vre_core::Mesh { positions, indices })
     }
 }
 
-/// Carve the subject's box with every view's silhouette.
-pub fn carve(
+fn mesh_limit() -> Error {
+    Error::limit("hull exceeds 150000 triangles, lower the resolution").with_target("resolution")
+}
+
+/// Build a grid from validated complete views, streaming one stencil at a time.
+fn carve(
     views: &[&View],
     solution: &cameras::Solution,
-    resolution: u16,
+    request: &Request,
+    control: &Control,
 ) -> Result<Hull> {
-    if !(16..=128).contains(&resolution) {
-        return Err(Error::range("resolution must be 16 to 128").with_target("resolution"));
-    }
     let sides = solution.sides.map(|s| s.unwrap_or(1.0));
-    let voxel = 1.0 / f64::from(resolution);
+    let voxel = 1.0 / f64::from(request.resolution);
     let cells = sides.map(|s| ((s / voxel).round() as usize).max(1));
-    let stencils: Vec<Stencil> = views.iter().map(|v| Stencil::new(v)).collect::<Result<_>>()?;
-    let total = cells[0] * cells[1] * cells[2];
+    let total = cells.iter().product::<usize>();
+    if total * views.len() > 128 * 1024 * 1024 {
+        return Err(
+            Error::limit("too many projections, lower the resolution").with_target("resolution")
+        );
+    }
     let mut hull = Hull {
         cells,
         voxel,
-        sides: [cells[0] as f64 * voxel, cells[1] as f64 * voxel, cells[2] as f64 * voxel],
+        sides: cells.map(|c| c as f64 * voxel),
         occupied: vec![false; total],
+        support: vec![0; total],
         alone: vec![0; views.len()],
         conflicts: Vec::new(),
         cameras: solution.cameras.clone(),
+        inconsistent: solution.inconsistent.clone(),
+        bounds: None,
     };
-    let mut misses_one = vec![0usize; views.len()];
-    for z in 0..cells[2] {
-        for y in 0..cells[1] {
-            for x in 0..cells[0] {
-                let p = hull.centre(x, y, z);
-                let mut outside = Vec::new();
-                for (k, (stencil, camera)) in stencils.iter().zip(&solution.cameras).enumerate() {
-                    if !stencil.contains(camera.project(p)) {
-                        outside.push(k);
-                        if outside.len() > 1 {
-                            break;
-                        }
+    let steps = views.len() as u64 + u64::from(request.detail == Detail::Full);
+    let mut missed = vec![0u16; total];
+    for (k, (view, camera)) in views.iter().zip(&solution.cameras).enumerate() {
+        control.step("project silhouettes", k as u64, Some(steps))?;
+        let stencil = Stencil::new(view, control)?;
+        let project = camera.projector();
+        for z in 0..cells[2] {
+            control.check()?;
+            for y in 0..cells[1] {
+                for x in 0..cells[0] {
+                    let i = hull.index(x, y, z);
+                    let p = hull.centre(x, y, z);
+                    if stencil.contains(project(p)) {
+                        hull.support[i] += 1;
+                    } else {
+                        missed[i] = k as u16;
                     }
-                }
-                match outside.as_slice() {
-                    [] => {
-                        let i = hull.index(x, y, z);
-                        hull.occupied[i] = true;
-                    }
-                    [only] => misses_one[*only] += 1,
-                    _ => {}
                 }
             }
         }
     }
-    hull.alone = misses_one;
+    control.step("project silhouettes", views.len() as u64, Some(steps))?;
+    for (i, &n) in hull.support.iter().enumerate() {
+        if n as usize == views.len() {
+            hull.occupied[i] = true;
+            let xyz = [
+                i % cells[0],
+                (i / cells[0]) % cells[1],
+                i / (cells[0] * cells[1]),
+            ];
+            let [lo, hi] = hull.bounds.get_or_insert([cells, [0; 3]]);
+            for axis in 0..3 {
+                lo[axis] = lo[axis].min(xyz[axis]);
+                hi[axis] = hi[axis].max(xyz[axis] + 1);
+            }
+        }
+        if n as usize + 1 == views.len() {
+            hull.alone[missed[i] as usize] += 1;
+        }
+    }
     if !hull.occupied.contains(&true) {
         // Without which view would anything remain?
         hull.conflicts = views
             .iter()
             .zip(&hull.alone)
-            .filter(|(_, &count)| count > 0)
+            .filter(|(_, count)| **count > 0)
             .map(|(v, &count)| (v.id.clone(), count))
             .collect();
-        hull.conflicts.sort_by(|a, b| b.1.cmp(&a.1));
+        hull.conflicts.sort_by_key(|a| std::cmp::Reverse(a.1));
     }
     Ok(hull)
 }
 
-/// Fit the cameras, carve the hull and report it, with the proposed part
-/// in `full` detail.
-pub fn report(workspace: &Workspace, revision: u64, request: &Request) -> Result<Value> {
-    if !(0.001..=1000.0).contains(&request.unit_m) {
-        return Err(Error::range("unit_m must be 0.001 to 1000").with_target("unit_m"));
+pub(crate) fn selected(workspace: &Workspace, request: &Request) -> Result<Vec<String>> {
+    let ids = if request.views.is_empty() {
+        workspace
+            .views
+            .iter()
+            .filter(|v| {
+                v.role == Role::Fit
+                    && v.visibility == Visibility::Complete
+                    && v.camera.is_some()
+                    && v.silhouette.is_some()
+            })
+            .map(|v| v.id.clone())
+            .collect::<Vec<_>>()
+    } else {
+        request.views.clone()
+    };
+    if !(2..=vre_core::views::MAX_VIEWS).contains(&ids.len()) {
+        return Err(Error::precondition(
+            "need 2 to 512 complete fit views with approved silhouettes and camera hypotheses",
+        )
+        .with_target("views"));
     }
-    crate::vre_identifier(&request.part).map_err(|e| e.with_target("part"))?;
+    Ok(ids)
+}
+
+/// Fit complete approved observations. Partial silhouettes cannot safely
+/// remove volume behind an occluder, so omit them from automatic selection.
+pub fn reconstruct(workspace: &Workspace, request: &Request, control: &Control) -> Result<Hull> {
+    control.check()?;
+    workspace.validate()?;
+    if !(16..=128).contains(&request.resolution) {
+        return Err(Error::range("resolution must be 16 to 128").with_target("resolution"));
+    }
+    let ids = selected(workspace, request)?;
+    let mut pixels = 0u64;
+    let mut work = 0u64;
+    for id in &ids {
+        let v = workspace.view(id)?;
+        if v.visibility != Visibility::Complete || v.role != Role::Fit {
+            return Err(
+                Error::precondition("only complete fit views can carve the hull").with_target(id),
+            );
+        }
+        let area = u64::from(v.width()) * u64::from(v.height());
+        pixels += area;
+        let points = v
+            .silhouette
+            .iter()
+            .flat_map(|s| s.outer.iter().chain(&s.holes))
+            .map(Vec::len)
+            .sum::<usize>();
+        work += u64::from(v.height()) * points as u64;
+        if area > 64 * 1024 * 1024 || pixels > 256 * 1024 * 1024 || work > 256 * 1024 * 1024 {
+            return Err(Error::limit("silhouette raster budget exceeded").with_target(id));
+        }
+    }
     let fit = cameras::Fit {
-        views: if request.views.is_empty() {
-            workspace
-                .views
-                .iter()
-                .filter(|v| {
-                    v.role == vre_core::views::Role::Fit
-                        && v.camera.is_some()
-                        && v.silhouette.is_some()
-                })
-                .map(|v| v.id.clone())
-                .collect()
-        } else {
-            request.views.clone()
-        },
+        views: ids,
         scale: request.scale,
-        tolerance: 0.2,
+        tolerance: 0.03,
     };
     let observations = cameras::observations(workspace, &fit, |view| {
         Err(Error::precondition("this view has no approved silhouette")
@@ -337,20 +457,38 @@ pub fn report(workspace: &Workspace, revision: u64, request: &Request) -> Result
         .iter()
         .map(|o| workspace.view(&o.id))
         .collect::<Result<_>>()?;
-    let hull = carve(&views, &solution, request.resolution)?;
+    carve(&views, &solution, request, control)
+}
+
+/// Measure the reconstruction. Only full detail includes a proposed edit.
+pub fn report(workspace: &Workspace, request: &Request, control: &Control) -> Result<Value> {
+    let revision = workspace.revision;
+    if !(0.001..=1000.0).contains(&request.unit_m) {
+        return Err(Error::range("unit_m must be 0.001 to 1000").with_target("unit_m"));
+    }
+    if !(1..=MAX_LIMIT).contains(&request.limit) {
+        return Err(Error::range("limit must be 1..=200").with_target("limit"));
+    }
+    vre_core::identifier(&request.part).map_err(|e| e.with_target("part"))?;
+    let hull = reconstruct(workspace, request, control)?;
+    let views = &hull.cameras;
     let occupied = hull.occupied.iter().filter(|&&o| o).count();
     let box_cells = hull.occupied.len();
     let voxel_m = hull.voxel * request.unit_m;
     // Do the views look along three independent directions?
     let eyes: Vec<[f64; 3]> = hull.cameras.iter().map(Fitted::eye).collect();
     let mut spanning = false;
-    for i in 0..eyes.len() {
+    'span: for i in 0..eyes.len() {
+        control.check()?;
         for j in i + 1..eyes.len() {
             for k in j + 1..eyes.len() {
                 let (a, b, c) = (eyes[i], eyes[j], eyes[k]);
                 let det = a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
                     + a[2] * (b[0] * c[1] - b[1] * c[0]);
-                spanning |= det.abs() > 0.1;
+                if det.abs() > 0.1 {
+                    spanning = true;
+                    break 'span;
+                }
             }
         }
     }
@@ -358,19 +496,32 @@ pub fn report(workspace: &Workspace, revision: u64, request: &Request) -> Result
         .iter()
         .zip(&hull.alone)
         .map(|(v, &alone)| {
-            json!({"id": v.id, "carved_alone": alone,
+            json!({"id": v.id, "consistent":!hull.inconsistent.contains(&v.id),"carved_alone": alone,
                 "carved_alone_share": alone as f64 / box_cells as f64})
         })
         .collect();
+    let (offset, limit) = match request.detail {
+        Detail::Summary => (0, 25),
+        Detail::Parts => (request.offset, request.limit),
+        Detail::Full => (0, views.len()),
+    };
+    let dimensions = hull
+        .bounds
+        .map(|[lo, hi]| std::array::from_fn::<_, 3, _>(|i| (hi[i] - lo[i]) as f64 * voxel_m));
     let mut data = json!({
         "revision": revision,
-        "views": per_view,
-        "grid": {"cells": hull.cells, "voxel_m": voxel_m, "resolution": request.resolution},
-        "subject_m": hull.sides.map(|s| s * request.unit_m),
+        "workspace":workspace.id,
+        "view_count":views.len(),
+        "views":per_view.into_iter().skip(offset).take(limit).collect::<Vec<_>>(),
+        "next_offset":(offset.saturating_add(limit)<views.len()).then_some(offset.saturating_add(limit)),
+        "conflict_count":hull.conflicts.len(),
+        "grid": {"cells": hull.cells, "size_m":hull.sides.map(|s|s*request.unit_m),"occupied_bounds":hull.bounds, "voxel_m": voxel_m, "resolution": request.resolution},
+        "subject_m": dimensions,
+        "inconsistent_count":hull.inconsistent.len(),
         "occupied": occupied,
         "volume_m3": occupied as f64 * voxel_m.powi(3),
         "fill": occupied as f64 / box_cells as f64,
-        "conflicts": hull.conflicts.iter().map(|(id, n)| json!({"view": id, "would_keep": n})).collect::<Vec<_>>(),
+        "conflicts": hull.conflicts.iter().take(if request.detail==Detail::Full{views.len()}else{25}).map(|(id, n)| json!({"view": id, "would_keep": n})).collect::<Vec<_>>(),
         "spanning": spanning,
         "assumptions": {
             "projection": "parallel",
@@ -378,30 +529,44 @@ pub fn report(workspace: &Workspace, revision: u64, request: &Request) -> Result
             "unit_m": request.unit_m,
             "unit": "the largest side measures unit_m: an assumption until a dimension is supplied",
         },
-        "note": "A visual hull bounds the subject from outside. Recesses that no silhouette shows remain filled; held-out views are not used.",
+        "note": "Voxel centres approximate the envelope. Fine details may disappear. Hidden recesses stay filled. Only complete fit views contribute.",
     });
     if !spanning {
-        data["warning"] = json!("the views look along fewer than three independent directions: the hull is a prism along the missing one");
+        data["warning"] = json!(
+            "fewer than three independent view directions, unobserved box sides default to unit_m"
+        );
     }
     if occupied == 0 {
-        data["warning"] = json!("the silhouettes have no common volume: see conflicts for the views without which some would remain");
+        data["warning"] = json!(
+            "no common voxel centres at this resolution. Conflicts list single views whose removal restores cells at fixed cameras"
+        );
     }
-    if request.detail == crate::tools::query::Detail::Full && occupied > 0 {
-        let (positions, indices) = hull.mesh(request.unit_m);
-        if indices.len() > 150_000 {
-            return Err(Error::limit("the hull needs more than 150,000 triangles; lower the resolution")
-                .with_target("resolution"));
-        }
+    if request.detail == Detail::Full && occupied > 0 {
+        let steps = views.len() as u64 + 1;
+        let vre_core::Mesh { positions, indices } = hull.mesh(request.unit_m, control)?;
         let ids: Vec<&str> = views.iter().map(|v| v.id.as_str()).collect();
+        let label = ids.join(", ");
+        let label = if label.len() > 240 {
+            format!(
+                "{} views, ID list SHA-256 {}",
+                ids.len(),
+                crate::reference::sha256(label.as_bytes())
+            )
+        } else {
+            label
+        };
         let evidence = format!(
-            "Visual hull of views {} of workspace {} at revision {revision}, parallel cameras with a scale per {}, largest side assumed {} m.",
-            ids.join(", "),
+            "Visual hull of {} at revision {revision}, resolution {}, parallel cameras with scale per {}, largest side assumed {} m. Views: {label}.",
             workspace.id,
-            if request.scale == Grouping::View { "view" } else { "source" },
+            request.resolution,
+            if request.scale == Grouping::View {
+                "view"
+            } else {
+                "source"
+            },
             request.unit_m
         );
-        let mut evidence: String = evidence.chars().take(512).collect();
-        evidence.shrink_to_fit();
+
         let part = json!({
             "id": request.part, "name": "Visual hull", "role": "visual hull",
             "provenance": {"kind": "inferred", "evidence": evidence},
@@ -412,7 +577,9 @@ pub fn report(workspace: &Workspace, revision: u64, request: &Request) -> Result
             {"op": "upgrade", "version": 4},
             {"op": "put", "part": part},
         ]);
+        control.step("mesh hull", steps, Some(steps))?;
     }
+    control.check()?;
     Ok(data)
 }
 

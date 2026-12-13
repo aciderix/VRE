@@ -807,3 +807,88 @@ fn fitted_cameras_recover_a_rendered_box_and_report_a_mislabelled_view() {
     let solution = solve(&wrong, 0.03).unwrap();
     assert!(solution.inconsistent.contains(&"view2".to_string()));
 }
+
+/// Only the six axis masks inform the hull. The seventh render checks
+/// projection of the recovered chamfers from a new direction.
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn visual_hull_from_rendered_masks_predicts_an_oblique_silhouette() {
+    use serde_json::json;
+    use vre::{hull, views::Raster, vision};
+    use vre_core::{Control, views::Workspace};
+    let project=Project::new(serde_json::from_value(json!({
+        "version":1,"id":"test","name":"Box","brief":"",
+        "parts":[{"id":"shell","name":"Shell","position":[0,0,-0.5],
+        "shape":{"kind":"extrude","depth":1,"profile":[[-0.38,0],[0.38,0],[0.5,0.12],[0.5,0.88],[0.38,1],[-0.38,1],[-0.5,0.88],[-0.5,0.12]]}}]
+    })).unwrap()).unwrap();
+    let scene = project.scene().unwrap();
+    let mut ws = Workspace::new("known").unwrap();
+    let mut checks = Vec::new();
+    for (i, (yaw, pitch)) in [
+        (0., 0.),
+        (90., 0.),
+        (180., 0.),
+        (-90., 0.),
+        (0., 90.),
+        (0., -90.),
+        (35., 25.),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let cam = Camera {
+            width: 384,
+            height: 384,
+            yaw,
+            pitch,
+            target: Some([0., 0.5, 0.]),
+            span: Some(2.),
+            mode: Mode::Beauty,
+            ..Default::default()
+        };
+        let frame = render(&scene, &cam).unwrap();
+        let mask: Vec<bool> = frame.silhouette().collect();
+        if i < 6 {
+            let raster = Raster {
+                width: 384,
+                height: 384,
+                rgba: frame.rgba.as_chunks::<4>().0.to_vec(),
+            };
+            let window = [0, 0, 384, 384];
+            let (_, _, outer, holes) =
+                vision::report(&raster, window, &Default::default()).unwrap();
+            let id = format!("view{i}");
+            ws.sources.push(serde_json::from_value(json!({"id":id,"file":format!("{id}.png"),"size_px":[384,384],"sha256":"0".repeat(64),"kind":"image"})).unwrap());
+            ws.views.push(serde_json::from_value(json!({"id":id,"source":id,"window_px":window,"role":"fit","camera":{"yaw_deg":yaw,"pitch_deg":pitch},"silhouette":{"outer":outer,"holes":holes}})).unwrap());
+        }
+        checks.push((cam, mask));
+    }
+    let report = hull::report(
+        &ws,
+        &serde_json::from_value(json!({"detail":"full"})).unwrap(),
+        &Control::new(),
+    )
+    .unwrap();
+    let volume = report["volume_m3"].as_f64().unwrap();
+    let actual = 1. - 2. * 0.12_f64.powi(2);
+    eprintln!("chamfered box {volume}, analytic {actual}");
+    assert!((actual..=actual + 0.02).contains(&volume));
+    let edit: vre::Edit = serde_json::from_value(
+        json!({"revision":0,"label":"Check hull","changes":report["changes"]}),
+    )
+    .unwrap();
+    let mut empty = project.document().clone();
+    empty.parts.clear();
+    let recovered = edit.preview(&Project::new(empty).unwrap()).unwrap();
+    for (cam, mask) in checks {
+        let frame = render(&recovered, &cam).unwrap();
+        let (mut both, mut either) = (0, 0);
+        for (a, b) in mask.into_iter().zip(frame.silhouette()) {
+            both += usize::from(a && b);
+            either += usize::from(a || b);
+        }
+        let iou = both as f64 / either as f64;
+        eprintln!("yaw {}, pitch {}, IoU {iou}", cam.yaw, cam.pitch);
+        assert!(iou >= 0.95);
+    }
+}

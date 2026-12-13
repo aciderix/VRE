@@ -915,6 +915,16 @@ pub fn call(
     name: &str,
     args: Value,
 ) -> Result<(Value, Vec<Vec<u8>>)> {
+    call_controlled(path, actor, name, args, &vre_core::Control::new())
+}
+
+pub(crate) fn call_controlled(
+    path: Option<&Path>,
+    actor: &str,
+    name: &str,
+    args: Value,
+    control: &vre_core::Control,
+) -> Result<(Value, Vec<Vec<u8>>)> {
     let path = path.ok_or_else(|| {
         Error::new(
             ErrorCode::Precondition,
@@ -933,6 +943,27 @@ pub fn call(
         "view_mask" => {
             let (data, png) = mask(path, &decode(args)?)?;
             (data, vec![png])
+        }
+        "visual_hull" => {
+            let workspace = load(path)?;
+            let request = decode(args)?;
+            let mut checked = std::collections::BTreeSet::new();
+            for id in crate::hull::selected(&workspace, &request)? {
+                control.check()?;
+                let view = workspace.view(&id)?;
+                if view.role != Role::Fit {
+                    return Err(
+                        Error::precondition("only fit views can carve the hull").with_target(id)
+                    );
+                }
+                if checked.insert(&view.source) {
+                    source_raster(path, workspace.source(&view.source)?)?;
+                }
+            }
+            (
+                crate::hull::report(&workspace, &request, control)?,
+                Vec::new(),
+            )
         }
         "fit_cameras" => (fit_cameras(path, &decode(args)?)?, Vec::new()),
         "views_edit" => (edit(path, actor, &decode(args)?)?, Vec::new()),

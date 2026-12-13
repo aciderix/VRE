@@ -10,6 +10,7 @@ pub mod clearance;
 pub mod delivery;
 pub mod editability;
 pub mod fit;
+pub mod hull;
 pub mod library;
 pub mod lod;
 mod normals;
@@ -130,6 +131,7 @@ pub fn schemas() -> Value {
         "views_edit":schemars::schema_for!(views::Edit),
         "detect_views":schemars::schema_for!(views::Detect),
         "view_mask":schemars::schema_for!(views::MaskRequest),
+        "visual_hull":schemars::schema_for!(hull::Request),
         "fit_cameras":schemars::schema_for!(cameras::Fit),
         "assessment":schemars::schema_for!(assessment::Assessment),
         "review":schemars::schema_for!(assessment::Record),

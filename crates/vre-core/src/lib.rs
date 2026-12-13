@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 pub use storage::{
     Fingerprint, Lock, MAX_BYTES, ProjectFile, lock, read_bytes, read_json, write_atomic,
 };
-pub use vcl::{Derived, Document, Node, Recipe, VCL_VERSION};
+pub use vcl::{Derived, Document, Node, Recipe, VCL_VERSION, identifier};
 pub use view::Camera;
 
 #[derive(Debug, Clone, PartialEq)]
