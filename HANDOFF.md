@@ -1,9 +1,10 @@
-# Handoff · Mechanical Cube and local depth
+# Handoff · Measured detail inventory, Mechanical Cube and local depth
 
 Branch `work/vre-creative-workshop`. Rust implementation in `706f3ff`, followed by the synthetic depth control. Fetch and fast-forward before making changes. Leave `main` alone. The accepted cube was frozen at `3203713` and evaluated at `f4e76c3`. The trial was frozen at `2fcced3`. Its files were then moved to `oriented` paths to preserve the accepted assembly.
 
 ## Current state
 
+- **New priority from the user (14 December 2026):** stop approximating details by eye. [ADR 0028](docs/decisions/0028-measured-detail-inventory.md) sets the approach: build every detail from a measured record, let the original decide, code before light models, five steps. Step 1 is the read-only workspace tool `measure_face`, planned in `src/face.rs` and not implemented yet. It will cover the plane from a coloured ring, rectification, ring radii, rotational orders, refined centres with parallax heights, and rings of spots. Prototype results on the relic original, with the dial rectified from the enamel ellipse at 1.1 px RMS: 16 spikes, order 16 in every spike band; 8 cabochons, 7 seen and one predicted near 42° where a band hides it. The model has 32 spikes (`sunburst` and `corona`, 16 each), a thin bezel with 4 claws and a stone about a quarter too large.
 - [Five inferred reference sheets](references/generated/README.md) and 15 PNG crops were generated from the original artworks at the user's request. The three views per workspace are uncalibrated hypotheses for construction only. Preserve the originals and avoid scoring fidelity against generated views as independent evidence.
 - [Relic test](references/generated/README.md#test-on-the-relic): workspace revision 1 approves the relic's three outlines. With `match_features` ([ADR 0027](docs/decisions/0027-paired-image-features.md)), the views and the original agree that the centre stone is about a quarter too large. `jewel` 0.0165 m pairs its oval at a ratio of 1.026, but the bezel must change with it, so nothing is applied. The original cannot settle the depth: the views' extra 19% stays inferred. The visual hull matches the original at IoU .849 against the model's .876. The comparison with the original used a scratch script, not VRE.
 
@@ -14,6 +15,7 @@ Branch `work/vre-creative-workshop`. Rust implementation in `706f3ff`, followed 
 
 ## Next work in order
 
+0. Implement step 1 of ADR 0028 (`measure_face`) with the methods validated by the prototype: catalog entry, docs in `docs/views.md`, synthetic tests and a relic acceptance test (16 spikes, 8 cabochons). The views catalog budget rises to 84 KiB. Then step 2: run the same measurement on the render under the same camera and compare record by record. The user asked for this before the items below.
 1. Test the side assignment alone at unchanged geometry. Match grille edges, luminous recess and front projection in several construction views. Separate shoulder profile, sill and lens changes into independent trials. Check the right shell and remaining raised inserts.
 2. The [synthetic control](docs/depth.md#control-with-known-geometry) scores over 90% local agreement on the rendered sides. Benchmark known recessed and raised parts independently. Vary highlights and camera tilt, test repeatability, compare with native edge and landmark measurements. Quantify false positives and coverage before using estimates in any edit. Avoid inferring metric depth or hidden surfaces.
 3. Extend measured fits to repeated edges, contact and clearance constraints. Require protected neighbours and regression checks across views. Seek new calibrated views and a separate evaluator for an independent test and a second host agent for offline replay. The full artistic target remains open.
