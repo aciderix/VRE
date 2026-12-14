@@ -995,12 +995,23 @@ fn the_cube_assembly_is_compared_with_its_construction_views() {
     let score = &data["score"];
     eprintln!("cube likeness {score}, proportions {}", data["proportions"]);
     let iou = score["iou"].as_f64().unwrap();
-    assert!(iou >= 0.958, "{score}");
-    assert!(score["outline_rms_px"].as_f64().unwrap() < 3.7, "{score}");
-    assert!(score["edge_f"].as_f64().unwrap() >= 0.28, "{score}");
+    assert!(iou >= 0.962, "{score}");
+    assert!(score["outline_rms_px"].as_f64().unwrap() < 3.4, "{score}");
+    assert!(score["edge_f"].as_f64().unwrap() >= 0.295, "{score}");
     assert_eq!(data["frame_from"], "request");
     assert_eq!(data["views"][0]["id"], "front");
-    assert!(data["views"][0]["edges"]["recall"].as_f64().unwrap() >= 0.24);
+    assert!(data["views"][0]["edges"]["recall"].as_f64().unwrap() >= 0.27);
+    for (row, limit) in data["views"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip([4.1, 3.8, 3.0, 3.1, 3.35, 3.05])
+    {
+        assert!(
+            row["silhouette"]["outline_rms_px"].as_f64().unwrap() < limit,
+            "{row}"
+        );
+    }
     let freeze: serde_json::Value = read_json(Path::new("examples/cube/evaluate.json")).unwrap();
     for key in ["document_sha256", "workspace_sha256"] {
         assert_eq!(data[key], freeze[key]);
@@ -1388,4 +1399,63 @@ fn every_example_agrees_with_its_own_views_and_returns_a_moved_part() {
     eprintln!("{recovered} of {attempted} moved parts returned within 1.5 px");
     assert!(2 * recovered >= attempted, "{recovered} of {attempted}");
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+#[ignore = "run with cargo test --release --test artwork -- --ignored"]
+fn measured_hub_fit_uses_the_sheet_and_refuses_unrelated_targets() {
+    use serde_json::{Value, json};
+    use vre_core::{Control, ErrorCode};
+    let project = Path::new("examples/cube/assembly.json");
+    let ws = Path::new("references/cube/views.json");
+    let before = std::fs::read(project).unwrap();
+    let sheet = std::fs::read(ws).unwrap();
+    let host = vre::tools::Host {
+        project,
+        export: None,
+        actor: "test",
+        control: Control::new(),
+        tasks: None,
+        views: Some(ws),
+    };
+    let args: Value = read_json(Path::new("examples/cube/ovals.json")).unwrap();
+    let call = |q| vre::tools::call(&host, "fit_ovals", q);
+    let r = call(args.clone()).unwrap().data;
+    assert!(serde_json::to_vec(&r).unwrap().len() < 16 * 1024);
+    let rows = &r["observations"];
+    assert_eq!(rows[0]["id"], "front.oval0");
+    assert_eq!(rows[1]["id"], "top.oval4");
+    assert!((rows[0]["target_px"][0].as_f64().unwrap() - 46.739).abs() < 0.01);
+    assert!((rows[1]["target_px"][1].as_f64().unwrap() - 58.611).abs() < 0.01);
+    assert!(rows[1]["center_offset_before_px"].as_f64().unwrap() < 2.);
+    assert_eq!(r["conflict"]["worse"][0]["axis"], "height");
+    assert!(r["rms_after_px"].as_f64().unwrap() < r["rms_before_px"].as_f64().unwrap());
+    let edit: vre::Edit = serde_json::from_value(r["edit"].clone()).unwrap();
+    assert_eq!(
+        edit.preview_diff(&Project::load(project).unwrap())
+            .unwrap()
+            .0["changed"],
+        json!(["hub_cap", "roof_hub_cap"])
+    );
+    for (field, val, code) in [
+        ("view", "front_oblique", ErrorCode::Precondition),
+        ("view", "hero", ErrorCode::Precondition),
+        ("view", "front", ErrorCode::Precondition),
+        ("oval", "oval12345", ErrorCode::NotFound),
+        ("part", "north_top_nut_head_0", ErrorCode::Precondition),
+    ] {
+        let mut bad = args.clone();
+        bad["targets"][1][field] = json!(val);
+        assert_eq!(call(bad).err().unwrap().code, code);
+    }
+    let mut bad = args.clone();
+    bad["workspace_sha256"] = json!("0".repeat(64));
+    assert_eq!(call(bad).err().unwrap().code, ErrorCode::Integrity);
+    let mut bad = args.clone();
+    bad["targets"][1] = bad["targets"][0].clone();
+    assert!(call(bad).is_err());
+    host.control.cancel();
+    assert_eq!(call(args).err().unwrap().code, ErrorCode::Cancelled);
+    assert_eq!(before, std::fs::read(project).unwrap());
+    assert_eq!(sheet, std::fs::read(ws).unwrap());
 }

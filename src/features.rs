@@ -52,6 +52,17 @@ fn xy(v: V) -> [f64; 2] {
     v.to_array().map(rounded)
 }
 
+/// Same full-window ordering and thresholds as a default view_features call.
+/// The caller has validated the window against the verified source.
+pub(crate) fn ovals(
+    raster: &Raster,
+    window: [u32; 4],
+    control: &Control,
+) -> Result<Vec<conics::Oval>> {
+    let field = edges::Field::new(raster, window, contrast(), control)?;
+    conics::detect(&field, &field.trace(control)?, f64::from(length()), control)
+}
+
 pub(crate) fn report(
     raster: &Raster,
     window: [u32; 4],
@@ -135,7 +146,7 @@ pub(crate) fn report(
             a = b;
         }
         objects.push(json!({"id":format!("oval{i}"),"kind":if s.axes.x==s.axes.y {"circle"}else{"ellipse"},
-            "center_px":xy(s.center+origin),"radii_px":xy(s.axes),"angle_deg":rounded(s.angle.to_degrees().rem_euclid(180.)),
+            "center_px":xy(s.center+origin),"span_px":xy(s.extent()*2.),"radii_px":xy(s.axes),"angle_deg":rounded(s.angle.to_degrees().rem_euclid(180.)),
             "coverage":rounded(s.coverage),"rms_px":rounded(s.rms)}));
     }
     for i in page(repeats.len()) {

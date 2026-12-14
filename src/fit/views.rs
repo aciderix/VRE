@@ -1,9 +1,11 @@
 //! Constrained fitting of one VCL control to projected dimensions.
+pub mod ovals;
+
 use crate::{
     Edit, assembly,
     render::{Camera, View},
 };
-use glam::Vec2;
+use glam::{DVec2, Vec2};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -48,14 +50,21 @@ fn mesh<'a>(scene: &'a Scene, id: &str) -> Result<&'a Part> {
 
 struct Sample {
     spans: Vec<[f64; 2]>,
+    offsets: Vec<f64>,
     errors: Vec<f64>,
     rms: f64,
 }
 
-fn sample(scene: &Scene, obs: &[Observation], control: &Control) -> Result<Sample> {
+fn sample(
+    scene: &Scene,
+    obs: &[Observation],
+    centers: Option<&[DVec2]>,
+    control: &Control,
+) -> Result<Sample> {
     let mut spans = Vec::new();
+    let mut offsets = Vec::new();
     let mut errors = Vec::new();
-    for o in obs {
+    for (index, o) in obs.iter().enumerate() {
         control.check()?;
         let part = mesh(scene, &o.part)?;
         // Only perspective cameras need the scene-wide near-plane check.
@@ -85,6 +94,17 @@ fn sample(scene: &Scene, obs: &[Observation], control: &Control) -> Result<Sampl
         if !span.iter().all(|v| v.is_finite()) {
             return Err(Error::precondition("empty projection").with_target(&o.id));
         }
+        if let Some(centers) = centers {
+            let offset = ((min + max) * 0.5).as_dvec2().distance(centers[index]);
+            offsets.push(offset);
+            if offset > 8. {
+                return Err(Error::precondition(
+                    "projected mesh center is over 8 px from the measured oval",
+                )
+                .with_target(&o.id)
+                .with_details(json!({"offset_px":offset})));
+            }
+        }
         spans.push(span);
         for (size, goal) in span.into_iter().zip(o.span_px) {
             if let Some(target) = goal {
@@ -93,7 +113,12 @@ fn sample(scene: &Scene, obs: &[Observation], control: &Control) -> Result<Sampl
         }
     }
     let rms = (errors.iter().map(|d| d * d).sum::<f64>() / errors.len() as f64).sqrt();
-    Ok(Sample { spans, errors, rms })
+    Ok(Sample {
+        spans,
+        offsets,
+        errors,
+        rms,
+    })
 }
 
 #[derive(Default, Serialize)]
@@ -107,6 +132,15 @@ struct Rejected {
 /// Read-only. Each observation measures the complete projected part in isolation.
 /// The caller supplies reference measurements and decides which views are eligible.
 pub fn solve(project: &Project, req: &Request, control: &Control) -> Result<Value> {
+    solve_inner(project, req, None, control)
+}
+
+fn solve_inner(
+    project: &Project,
+    req: &Request,
+    centers: Option<&[DVec2]>,
+    control: &Control,
+) -> Result<Value> {
     control.check()?;
     let doc = project.document();
     let start = doc.control(&req.key)?.value;
@@ -128,13 +162,15 @@ pub fn solve(project: &Project, req: &Request, control: &Control) -> Result<Valu
     if req.guard_m.is_some_and(|t| !(0.0..=0.05).contains(&t)) {
         return Err(Error::range("expected 0 to 0.05 metres").with_target("guard_m"));
     }
+    // Workspace IDs may contain 80 bytes before the generated oval suffix.
+    let max_id = if centers.is_some() { 96 } else { 64 };
     let mut names = BTreeSet::new();
     for o in &req.observations {
-        if o.id.trim().is_empty() || o.id.len() > 64 || !names.insert(&o.id) {
-            return Err(
-                Error::document("expected unique nonblank observation IDs up to 64 bytes")
-                    .with_target("observations.id"),
-            );
+        if o.id.trim().is_empty() || o.id.len() > max_id || !names.insert(&o.id) {
+            return Err(Error::document(format!(
+                "expected unique nonblank observation IDs up to {max_id} bytes"
+            ))
+            .with_target("observations.id"));
         }
         View::fixed(&o.camera).map_err(|e| e.with_target(&o.id))?;
         if o.span_px == [None, None]
@@ -155,7 +191,7 @@ pub fn solve(project: &Project, req: &Request, control: &Control) -> Result<Valu
         .iter()
         .map(|id| mesh(&original, id))
         .collect::<Result<Vec<_>>>()?;
-    let baseline = sample(&original, &req.observations, control)?;
+    let baseline = sample(&original, &req.observations, centers, control)?;
     let mut winner = None;
     let mut value = start;
     let mut seen = vec![start];
@@ -187,7 +223,7 @@ pub fn solve(project: &Project, req: &Request, control: &Control) -> Result<Valu
                 rejected.protected += 1;
                 continue;
             }
-            let Ok(s) = sample(&scene, &req.observations, control) else {
+            let Ok(s) = sample(&scene, &req.observations, centers, control) else {
                 control.check()?;
                 rejected.invalid += 1;
                 continue;
@@ -242,10 +278,15 @@ pub fn solve(project: &Project, req: &Request, control: &Control) -> Result<Valu
         .iter()
         .enumerate()
         .map(|(i, o)| {
-            json!({
+            let mut row = json!({
                 "id":o.id, "part":o.part, "target_px":o.span_px,
                 "before_px":baseline.spans[i], "after_px":best.spans[i]
-            })
+            });
+            if centers.is_some() {
+                row["center_offset_before_px"] = json!(baseline.offsets[i]);
+                row["center_offset_after_px"] = json!(best.offsets[i]);
+            }
+            row
         })
         .collect::<Vec<_>>();
     let conflict = blocked.map(|(trial,s)| {

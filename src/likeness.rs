@@ -7,6 +7,7 @@
 //! hypotheses, not hidden geometry, materials or physical scale.
 mod align;
 mod evaluate;
+pub(crate) use evaluate::digest;
 mod field;
 pub use evaluate::{Evaluation, Pose, evaluate};
 mod propose;
@@ -162,12 +163,20 @@ impl Request {
                 return Err(Error::range(message).with_target(target));
             }
         }
-        if let Some(frame) = &self.frame
-            && (!frame
-                .centre_m
-                .iter()
-                .all(|v| v.is_finite() && v.abs() <= 1e6)
-                || !(0.001..=1000.).contains(&frame.unit_m))
+        if let Some(frame) = &self.frame {
+            frame.validate()?;
+        }
+        Ok(())
+    }
+}
+
+impl Placement {
+    pub(crate) fn validate(&self) -> Result<()> {
+        if !self
+            .centre_m
+            .iter()
+            .all(|v| v.is_finite() && v.abs() <= 1e6)
+            || !(0.001..=1000.).contains(&self.unit_m)
         {
             return Err(Error::range(
                 "frame needs a finite centre within 1000 km and unit_m 0.001 to 1000",
@@ -179,14 +188,14 @@ impl Request {
 }
 
 /// The views a request compares, checked before any source is read.
-pub(crate) fn selected(workspace: &Workspace, request: &Request) -> Result<Vec<String>> {
+pub(crate) fn selected(workspace: &Workspace, views: &[String]) -> Result<Vec<String>> {
     let usable = |v: &View| {
         v.role == Role::Fit
             && v.visibility == Visibility::Complete
             && v.camera.is_some()
             && v.silhouette.is_some()
     };
-    let ids: Vec<String> = if request.views.is_empty() {
+    let ids: Vec<String> = if views.is_empty() {
         workspace
             .views
             .iter()
@@ -194,7 +203,7 @@ pub(crate) fn selected(workspace: &Workspace, request: &Request) -> Result<Vec<S
             .map(|v| v.id.clone())
             .collect()
     } else {
-        for id in &request.views {
+        for id in views {
             let view = workspace.view(id)?;
             if view.role != Role::Fit {
                 return Err(Error::precondition(
@@ -212,7 +221,7 @@ pub(crate) fn selected(workspace: &Workspace, request: &Request) -> Result<Vec<S
                 ));
             }
         }
-        request.views.clone()
+        views.to_vec()
     };
     if ids.len() < 2 {
         return Err(Error::precondition(
@@ -287,7 +296,14 @@ fn frame(
 
 /// The renderer's camera whose pixels coincide with a view's crop scaled by
 /// `s`, for a model placed by `frame`.
-fn camera_for(view: &View, fitted: &Fitted, frame: &Placement, s: f64, w: u32, h: u32) -> Camera {
+pub(crate) fn camera_for(
+    view: &View,
+    fitted: &Fitted,
+    frame: &Placement,
+    s: f64,
+    w: u32,
+    h: u32,
+) -> Camera {
     let [l, t] = [f64::from(view.window_px[0]), f64::from(view.window_px[1])];
     let centre = [l + f64::from(w) / (2. * s), t + f64::from(h) / (2. * s)];
     let (right, up) = fitted.axes();
@@ -806,6 +822,23 @@ struct Comparison {
     metres_per_px: f64,
 }
 
+pub(crate) fn fit_cameras(
+    workspace: &Workspace,
+    ids: Vec<String>,
+    scale: Grouping,
+) -> Result<cameras::Solution> {
+    let fit = cameras::Fit {
+        views: ids,
+        scale,
+        tolerance: 0.03,
+        track_px: Default::default(),
+    };
+    let observations = cameras::observations(workspace, &fit, |view| {
+        Err(Error::precondition("this view has no approved silhouette").with_target(&view.id))
+    })?;
+    cameras::solve(&observations, fit.tolerance)
+}
+
 fn comparison(
     scene: &Scene,
     workspace: &Workspace,
@@ -816,17 +849,11 @@ fn comparison(
 ) -> Result<Comparison> {
     request.validate()?;
     control.check()?;
-    let ids = selected(workspace, request)?;
-    let fit = cameras::Fit {
-        views: ids.clone(),
-        scale: request.scale,
-        tolerance: 0.03,
-        track_px: Default::default(),
-    };
-    let observations = cameras::observations(workspace, &fit, |view| {
-        Err(Error::precondition("this view has no approved silhouette").with_target(&view.id))
-    })?;
-    let solution = cameras::solve(&observations, fit.tolerance)?;
+    let solution = fit_cameras(
+        workspace,
+        selected(workspace, &request.views)?,
+        request.scale,
+    )?;
     let pinned = match baseline {
         Some(base) => Some(frame(base, solution.sides, None)?.0),
         None => request.frame,

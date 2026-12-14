@@ -117,6 +117,12 @@ async def exercise(session, export):
     check(await call("summary") == created, "compare_views changed the project")
     await call("compare_views", {"views": ["front", "front_oblique"]}, expect_error="precondition")
 
+    check("fit_ovals" in schemas and hints["fit_ovals"].readOnlyHint, "missing measured fit contract")
+    measured = json.loads((ROOT / "examples/cube/ovals.json").read_text(encoding="utf-8"))
+    await call("fit_ovals", {**measured, "workspace_sha256": "0"*64}, expect_error="integrity")
+    measured["targets"][1]["view"] = "rear_oblique"
+    await call("fit_ovals", measured, expect_error="precondition")
+
     check("evaluate_views" in schemas and hints["evaluate_views"].readOnlyHint, "missing evaluation contract")
     evaluation = {k: likeness[k] for k in ("document_sha256", "workspace_sha256")}
     evaluation["views"] = {"front": {"yaw_deg": 0, "pitch_deg": 0, "origin_px": [189, 314], "px_per_m": 200}}

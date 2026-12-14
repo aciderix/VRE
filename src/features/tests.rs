@@ -53,6 +53,14 @@ fn calibrated_rotated_ellipse_and_circle_in_offset_crop() {
             .find(|f| f["kind"] == name && point(&f["center_px"]).distance(center) < 1.)
             .unwrap_or_else(|| panic!("{data}"));
         assert!(point(&o["radii_px"]).distance(radii) < 1.);
+        let rotation = if name == "ellipse" { angle } else { 0. };
+        let (sin, cos) = rotation.sin_cos();
+        let span = 2.
+            * V::new(
+                (radii.x * cos).hypot(radii.y * sin),
+                (radii.y * cos).hypot(radii.x * sin),
+            );
+        assert!(point(&o["span_px"]).distance(span) < 2.);
         assert!(o["coverage"].as_f64().unwrap() > 0.9);
         if name == "ellipse" {
             assert!((o["angle_deg"].as_f64().unwrap() - angle.to_degrees()).abs() < 2.);

@@ -591,13 +591,13 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "views",
             crate::views::List,
             READ,
-            "The reference workspace: sources with their bytes checked, views by role (fit, holdout, unused), overlapping windows. Pages with detail parts."
+            "List verified sources, view roles and overlaps. Page with detail parts."
         ));
         list.push(tool!(
             "detect_views",
             crate::views::Detect,
             READ,
-            "Propose one window per object on a source sheet, in reading order, matched to existing views so missing or extra panels show. Stores nothing."
+            "Find sheet panels in reading order and match them to views."
         ));
         list.push(tool!(
             "view_image",
@@ -615,7 +615,7 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "view_mask",
             crate::views::MaskRequest,
             READ,
-            "Measure a view's subject: mask without backdrop or soft shadows, holes, outline polygons in source pixels, mirror axes, and an overlay PNG. Stores nothing."
+            "Trace masks, holes, outlines and symmetry in source pixels with an overlay PNG."
         ));
         list.push(tool!(
             "fit_cameras",
@@ -628,6 +628,12 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             crate::cameras::refine::Request,
             READ,
             "Fit one camera from model points or triangulated donors. Compare parallel and perspective, withholding check marks."
+        ));
+        list.push(tool!(
+            "fit_ovals",
+            crate::fit::views::ovals::Request,
+            READ,
+            "Fit one control to default view_features oval IDs on construction views. Use frame and workspace_sha256 from compare_views."
         ));
         list.push(tool!(
             "evaluate_views",
@@ -651,7 +657,7 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "views_edit",
             crate::views::Edit,
             write(true, false),
-            "Add sources, put or remove views at the workspace revision, all or none. Refuses empty, out-of-bounds or duplicate windows; the journal keeps what each change replaced."
+            "Atomically edit sources and views at a workspace revision. The journal preserves replaced records."
         ));
     }
     list
@@ -929,6 +935,12 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                 }),
                 "fit" => crate::fit::solve(doc, &decode(args)?)?,
                 "fit_views" => crate::fit::views::solve(&project, &decode(args)?, &host.control)?,
+                "fit_ovals" => {
+                    let path = host.views.ok_or_else(|| {
+                        Error::precondition("start the host with --views FILE").with_target(name)
+                    })?;
+                    crate::fit::views::ovals::solve(&project, path, &decode(args)?, &host.control)?
+                }
                 "evaluate_views" => {
                     let path = host.views.ok_or_else(|| {
                         Error::precondition("start the host with --views FILE").with_target(name)
@@ -947,7 +959,7 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                     })?;
                     let request: crate::likeness::Request = decode(args)?;
                     let workspace = crate::views::load(path)?;
-                    let ids = crate::likeness::selected(&workspace, &request)?;
+                    let ids = crate::likeness::selected(&workspace, &request.views)?;
                     let rasters = crate::views::sources_for(path, &workspace, &ids, &host.control)?;
                     let (data, png) = crate::likeness::report(
                         &project,

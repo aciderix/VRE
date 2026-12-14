@@ -3,7 +3,7 @@
 use super::{Control, Result, V, edges::Field};
 use std::f64::consts::TAU;
 
-pub(super) struct Oval {
+pub(crate) struct Oval {
     pub center: V,
     pub axes: V,
     pub angle: f64,
@@ -98,6 +98,15 @@ impl Oval {
         self.center + V::from_angle(self.angle).rotate(self.axes * V::from_angle(t * TAU))
     }
 
+    /// Half the axis-aligned bounding span of the rotated ellipse.
+    pub(crate) fn extent(&self) -> V {
+        let r = V::from_angle(self.angle);
+        V::new(
+            (r.x * self.axes.x).hypot(r.y * self.axes.y),
+            (r.y * self.axes.x).hypot(r.x * self.axes.y),
+        )
+    }
+
     fn verify(&mut self, field: &Field, min: f64) -> bool {
         if self.axes.x * 2. < min
             || self.axes.y < 3.
@@ -107,11 +116,8 @@ impl Oval {
         {
             return false;
         }
+        let extent = self.extent();
         let rotation = V::from_angle(self.angle);
-        let extent = V::new(
-            (rotation.x * self.axes.x).hypot(rotation.y * self.axes.y),
-            (rotation.y * self.axes.x).hypot(rotation.x * self.axes.y),
-        );
         if (self.center - extent).min_element() < 0.
             || (self.center + extent)
                 .cmpgt(V::new(field.w as f64, field.h as f64))

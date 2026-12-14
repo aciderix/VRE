@@ -22,7 +22,7 @@ pub struct Pose {
     pub px_per_m: f64,
 }
 
-pub(super) fn digest(value: &impl Serialize) -> Result<String> {
+pub(crate) fn digest(value: &impl Serialize) -> Result<String> {
     Ok(crate::reference::sha256(&serde_json::to_vec(value)?))
 }
 

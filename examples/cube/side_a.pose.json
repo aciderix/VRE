@@ -1,0 +1,106 @@
+{
+  "view": "side_a",
+  "search_deg": [
+    12,
+    15
+  ],
+  "lens_trials_deg": [
+    12,
+    24,
+    36,
+    55
+  ],
+  "landmarks": [
+    {
+      "name": "north_face_nut_head_1",
+      "point_m": [
+        0.51439992,
+        0.34601563,
+        -0.38124993
+      ],
+      "pixel": [
+        1014.446,
+        208.736
+      ],
+      "check_only": false
+    },
+    {
+      "name": "right_high_head",
+      "point_m": [
+        0.50823975,
+        0.21500002,
+        -0.24062498
+      ],
+      "pixel": [
+        977.067,
+        250.654
+      ],
+      "check_only": false
+    },
+    {
+      "name": "south_face_nut_head_1",
+      "point_m": [
+        0.51439992,
+        -0.37289065,
+        -0.34999993
+      ],
+      "pixel": [
+        1010.221,
+        432.87
+      ],
+      "check_only": false
+    },
+    {
+      "name": "north_flank_nut_head_0",
+      "point_m": [
+        0.51439992,
+        0.34601563,
+        0.38124999
+      ],
+      "pixel": [
+        789.437,
+        250.892
+      ],
+      "check_only": false
+    },
+    {
+      "name": "right_clasp",
+      "point_m": [
+        0.50447923,
+        0.27210938,
+        0.0
+      ],
+      "pixel": [
+        917,
+        230
+      ],
+      "check_only": false
+    },
+    {
+      "name": "right_low_head",
+      "point_m": [
+        0.50823975,
+        -0.22507814,
+        -0.26249996
+      ],
+      "pixel": [
+        984.529,
+        385.064
+      ],
+      "check_only": true
+    },
+    {
+      "name": "right_filament",
+      "point_m": [
+        0.50704756,
+        -0.0134375,
+        0.27187496
+      ],
+      "pixel": [
+        822.419,
+        320.144
+      ],
+      "check_only": true
+    }
+  ]
+}

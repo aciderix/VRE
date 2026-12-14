@@ -1,0 +1,36 @@
+{
+  "workspace_sha256": "1186d826587a9377c6d7ad0f1384567ed6726dfa96d1b8a0119997c9e830c921",
+  "frame": {
+    "centre_m": [
+      0.0,
+      0.007249,
+      0.0
+    ],
+    "unit_m": 1.1024144
+  },
+  "key": "hub_radius",
+  "bounds": [
+    0.0625,
+    0.078125
+  ],
+  "guard_m": 0.00005,
+  "protect": [
+    "shell",
+    "carrier",
+    "blade_2",
+    "porcelain",
+    "cowl"
+  ],
+  "targets": [
+    {
+      "view": "front",
+      "oval": "oval0",
+      "part": "hub_cap"
+    },
+    {
+      "view": "top",
+      "oval": "oval4",
+      "part": "roof_hub_cap"
+    }
+  ]
+}
