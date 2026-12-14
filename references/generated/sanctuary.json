@@ -1,0 +1,78 @@
+{
+  "format": "vre-views-1",
+  "id": "sanctuary_inferred",
+  "revision": 0,
+  "sources": [
+    {
+      "id": "sheet",
+      "file": "sanctuary.png",
+      "size_px": [
+        2172,
+        724
+      ],
+      "sha256": "f66ff6a8f7d9d246aca8a356baf611b47990df44a283b30151b79fcd32fc416b",
+      "kind": "sheet",
+      "rights": "Synthetic derivative of a project reference. No separate source reuse licence supplied.",
+      "origin": "OpenAI image generation from references/sanctuary.png (SHA-256 1ecc1349a02fe6dfdb86ef77ce2ee18b577f994a7519077b7f21e5d38a121d96). Synthetic views inferred jointly from a single image. No calibrated cameras."
+    }
+  ],
+  "views": [
+    {
+      "id": "front",
+      "source": "sheet",
+      "window_px": [
+        0,
+        0,
+        706,
+        724
+      ],
+      "role": "fit",
+      "orientation": "Front elevation",
+      "camera": {
+        "yaw_deg": 0,
+        "pitch_deg": 0
+      },
+      "origin": "agent",
+      "visibility": "complete",
+      "note": "Generated hypothesis for construction only. Compare visible motifs and proportions against the original three-quarter reference."
+    },
+    {
+      "id": "profile",
+      "source": "sheet",
+      "window_px": [
+        706,
+        0,
+        1410,
+        724
+      ],
+      "role": "fit",
+      "orientation": "Profile, front towards image right",
+      "camera": {
+        "yaw_deg": -90,
+        "pitch_deg": 0
+      },
+      "origin": "agent",
+      "visibility": "complete",
+      "note": "Generated hypothesis for construction only. Check tree placement against the pavilion. The stairs descend towards the right."
+    },
+    {
+      "id": "top",
+      "source": "sheet",
+      "window_px": [
+        1410,
+        0,
+        2172,
+        724
+      ],
+      "role": "fit",
+      "orientation": "Overhead, front towards image bottom",
+      "camera": {
+        "yaw_deg": 0,
+        "pitch_deg": 90
+      },
+      "origin": "agent",
+      "visibility": "complete",
+      "note": "Generated hypothesis for construction only. The roof and foliage occlude the bell. Layout of the pond and rocks is approximate."
+    }
+  ]
+}

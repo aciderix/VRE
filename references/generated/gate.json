@@ -1,0 +1,78 @@
+{
+  "format": "vre-views-1",
+  "id": "gate_inferred",
+  "revision": 0,
+  "sources": [
+    {
+      "id": "sheet",
+      "file": "gate.png",
+      "size_px": [
+        2172,
+        724
+      ],
+      "sha256": "f50ea119c13a3af0e6a0147c5eee592a498a775a1843deaa59484b9e7748559a",
+      "kind": "sheet",
+      "rights": "Synthetic derivative of a project reference. No separate source reuse licence supplied.",
+      "origin": "OpenAI image generation from references/gate.png (SHA-256 2bfce3cb23b319a1546ecb1de16f0dc593399c6d3517534cbdc8859fced075b7). Synthetic views inferred jointly from a single image. No calibrated cameras."
+    }
+  ],
+  "views": [
+    {
+      "id": "front",
+      "source": "sheet",
+      "window_px": [
+        0,
+        0,
+        818,
+        724
+      ],
+      "role": "fit",
+      "orientation": "Front elevation",
+      "camera": {
+        "yaw_deg": 0,
+        "pitch_deg": 0
+      },
+      "origin": "agent",
+      "visibility": "complete",
+      "note": "Generated hypothesis for construction only. Compare visible motifs and proportions against the original three-quarter reference."
+    },
+    {
+      "id": "profile",
+      "source": "sheet",
+      "window_px": [
+        818,
+        0,
+        1414,
+        724
+      ],
+      "role": "fit",
+      "orientation": "Profile, front towards image right",
+      "camera": {
+        "yaw_deg": -90,
+        "pitch_deg": 0
+      },
+      "origin": "agent",
+      "visibility": "complete",
+      "note": "Generated hypothesis for construction only. Check the stairs, tower alignment and the thickness of the dial."
+    },
+    {
+      "id": "top",
+      "source": "sheet",
+      "window_px": [
+        1414,
+        0,
+        2172,
+        724
+      ],
+      "role": "fit",
+      "orientation": "Overhead, front towards image bottom",
+      "camera": {
+        "yaw_deg": 0,
+        "pitch_deg": 90
+      },
+      "origin": "agent",
+      "visibility": "complete",
+      "note": "Generated hypothesis for construction only. The paving, tower separation and stair depth are conjectural."
+    }
+  ]
+}

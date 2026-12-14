@@ -4,6 +4,8 @@ Branch `work/vre-creative-workshop`. Rust implementation in `706f3ff`, followed 
 
 ## Current state
 
+- [Five inferred reference sheets](references/generated/README.md) and 15 PNG crops were generated from the original artworks at the user's request. The three views per workspace are uncalibrated hypotheses for construction only. Preserve the originals and avoid scoring fidelity against generated views as independent evidence.
+
 - Keep [assembly](docs/cube-assembly.md) with workspace `references/cube/views.json` and `evaluate.json`. Both previously seen obliques score .912 IoU. Never use them for a blind claim. The hero duplicates one oblique.
 - [Experimental variant](docs/cube-assembly.md#experimental-oriented-variant) uses `examples/cube/oriented.json`, `references/cube/oriented.json` and `examples/cube/oriented.evaluate.json`. Revision 3 reverses both side yaw signs. At fixed placement all six fit outlines improve. Mean IoU .963, RMS 3.327 px, edge F .296. Oblique IoUs .908 and .909 fail .910. Preserve both freezes, roles, 3 px proposal threshold and the original tests. Side assignment is inferred. Perspective trials reach limits and harm check marks.
 - [fit_ovals](docs/views.md#fit-measured-ovals) fits measured dimensions in verified views. The [hub proposal](docs/evidence/cube-oriented.json) remains unapplied. Keep the six editable controls and one part per line. Recheck connectivity, intersections and exports through individual control endpoints.

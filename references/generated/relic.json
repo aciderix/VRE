@@ -1,0 +1,78 @@
+{
+  "format": "vre-views-1",
+  "id": "relic_inferred",
+  "revision": 0,
+  "sources": [
+    {
+      "id": "sheet",
+      "file": "relic.png",
+      "size_px": [
+        2172,
+        724
+      ],
+      "sha256": "a8aacbb10e910dcb0388b85174c56fb215f919efaf3dc0287b1e3f91a6d5a7a0",
+      "kind": "sheet",
+      "rights": "Synthetic derivative of a project reference. No separate source reuse licence supplied.",
+      "origin": "OpenAI image generation from references/relic.png (SHA-256 f0bef8e33ba0fdce060384c6fb56c18032270d9cb941c678afb5b4cb07fe9355). Synthetic views inferred jointly from a single image. No calibrated cameras."
+    }
+  ],
+  "views": [
+    {
+      "id": "front",
+      "source": "sheet",
+      "window_px": [
+        0,
+        0,
+        724,
+        724
+      ],
+      "role": "fit",
+      "orientation": "Front elevation",
+      "camera": {
+        "yaw_deg": 0,
+        "pitch_deg": 0
+      },
+      "origin": "agent",
+      "visibility": "complete",
+      "note": "Generated hypothesis for construction only. Compare visible motifs and proportions against the original three-quarter reference."
+    },
+    {
+      "id": "profile",
+      "source": "sheet",
+      "window_px": [
+        724,
+        0,
+        1448,
+        724
+      ],
+      "role": "fit",
+      "orientation": "Profile, front towards image right",
+      "camera": {
+        "yaw_deg": -90,
+        "pitch_deg": 0
+      },
+      "origin": "agent",
+      "visibility": "complete",
+      "note": "Generated hypothesis for construction only. Inspect the back plate, arched gold bands and gem setting."
+    },
+    {
+      "id": "top",
+      "source": "sheet",
+      "window_px": [
+        1448,
+        0,
+        2172,
+        724
+      ],
+      "role": "fit",
+      "orientation": "Overhead, front towards image bottom",
+      "camera": {
+        "yaw_deg": 0,
+        "pitch_deg": 90
+      },
+      "origin": "agent",
+      "visibility": "complete",
+      "note": "Generated hypothesis for construction only. The loop and depth of the bezel are inferred. The drop is largely hidden."
+    }
+  ]
+}

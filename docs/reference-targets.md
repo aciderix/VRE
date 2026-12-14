@@ -4,6 +4,8 @@ The five external images set the intended level of craftsmanship for VRE. Each s
 
 ## Five art targets
 
+[Five inferred sheets and 15 individual views](../references/generated/README.md) extend the briefs with a front elevation, a right-facing profile and an overhead view for each subject. Only the original images count as supplied observations. The new views are synthetic construction guides.
+
 The table follows the original presentation order. Each row links to the VRE study, the **original PNG** and the agent's landmark settings. The five PNGs were copied byte for byte from `objectifs.zip` (archive SHA-256 `68707477e4323c02ca8c4253ce9483e0937832985baaa5af591d1657de27ec63`). The filenames in the archive have a different numbering order. Match by subject and file hash.
 
 | Target ID and VRE study | What gives the reference its character | First test for the tools |

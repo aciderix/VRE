@@ -1,0 +1,78 @@
+{
+  "format": "vre-views-1",
+  "id": "guardian_inferred",
+  "revision": 0,
+  "sources": [
+    {
+      "id": "sheet",
+      "file": "guardian.png",
+      "size_px": [
+        2172,
+        724
+      ],
+      "sha256": "f25562ef455056221d0e9e44cb9b06397205e1987110f1870d364921db1bde7e",
+      "kind": "sheet",
+      "rights": "Synthetic derivative of a project reference. No separate source reuse licence supplied.",
+      "origin": "OpenAI image generation from references/guardian.png (SHA-256 0d23432613bd46c5f71415bfa55b0ae2d1c2cc02de7a7546ddcc00aab0100064). Synthetic views inferred jointly from a single image. No calibrated cameras."
+    }
+  ],
+  "views": [
+    {
+      "id": "front",
+      "source": "sheet",
+      "window_px": [
+        0,
+        0,
+        724,
+        724
+      ],
+      "role": "fit",
+      "orientation": "Front elevation",
+      "camera": {
+        "yaw_deg": 0,
+        "pitch_deg": 0
+      },
+      "origin": "agent",
+      "visibility": "complete",
+      "note": "Generated hypothesis for construction only. Compare visible motifs and proportions against the original three-quarter reference."
+    },
+    {
+      "id": "profile",
+      "source": "sheet",
+      "window_px": [
+        724,
+        0,
+        1448,
+        724
+      ],
+      "role": "fit",
+      "orientation": "Profile, front towards image right",
+      "camera": {
+        "yaw_deg": -90,
+        "pitch_deg": 0
+      },
+      "origin": "agent",
+      "visibility": "complete",
+      "note": "Generated hypothesis for construction only. Inspect the muzzle, collar profile and distance to the halo."
+    },
+    {
+      "id": "top",
+      "source": "sheet",
+      "window_px": [
+        1448,
+        0,
+        2172,
+        724
+      ],
+      "role": "fit",
+      "orientation": "Overhead, front towards image bottom",
+      "camera": {
+        "yaw_deg": 0,
+        "pitch_deg": 90
+      },
+      "origin": "agent",
+      "visibility": "complete",
+      "note": "Generated hypothesis for construction only. The ears, back of the diadem and halo mounting need cross-checks."
+    }
+  ]
+}

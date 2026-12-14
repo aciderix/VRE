@@ -1,0 +1,78 @@
+{
+  "format": "vre-views-1",
+  "id": "automaton_inferred",
+  "revision": 0,
+  "sources": [
+    {
+      "id": "sheet",
+      "file": "automaton.png",
+      "size_px": [
+        2172,
+        724
+      ],
+      "sha256": "3e865c067af093f8dd82fc35a69125baa2c0eeffd8dbda76bdb610f1ca025027",
+      "kind": "sheet",
+      "rights": "Synthetic derivative of a project reference. No separate source reuse licence supplied.",
+      "origin": "OpenAI image generation from references/automaton.png (SHA-256 9a5c2c2e399551d7a94614bfbe6e8123fe2f6300a8ea26a25847bcd0046db245). Synthetic views inferred jointly from a single image. No calibrated cameras."
+    }
+  ],
+  "views": [
+    {
+      "id": "front",
+      "source": "sheet",
+      "window_px": [
+        0,
+        0,
+        724,
+        724
+      ],
+      "role": "fit",
+      "orientation": "Front elevation",
+      "camera": {
+        "yaw_deg": 0,
+        "pitch_deg": 0
+      },
+      "origin": "agent",
+      "visibility": "complete",
+      "note": "Generated hypothesis for construction only. Compare visible motifs and proportions against the original three-quarter reference."
+    },
+    {
+      "id": "profile",
+      "source": "sheet",
+      "window_px": [
+        724,
+        0,
+        1448,
+        724
+      ],
+      "role": "fit",
+      "orientation": "Profile, front towards image right",
+      "camera": {
+        "yaw_deg": -90,
+        "pitch_deg": 0
+      },
+      "origin": "agent",
+      "visibility": "complete",
+      "note": "Generated hypothesis for construction only. Inspect the single visible eye, folded feathers and foot support."
+    },
+    {
+      "id": "top",
+      "source": "sheet",
+      "window_px": [
+        1448,
+        0,
+        2172,
+        724
+      ],
+      "role": "fit",
+      "orientation": "Overhead, front towards image bottom",
+      "camera": {
+        "yaw_deg": 0,
+        "pitch_deg": 90
+      },
+      "origin": "agent",
+      "visibility": "complete",
+      "note": "Generated hypothesis for construction only. The pattern of back plates and the tail length are inferred."
+    }
+  ]
+}
