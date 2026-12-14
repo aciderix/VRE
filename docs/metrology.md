@@ -46,6 +46,27 @@ The two model hints at (657,531) and (645,538) came from rendered part masks. Th
 
 The local scan covers [536,330,891,654) in the original. Its mean contrasts use 220,836 and 217,665 shared pixel pairs respectively. Different lighting, material, geometry, registration and occlusion all influence these values. Inspect an unfiltered region first. A part filter only samples the visible footprint of the current model.
 
+### Sensitivity to the enamel colour threshold
+
+Changing only the colour tolerance in the original [face request](../examples/metrology/face.json) changes which pixels define the ellipse. The [five runs](evidence/relic-sensitivity.json) keep the same seeds and the same centre index. The ray band overlaps [0.42, 0.48) R0.
+
+| Tolerance (ΔE76) | Tilt | Radius (px) | Inferred height (R0) | Ray order | Spots at centre 1 | Predicted gap |
+|---:|---:|---:|---:|---:|---:|---:|
+| 14 | 38.0° | 308.7 | 0.411 | 16 | 7 of 8 | 178.6° |
+| 15 | 32.5° | 298.7 | 0.597 | 16 | 7 of 8 | 43.4° |
+| 16 | 26.3° | 289.5 | 0.734 | 16 | 7 of 8 | 313.3° |
+| 17 | 21.8° | 283.7 | 0.350 | 15 | undetected | — |
+| 18 | 32.6° | 298.6 | 0.643 | 16 | 7 of 8 | 178.9° |
+
+At 17 the only spot candidate is around the face origin. Switching centres would silently change the hypothesis. Even the four runs with matching counts disagree on the gap. These are sensitivity measurements on a single image. Do not use any of the gap predictions or height estimates as construction targets. First constrain the plane with independent landmarks or another consistent view.
+
+```sh
+for t in 14 15 16 17 18; do
+  args=$(jq --argjson t "$t" '.tolerance=$t | .max_px=256' examples/metrology/face.json)
+  target/release/vre views references/relic.views.json measure_face "$args" "out/relic/t$t.png"
+done
+```
+
 ## Shared contract
 
 Both new tools are read-only and have no undo step. Use a host with `--views FILE`. Each returns a JSON report and one PNG via CLI or MCP. Full input schemas are at `vre://schema/compare_face` and `vre://schema/inspect_details`. Keep the request, view, revision, fixed camera and document, source and workspace hashes with the report. Repeat with the same pose after a candidate edit.

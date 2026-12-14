@@ -1,6 +1,6 @@
 # Handoff · Visual measurement and local inspection
 
-Work on `work/vre-creative-workshop`. Fetch and fast-forward before any changes. Leave `main` alone. Implementation commit `5abfbd6` follows Claude's `1cab21c`. This handoff is a separate commit. The user requested pushes.
+Work on `work/vre-creative-workshop`. Fetch and fast-forward before any changes. Leave `main` alone. Implementation commit `5abfbd6` follows Claude's `1cab21c`. The diagnostic follow-up adds the five-run colour sensitivity study. The user requested pushes.
 
 ## Goal and decisions
 
@@ -17,7 +17,7 @@ Read [ADR 0028](docs/decisions/0028-measured-detail-inventory.md), [ADR 0029](do
 
 ## Next steps
 
-1. Test pose and profile fitting on known noncircular geometry, including cropped views, partial occlusion and independent landmarks. Extend the existing bounded fit to polygon/profile parameters with contact and clearance checks. For the relic, test multiple landmark poses and seeds before attributing shifts to geometry. Report per-spot discrepancies only where angular correspondence is unique.
+1. **Check sensitivity first.** [The five enamel thresholds](docs/metrology.md#sensitivity-to-the-enamel-colour-threshold) yield tilts from 21.8° to 38°, different predicted gaps and one order-15 band. At 17 the requested spot family disappears. Reject unstable claims and test independent plane constraints. Test pose and profile fitting on known noncircular geometry, including cropped views, partial occlusion and independent landmarks. Extend the existing bounded fit to polygon/profile parameters with contact and clearance checks. For the relic, test multiple landmark poses and seeds before attributing shifts to geometry. Report per-spot discrepancies only where angular correspondence is unique.
 2. Trace the setting and engraved curves in an unwrapped band. Validate centreline, width and curvature at native resolution on a known specimen. Separate shadows and paint from relief using another angle. Keep unobserved relief unknown.
 3. Persist an inventory with identities, evidence, uncertainty, source/pose invalidation and a tested migration. Bind candidate changes to records, rerender locally and globally under a fixed frame, protect neighbouring parts and verify undo.
 4. Proceed to segmentation and symmetry completion, then test generated witnesses against original evidence. Evaluate optional CPU workers for segmentation and normals on the same known controls. [Depth](docs/depth.md) has been weak on generated images. Keep worker licences and weight provenance separate.

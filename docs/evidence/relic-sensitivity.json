@@ -1,0 +1,649 @@
+{
+  "implementation": "5abfbd62b429384ee600430c8f6ab576f2825a54",
+  "source_sha256": "f0bef8e33ba0fdce060384c6fb56c18032270d9cb941c678afb5b4cb07fe9355",
+  "base_request": {
+    "view": "oblique",
+    "seed_px": [
+      394,
+      381
+    ],
+    "centres_px": [
+      [
+        723,
+        490
+      ]
+    ],
+    "spot_px": [
+      673,
+      548
+    ],
+    "max_px": 256
+  },
+  "interval_r0": [
+    0.42,
+    0.48
+  ],
+  "runs": [
+    {
+      "tolerance": 14,
+      "plane": {
+        "centre_px": [
+          645.3,
+          511.7
+        ],
+        "edges": [
+          {
+            "axes_px": [
+              308.7,
+              243.4
+            ],
+            "centre_px": [
+              645.3,
+              511.7
+            ],
+            "coverage": 0.375,
+            "major_axis_deg": 57.8,
+            "rms_px": 0.619,
+            "support": 0.14
+          }
+        ],
+        "minor_axis_deg": 147.8,
+        "radius_px": 308.7,
+        "seed_lab": [
+          32.2,
+          -8.6,
+          -12.4
+        ],
+        "status": "observed: the boundary of the seed's colour region",
+        "tilt_deg": 38.0,
+        "tilt_spread_deg": null
+      },
+      "centre": {
+        "given_px": [
+          723.0,
+          490.0
+        ],
+        "height_r0": 0.411,
+        "name": "centre 1",
+        "offset_r0": {
+          "across": 0.067,
+          "along_tilt": 0.32
+        },
+        "orders_used": [
+          15,
+          16,
+          16,
+          4,
+          8,
+          8,
+          7,
+          3,
+          6,
+          5,
+          5
+        ],
+        "refined_px": [
+          722.2,
+          487.6
+        ],
+        "status": "refined to the most symmetric point, height inferred from parallax"
+      },
+      "repeats": [
+        {
+          "around": "centre 1",
+          "from_r0": 0.42,
+          "order": 16,
+          "phase_deg": 21.3,
+          "power_ratio": 19.1,
+          "runner_up": {
+            "order": 15,
+            "power_ratio": 7.0
+          },
+          "share": 0.143,
+          "strongest_order": 16,
+          "to_r0": 0.54
+        }
+      ],
+      "spots": [
+        {
+          "angles_deg": [
+            54.5,
+            87.5,
+            128.5,
+            222.0,
+            270.0,
+            313.5,
+            1.0
+          ],
+          "around": "centre 1",
+          "includes_the_spot": true,
+          "missing_deg": [
+            178.6
+          ],
+          "order": 8,
+          "phase_deg": 43.6,
+          "power_ratio": 12.5,
+          "radius_r0": 0.314,
+          "seen": 7,
+          "spacing_rms_deg": 4.7,
+          "status": "observed; missing positions predicted by the spacing",
+          "strongest_order": 8
+        }
+      ]
+    },
+    {
+      "tolerance": 15,
+      "plane": {
+        "centre_px": [
+          635.5,
+          526.7
+        ],
+        "edges": [
+          {
+            "axes_px": [
+              298.7,
+              252.0
+            ],
+            "centre_px": [
+              627.3,
+              526.4
+            ],
+            "coverage": 0.431,
+            "major_axis_deg": 70.8,
+            "rms_px": 0.633,
+            "support": 0.164
+          },
+          {
+            "axes_px": [
+              289.1,
+              243.6
+            ],
+            "centre_px": [
+              654.2,
+              527.5
+            ],
+            "coverage": 0.347,
+            "major_axis_deg": 68.5,
+            "rms_px": 0.604,
+            "support": 0.088
+          }
+        ],
+        "minor_axis_deg": 160.1,
+        "radius_px": 298.7,
+        "seed_lab": [
+          32.2,
+          -8.6,
+          -12.4
+        ],
+        "status": "observed: the boundary of the seed's colour region",
+        "tilt_deg": 32.5,
+        "tilt_spread_deg": 0.1
+      },
+      "centre": {
+        "given_px": [
+          723.0,
+          490.0
+        ],
+        "height_r0": 0.597,
+        "name": "centre 1",
+        "offset_r0": {
+          "across": -0.027,
+          "along_tilt": 0.38
+        },
+        "orders_used": [
+          16,
+          16,
+          8,
+          8,
+          7,
+          6,
+          4,
+          3,
+          5,
+          5
+        ],
+        "refined_px": [
+          722.8,
+          486.5
+        ],
+        "status": "refined to the most symmetric point, height inferred from parallax"
+      },
+      "repeats": [
+        {
+          "around": "centre 1",
+          "from_r0": 0.42,
+          "order": 16,
+          "phase_deg": 20.7,
+          "power_ratio": 18.4,
+          "runner_up": {
+            "order": 15,
+            "power_ratio": 11.3
+          },
+          "share": 0.122,
+          "strongest_order": 16,
+          "to_r0": 0.54
+        }
+      ],
+      "spots": [
+        {
+          "angles_deg": [
+            91.0,
+            129.0,
+            173.0,
+            222.0,
+            272.0,
+            313.5,
+            354.5
+          ],
+          "around": "centre 1",
+          "includes_the_spot": true,
+          "missing_deg": [
+            43.4
+          ],
+          "order": 8,
+          "phase_deg": 43.4,
+          "power_ratio": 9.1,
+          "radius_r0": 0.302,
+          "seen": 7,
+          "spacing_rms_deg": 3.5,
+          "status": "observed; missing positions predicted by the spacing",
+          "strongest_order": 8
+        },
+        {
+          "angles_deg": [
+            13.0,
+            59.5,
+            115.0
+          ],
+          "around": "face",
+          "includes_the_spot": true,
+          "missing_deg": [
+            165.2,
+            216.6,
+            268.1,
+            319.5
+          ],
+          "order": 7,
+          "phase_deg": 10.9,
+          "power_ratio": 21.9,
+          "radius_r0": 0.156,
+          "seen": 3,
+          "spacing_rms_deg": 2.2,
+          "status": "observed; missing positions predicted by the spacing",
+          "strongest_order": 7
+        }
+      ]
+    },
+    {
+      "tolerance": 16,
+      "plane": {
+        "centre_px": [
+          633.6,
+          518.9
+        ],
+        "edges": [
+          {
+            "axes_px": [
+              289.5,
+              259.6
+            ],
+            "centre_px": [
+              633.6,
+              518.9
+            ],
+            "coverage": 0.444,
+            "major_axis_deg": 62.4,
+            "rms_px": 0.691,
+            "support": 0.115
+          },
+          {
+            "axes_px": [
+              299.3,
+              256.4
+            ],
+            "centre_px": [
+              634.2,
+              539.5
+            ],
+            "coverage": 0.347,
+            "major_axis_deg": 63.7,
+            "rms_px": 0.587,
+            "support": 0.104
+          }
+        ],
+        "minor_axis_deg": 152.4,
+        "radius_px": 289.5,
+        "seed_lab": [
+          32.2,
+          -8.6,
+          -12.4
+        ],
+        "status": "observed: the boundary of the seed's colour region",
+        "tilt_deg": 26.3,
+        "tilt_spread_deg": 4.8
+      },
+      "centre": {
+        "given_px": [
+          723.0,
+          490.0
+        ],
+        "height_r0": 0.734,
+        "name": "centre 1",
+        "offset_r0": {
+          "across": 0.058,
+          "along_tilt": 0.362
+        },
+        "orders_used": [
+          16,
+          3,
+          7,
+          8,
+          7,
+          3,
+          5
+        ],
+        "refined_px": [
+          724.6,
+          490.1
+        ],
+        "status": "refined to the most symmetric point, height inferred from parallax"
+      },
+      "repeats": [
+        {
+          "around": "centre 1",
+          "from_r0": 0.42,
+          "order": 16,
+          "phase_deg": 21.8,
+          "power_ratio": 20.2,
+          "runner_up": {
+            "order": 15,
+            "power_ratio": 14.3
+          },
+          "share": 0.118,
+          "strongest_order": 16,
+          "to_r0": 0.54
+        }
+      ],
+      "spots": [
+        {
+          "angles_deg": [
+            52.5,
+            89.0,
+            130.0,
+            173.5,
+            222.5,
+            274.5,
+            353.5
+          ],
+          "around": "centre 1",
+          "includes_the_spot": true,
+          "missing_deg": [
+            313.3
+          ],
+          "order": 8,
+          "phase_deg": 43.3,
+          "power_ratio": 11.6,
+          "radius_r0": 0.295,
+          "seen": 7,
+          "spacing_rms_deg": 5.1,
+          "status": "observed; missing positions predicted by the spacing",
+          "strongest_order": 8
+        },
+        {
+          "angles_deg": [
+            16.0,
+            63.0,
+            124.0
+          ],
+          "around": "face",
+          "includes_the_spot": true,
+          "missing_deg": [
+            186.5,
+            246.5,
+            306.5
+          ],
+          "order": 6,
+          "phase_deg": 6.5,
+          "power_ratio": 23.5,
+          "radius_r0": 0.173,
+          "seen": 3,
+          "spacing_rms_deg": 6.0,
+          "status": "observed; missing positions predicted by the spacing",
+          "strongest_order": 6
+        }
+      ]
+    },
+    {
+      "tolerance": 17,
+      "plane": {
+        "centre_px": [
+          649.1,
+          497.7
+        ],
+        "edges": [
+          {
+            "axes_px": [
+              283.7,
+              263.5
+            ],
+            "centre_px": [
+              649.1,
+              497.7
+            ],
+            "coverage": 0.333,
+            "major_axis_deg": 28.5,
+            "rms_px": 0.575,
+            "support": 0.097
+          }
+        ],
+        "minor_axis_deg": 118.5,
+        "radius_px": 283.7,
+        "seed_lab": [
+          32.2,
+          -8.6,
+          -12.4
+        ],
+        "status": "observed: the boundary of the seed's colour region",
+        "tilt_deg": 21.8,
+        "tilt_spread_deg": null
+      },
+      "centre": {
+        "given_px": [
+          723.0,
+          490.0
+        ],
+        "height_r0": 0.35,
+        "name": "centre 1",
+        "offset_r0": {
+          "across": 0.222,
+          "along_tilt": 0.14
+        },
+        "orders_used": [
+          15,
+          3,
+          7,
+          3,
+          3,
+          4
+        ],
+        "refined_px": [
+          722.1,
+          495.3
+        ],
+        "status": "refined to the most symmetric point, height inferred from parallax"
+      },
+      "repeats": [
+        {
+          "around": "centre 1",
+          "from_r0": 0.42,
+          "order": 15,
+          "phase_deg": 8.8,
+          "power_ratio": 11.8,
+          "runner_up": {
+            "order": 17,
+            "power_ratio": 10.6
+          },
+          "share": 0.086,
+          "strongest_order": 15,
+          "to_r0": 0.48
+        }
+      ],
+      "spots": [
+        {
+          "angles_deg": [
+            28.0,
+            67.5,
+            104.5,
+            156.0
+          ],
+          "around": "face",
+          "includes_the_spot": true,
+          "missing_deg": [
+            201.1,
+            246.1,
+            291.1,
+            336.1
+          ],
+          "order": 8,
+          "phase_deg": 21.1,
+          "power_ratio": 12.9,
+          "radius_r0": 0.202,
+          "seen": 4,
+          "spacing_rms_deg": 4.8,
+          "status": "observed; missing positions predicted by the spacing",
+          "strongest_order": 8
+        }
+      ]
+    },
+    {
+      "tolerance": 18,
+      "plane": {
+        "centre_px": [
+          621.6,
+          511.5
+        ],
+        "edges": [
+          {
+            "axes_px": [
+              298.6,
+              251.6
+            ],
+            "centre_px": [
+              621.6,
+              511.5
+            ],
+            "coverage": 0.403,
+            "major_axis_deg": 67.6,
+            "rms_px": 0.662,
+            "support": 0.121
+          }
+        ],
+        "minor_axis_deg": 157.6,
+        "radius_px": 298.6,
+        "seed_lab": [
+          32.2,
+          -8.6,
+          -12.4
+        ],
+        "status": "observed: the boundary of the seed's colour region",
+        "tilt_deg": 32.6,
+        "tilt_spread_deg": null
+      },
+      "centre": {
+        "given_px": [
+          723.0,
+          490.0
+        ],
+        "height_r0": 0.643,
+        "name": "centre 1",
+        "offset_r0": {
+          "across": 0.054,
+          "along_tilt": 0.411
+        },
+        "orders_used": [
+          16,
+          16,
+          8,
+          8,
+          7,
+          10,
+          4,
+          3,
+          5,
+          5
+        ],
+        "refined_px": [
+          723.4,
+          487.1
+        ],
+        "status": "refined to the most symmetric point, height inferred from parallax"
+      },
+      "repeats": [
+        {
+          "around": "centre 1",
+          "from_r0": 0.42,
+          "order": 16,
+          "phase_deg": 21.0,
+          "power_ratio": 20.9,
+          "runner_up": {
+            "order": 15,
+            "power_ratio": 11.8
+          },
+          "share": 0.127,
+          "strongest_order": 16,
+          "to_r0": 0.54
+        }
+      ],
+      "spots": [
+        {
+          "angles_deg": [
+            55.0,
+            90.5,
+            128.5,
+            222.5,
+            272.5,
+            314.0,
+            357.0
+          ],
+          "around": "centre 1",
+          "includes_the_spot": true,
+          "missing_deg": [
+            178.9
+          ],
+          "order": 8,
+          "phase_deg": 43.9,
+          "power_ratio": 11.5,
+          "radius_r0": 0.304,
+          "seen": 7,
+          "spacing_rms_deg": 5.0,
+          "status": "observed; missing positions predicted by the spacing",
+          "strongest_order": 8
+        },
+        {
+          "angles_deg": [
+            36.0,
+            73.5,
+            121.0
+          ],
+          "around": "face",
+          "includes_the_spot": true,
+          "missing_deg": [
+            166.1,
+            211.1,
+            256.1,
+            301.1,
+            346.1
+          ],
+          "order": 8,
+          "phase_deg": 31.1,
+          "power_ratio": 9.3,
+          "radius_r0": 0.223,
+          "seen": 3,
+          "spacing_rms_deg": 3.2,
+          "status": "observed; missing positions predicted by the spacing",
+          "strongest_order": 8
+        }
+      ]
+    }
+  ]
+}
