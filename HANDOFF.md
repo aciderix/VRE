@@ -1,6 +1,6 @@
 # Handoff · Mechanical Cube and local depth
 
-Branch `work/vre-creative-workshop`. Latest implementation and evidence in `706f3ff`. Fetch and fast-forward before making changes. Leave `main` alone. The accepted cube was frozen at `3203713` and evaluated at `f4e76c3`. The trial was frozen at `2fcced3`. Its files were then moved to `oriented` paths to preserve the accepted assembly.
+Branch `work/vre-creative-workshop`. Rust implementation in `706f3ff`, followed by the synthetic depth control. Fetch and fast-forward before making changes. Leave `main` alone. The accepted cube was frozen at `3203713` and evaluated at `f4e76c3`. The trial was frozen at `2fcced3`. Its files were then moved to `oriented` paths to preserve the accepted assembly.
 
 ## Current state
 
@@ -12,9 +12,9 @@ Branch `work/vre-creative-workshop`. Latest implementation and evidence in `706f
 ## Next work in order
 
 1. Test the side assignment alone at unchanged geometry. Match grille edges, luminous recess and front projection in several construction views. Separate shoulder profile, sill and lens changes into independent trials. Check the right shell and remaining raised inserts.
-2. Benchmark depth on synthetic references with known recessed and raised parts. Vary highlights and camera tilt, test repeatability, compare with native edge and landmark measurements. Quantify false positives and coverage before using estimates in any edit. Avoid inferring metric depth or hidden surfaces.
+2. The [synthetic control](docs/depth.md#control-with-known-geometry) scores over 90% local agreement on the rendered sides. Benchmark known recessed and raised parts independently. Vary highlights and camera tilt, test repeatability, compare with native edge and landmark measurements. Quantify false positives and coverage before using estimates in any edit. Avoid inferring metric depth or hidden surfaces.
 3. Extend measured fits to repeated edges, contact and clearance constraints. Require protected neighbours and regression checks across views. Seek new calibrated views and a separate evaluator for an independent test and a second host agent for offline replay. The full artistic target remains open.
 
 ## Verification
 
-Run the [accepted](docs/cube-assembly.md#oblique-consistency-check), [experimental](docs/cube-assembly.md#experimental-oriented-variant) and [optional depth](docs/depth.md#replay) commands separately. Follow [.github/workflows/check.yml](.github/workflows/check.yml). Locally passed 273 default Rust tests, 19 release artwork tests, 4 adapter boundary tests, MCP with 48 tools, formatting, Clippy, rustdoc, Rust 1.89 check and flat/indexed Khronos validation for the trial. Regenerate renders and reopen GLB after geometry changes. Record new candidate digests before each new evaluation.
+Run the [accepted](docs/cube-assembly.md#oblique-consistency-check), [experimental](docs/cube-assembly.md#experimental-oriented-variant) and [optional depth](docs/depth.md#replay) commands separately. Follow [.github/workflows/check.yml](.github/workflows/check.yml). Locally passed 273 default Rust tests, 19 release artwork tests, 5 adapter boundary tests, MCP with 48 tools, formatting, Clippy, rustdoc, Rust 1.89 check and flat/indexed Khronos validation for the trial. Regenerate renders and reopen GLB after geometry changes. Record new candidate digests before each new evaluation.

@@ -71,6 +71,19 @@ def infer(session, crop):
     return np.rint((depth - depth.min()) / span * 255).astype(np.uint8).tobytes(), size
 
 
+def fit_cameras(ws, pairs, comparison):
+    # vre-views-1 omits the revision on some new workspaces. Rust defaults it to zero.
+    if comparison["preview"] or (comparison["workspace"], comparison["revision"]) != (ws["id"], ws.get("revision", 0)):
+        raise ValueError("use a saved comparison from the same reference workspace")
+    cameras = {row["id"]: row["render_camera"] for row in comparison["views"]}
+    for view, _ in pairs:
+        camera = cameras[view["id"]]
+        x, y, r, b = view["window_px"]
+        if (camera["width"], camera["height"]) != (r-x, b-y):
+            raise ValueError("use native crop resolution in compare_views")
+    return cameras
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--weights", type=Path, required=True)
@@ -82,14 +95,7 @@ def main():
     ws = json.loads(args.workspace.read_bytes())
     pairs = select(ws, args.views)
     comparison = json.loads(args.comparison.read_bytes())["data"]
-    if comparison["preview"] or (comparison["workspace"], comparison["revision"]) != (ws["id"], ws["revision"]):
-        raise ValueError("use a saved comparison from the same reference workspace")
-    cameras = {row["id"]: row["render_camera"] for row in comparison["views"]}
-    for view, _ in pairs:
-        camera = cameras[view["id"]]
-        x, y, r, b = view["window_px"]
-        if (camera["width"], camera["height"]) != (r-x, b-y):
-            raise ValueError("use native crop resolution in compare_views")
+    cameras = fit_cameras(ws, pairs, comparison)
     model, digest = checked(args.weights, 100_000_000, MODELS)
     import onnxruntime as ort
     from PIL import Image

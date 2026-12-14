@@ -63,3 +63,16 @@ Left to right, the estimated and rendered ranks and their difference. Orange is 
 On an AMD EPYC 9V74 cloud CPU, three inference threads, Python 3.12 and ONNX Runtime 1.23.2, the initial six-crop median after model load was 0.79 s for Q8 (27,258,801 bytes) and 1.07 s for FP32 (99,060,839 bytes). Timings include preprocessing and JSON output. A Q8 replay with PNG output under concurrent compilation took 2.05–3.10 s per crop and reproduced all six map hashes. Timings depend on machine and load.
 
 Both versions pick out the rotor arms. They also show a broad top-to-bottom gradient and disagree with the side grilles. A shifted fin, reflections, camera error or the estimator itself can reverse local order. Agreement measures consistency with an experimental model. It gives no accuracy against physical ground truth. Check a proposed change in other construction views. Never turn these values directly into millimetres, infer unseen faces, or use these scores to accept a mesh.
+
+## Control with known geometry
+
+After the Q8 replay, run `"$d/py/bin/python" scripts/cube_depth_control.py "$d"` once. The [control script](../scripts/cube_depth_control.py) renders the same mesh at each saved camera, uses each new beauty PNG as the estimator input, and keeps the original mask translated into crop coordinates. It writes a new workspace and reports under `$d/control`. It rejects differences in camera, mesh digest, weights, view ID or overlap count.
+
+| Input rendered by VRE | Front | Rear | Side A | Side B | Top | Base |
+|---|---:|---:|---:|---:|---:|---:|
+| Spearman | .630 | .786 | .678 | .627 | .851 | .808 |
+| Agreement at 8 px | 86.2% | 88.9% | 90.7% | 90.1% | 92.2% | 94.0% |
+
+[Control measurements](evidence/cube-depth-control.json) · [Side A control](artwork/cube-depth-control.png) · [Side A reference](artwork/cube-depth-side.png)
+
+On the two side views the same estimator can recover the near/far order of many pairs when it sees the exact rendered model. The gap on the original sheet could come from geometry, projection, shading or their interaction. Next vary the lighting on a fixed mesh, then change fin pitch and recess depth separately. This control shares geometry and cameras with the comparison and cannot establish fidelity to the artist's design.

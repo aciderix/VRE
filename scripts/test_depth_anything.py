@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from depth_anything import checked, select, MODELS
+from depth_anything import checked, fit_cameras, select, MODELS
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -14,6 +14,17 @@ class LocalDepth(unittest.TestCase):
     def setUp(self):
         self.root = ROOT / "references/cube"
         self.ws = json.loads((self.root / "oriented.json").read_bytes())
+
+    def test_revision_zero_and_stale_comparisons(self):
+        self.ws.pop("revision")
+        pairs = select(self.ws, ["front"])
+        camera = dict(width=360, height=393)
+        record = dict(preview=False, workspace=self.ws["id"], revision=0,
+                      views=[dict(id="front", render_camera=camera)])
+        self.assertEqual(fit_cameras(self.ws, pairs, record), {"front": camera})
+        for change in (dict(revision=1), dict(preview=True), dict(workspace="another")):
+            with self.assertRaises(ValueError):
+                fit_cameras(self.ws, pairs, {**record, **change})
 
     def test_select_fit_and_verify_source(self):
         rows = select(self.ws, ["top", "front"])
