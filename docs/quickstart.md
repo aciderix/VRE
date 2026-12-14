@@ -27,7 +27,7 @@ echo "$d"
 "$v" export "$d/relic.vre" "$d/relic.glb"
 ```
 
-Open the GLB in a glTF 2.0 viewer. Keep the native project to edit it later. The sample edit deepens the raised ornament and narrows the central stone, revealing more of its setting. Check the edges of the stone in the detail view. Seven parts change and the triangle count stays at 64,496. For a comparison of alternative corrections see the [review protocol](review.md).
+Open the GLB in a glTF 2.0 viewer. Keep the native project to edit it later. The sample edit deepens the raised ornament and narrows the central stone, revealing more of its setting. Check the edges of the stone in the detail view. Seven parts change and the triangle count stays at 64,032. For a comparison of alternative corrections see the [review protocol](review.md).
 
 The command `vre open examples/gate.json gate.vre` makes a working copy. A bare VCL file is also a valid input. **Applying an edit, setting a control, undoing or redoing writes project history into the input path.** Keep authored examples unchanged by editing copies. Creation commands require a new destination. Render and export commands replace their named outputs.
 

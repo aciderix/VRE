@@ -8,7 +8,7 @@ See the [external art targets](reference-targets.md#five-art-targets) for the vi
 
 | VCL source | Studio portrait | Nodes | Triangles | Check at a second angle |
 |---|---|---:|---:|---|
-| [Celestial Relic](../examples/relic.json) | [Pendant](artwork/relic.png) | 97 | 64,496 | [Wire crossings and bezel clearance](relic.md) |
+| [Celestial Relic](../examples/relic.json) | [Pendant](artwork/relic.png) | 95 | 64,032 | [Wire crossings and bezel clearance](relic.md) |
 | [Observatory Gate](../examples/gate.json) | [Arch](artwork/gate.png) | 787 | 187,780 | [A projected border on folded fabric](inlay.md) |
 | [Stone Guardian](../examples/guardian.json) | [Caracal](artwork/guardian.png) | 301 | 194,316 | [Ear tips, halo and sculpted skull](geometry.md) |
 | [Ancient Automaton](../examples/automaton.json) | [Owl](artwork/automaton.png) | 469 | 289,004 | Feather overlap and shoulder pivots |

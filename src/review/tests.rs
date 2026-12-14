@@ -123,6 +123,14 @@ fn relic_search_moves_both_the_outline_and_inner_parts() {
 #[test]
 fn targeted_edit_exposes_bezel_and_preserves_outer_assembly() {
     let source = crate::relic().unwrap();
+    // The relic's stone was measured and reduced; restore the earlier, oversized
+    // stone that hid its gold setting to reproduce the review finding.
+    let oversized = source
+        .preview(&[Change::Set {
+            key: "jewel".into(),
+            value: 0.021,
+        }])
+        .unwrap();
     let search: Search = serde_json::from_str(include_str!("../../examples/search.json")).unwrap();
     let changes: Vec<_> = search.variants[2]
         .iter()
@@ -132,7 +140,7 @@ fn targeted_edit_exposes_bezel_and_preserves_outer_assembly() {
         })
         .collect();
     let proposed = source.preview(&changes).unwrap();
-    let diff = crate::diff(&source.scene().unwrap(), &proposed.compile().unwrap());
+    let diff = crate::diff(&oversized.compile().unwrap(), &proposed.compile().unwrap());
     assert_eq!(diff["changed"], json!(["star"]));
     let bezel_flagged = |doc: &Document| {
         critique(doc).unwrap()["visibility"]["findings"]
@@ -141,6 +149,7 @@ fn targeted_edit_exposes_bezel_and_preserves_outer_assembly() {
             .iter()
             .any(|issue| issue["id"] == "bezel")
     };
-    assert!(bezel_flagged(source.document()));
+    assert!(bezel_flagged(&oversized));
     assert!(!bezel_flagged(&proposed));
+    assert!(!bezel_flagged(source.document()));
 }

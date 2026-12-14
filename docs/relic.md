@@ -1,6 +1,6 @@
 # The Meridian
 
-[Open the VCL source](../examples/relic.json) to edit the pendant. Its 97 named nodes include groups and repeated motifs. The default assembly measures 202 × 288 × 61.4 mm and contains 64,496 triangles.
+[Open the VCL source](../examples/relic.json) to edit the pendant. Its 95 named nodes include groups and repeated motifs. The default assembly measures 202 × 288 × 61.4 mm and contains 64,032 triangles.
 
 ## Inspect the construction
 
