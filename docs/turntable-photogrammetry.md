@@ -41,6 +41,31 @@ The views share a parallel camera with pitch 0 that turns about a vertical axis.
 
 ![Front view: image, confident stereo depth and aligned AI depth map](artwork/guardian-photogrammetry-depth.png)
 
+## How many views
+
+[scripts/turntable_view_count.py](../scripts/turntable_view_count.py) rebuilds both bases from fewer fit views. It chooses them as evenly as the held-out angles allow, or takes them by name. It keeps the axis and yaw calibrated from the whole video and scores the same 9 held-out views ([numbers](evidence/guardian-view-count.json)).
+
+| Views | Held-out IoU | Stereo's effect on detail NCC |
+|---|---:|---|
+| 1: front, with its depth map | 0.642 | – |
+| 2: front and back | 0.565 | none |
+| 2: front and profile | 0.782 | none |
+| 3: front, three-quarter and profile | 0.860 | none |
+| 3: every 120° | 0.867 | none |
+| 4: every 90° | 0.823 | none |
+| 6: every 60° | 0.907 | none |
+| 8: every 45° | 0.930 | none (0.122 → 0.117) |
+| 12: every 30° | 0.937 | worse (0.181 → 0.162) |
+| 18: every 20° | 0.924 | better (0.212 → 0.226) |
+| 27: all fit views | 0.924 | better (0.275 → 0.351) |
+
+- **The outline saturates at about eight views.** More views can lower it slightly: each generated frame carves away its own inconsistencies.
+- **Opposite views repeat each other.** With this parallel camera, a view and its opposite give mirrored outlines. Front and back together score below the front alone with a depth map. Four views at 90° give only two directions and score below three at 120°. Spread views over half a turn of directions.
+- **Front and profile, the classic blueprint pair, give 0.782.** A three-quarter view raises this to 0.860.
+- **Stereo needs neighbours within about 20°.** With sparser views it adds nothing. Relief between the silhouettes and the placement of details on unseen sides then remain unknown and must be labelled as design.
+
+Detail scores in this table come from sources farther away when there are fewer views. They compare hull and stereo within a row, not between rows.
+
 ## Modelling on the base
 
 The base is a starting point for parts, not an asset. The script measures a round part directly from the silhouettes, as an orthographic blueprint.

@@ -25,6 +25,12 @@ Read [docs/turntable-photogrammetry.md](docs/turntable-photogrammetry.md). [scri
 
 The base is plane-sweep stereo fused by free-space carving. Relative depth correlates at 0.61 with stereo and harms the result when used as geometry; keep it as a cue only. A pedestal lathe measured from the silhouettes reaches 0.982 in its rows. The script writes VCL edits for the base surface (inferred, about 140k triangles) and the pedestal. Apply them to a new project to model on them; they are not committed because they are regenerated in 15 minutes.
 
+With fewer views ([scripts/turntable_view_count.py](scripts/turntable_view_count.py)):
+- the outline saturates at about 8 views (0.930);
+- front and profile give 0.782, and adding a three-quarter view 0.860;
+- opposite views repeat each other;
+- stereo adds detail only with neighbours within about 20°, so it helps at 18 views or more.
+
 Open:
 - The surface is rough. Smoothing erodes thin parts. Try a TSDF fusion of the stereo depths, or carving that keeps thin parts tested on fit views.
 - Measure the next parts the same way and check each on the holdouts: the collar profile, the halo with `measure_face` and blueprint traces.
