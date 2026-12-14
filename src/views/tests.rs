@@ -406,3 +406,111 @@ fn a_track_cannot_use_another_panel_or_infer_depth_from_opposite_sides() {
         );
     }
 }
+
+#[test]
+fn blueprint_draws_before_a_project_and_preserves_uncertainty() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use vre_core::views::CameraHint;
+    let dir = std::env::temp_dir().join(format!("vre-blueprint-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("views.json");
+    let bytes = png(&sheet(96, 32, &[([0, 8, 96, 16], 30)]));
+    std::fs::write(dir.join("sheet.png"), &bytes).unwrap();
+    let mut ws = Workspace::new("reference").unwrap();
+    ws.sources.push(Source {
+        id: "sheet".into(),
+        file: "sheet.png".into(),
+        sha256: crate::reference::sha256(&bytes),
+        size_px: [96, 32],
+        kind: SourceKind::Sheet,
+        rights: String::new(),
+        origin: String::new(),
+    });
+    for (name, x, yaw, role) in [
+        ("front", 0, 0., Role::Fit),
+        ("side", 32, -90., Role::Fit),
+        ("check", 64, 45., Role::Holdout),
+    ] {
+        let mut v = view(name, [x, 0, x + 32, 32], role);
+        v.camera = Some(CameraHint {
+            yaw_deg: yaw,
+            pitch_deg: 0.,
+        });
+        ws.views.push(v);
+    }
+    let record = serde_json::to_vec(&ws).unwrap();
+    std::fs::write(&path, &record).unwrap();
+    let run = |request: Value| call(Some(&path), "test", "blueprint", request);
+    let front =
+        json!({"view":"front","origin_px":[16,16],"px_per_m":1000,"rows_px":[[[12,10],[20,10]]]});
+    let side =
+        json!({"view":"side","origin_px":[48,16],"px_per_m":500,"rows_px":[[[50,13],[52,13]]]});
+    let single = json!({"part":"study","drawings":[front],"detail":"full","radius_m":0.001});
+    let (a, img) = run(single.clone()).unwrap();
+    assert_eq!(a["status"], "unknown_depth");
+    assert_eq!(decode(&img[0]).unwrap().width, 320);
+    assert!(a.get("document").is_none());
+    assert!(a["samples"][0]["point_m"].is_null());
+    assert_eq!(a["samples"][0]["observations"][0]["ray_direction"][2], 1.);
+    let mut plane = single.clone();
+    plane["plane_m"] = json!(0.02);
+    plane["snap_px"] = json!(3);
+    let b = run(plane).unwrap().0;
+    assert_eq!(b["depth"], "assumed_plane");
+    assert_eq!(b["samples"][0]["point_m"][2], 0.02);
+    assert_eq!(b["samples"][0]["observations"][0]["mark_px"][1], 8.);
+    assert_eq!(b["document"]["parts"][0]["shape"]["kind"], "sweep");
+    let mut pair = json!({"part":"drawing","drawings":[front,side],"detail":"full","tolerance_px":0.2,"radius_m":0.001});
+    let c = run(pair.clone()).unwrap().0;
+    for (value, expected) in c["samples"][0]["point_m"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip([-0.004, 0.006, 0.004])
+    {
+        assert!((value.as_f64().unwrap() - expected).abs() < 1e-10);
+    }
+    assert_eq!(c["status"], "candidate");
+    let map = json!({"view":"front","estimator":"test","weights_sha256":"0".repeat(64),
+        "source_sha256":ws.sources[0].sha256,"window_px":[0,0,32,32],"workspace_sha256":crate::likeness::digest(&ws).unwrap(),
+        "near_white_u8":STANDARD.encode([98;1024])});
+    pair["drawings"][0]["depth"] = map;
+    let with_depth = run(pair.clone()).unwrap().0;
+    assert_eq!(with_depth["document"], c["document"]);
+    assert_eq!(with_depth["samples"][1]["observations"][0]["near_u8"], 98);
+    pair["drawings"][0]["depth"]["source_sha256"] = json!("0".repeat(64));
+    assert!(run(pair.clone()).is_err());
+    pair["drawings"][0] = front.clone();
+    pair["drawings"][1]["rows_px"][0][0][1] = json!(18);
+    let conflict = run(pair.clone()).unwrap().0;
+    assert_eq!(conflict["status"], "conflict");
+    assert_eq!(conflict["conflicts"], 1);
+    assert!(conflict.get("document").is_none());
+    pair["drawings"][1]["view"] = json!("check");
+    assert_eq!(
+        run(pair.clone()).unwrap_err().target.as_deref(),
+        Some("check")
+    );
+    pair["drawings"][1] = front.clone();
+    assert!(run(pair).is_err());
+    let mut ribbon = single;
+    ribbon["radius_m"] = Value::Null;
+    ribbon["plane_m"] = json!(0);
+    ribbon["ribbon"] = json!({"weights":[-1,0,0],"threshold":-142.5});
+    let patch = run(ribbon.clone()).unwrap().0;
+    assert_eq!(patch["document"]["parts"][0]["shape"]["kind"], "surface");
+    assert_eq!(
+        patch["samples"][0]["observations"][0]["mark_px"],
+        json!([12.5, 8.0])
+    );
+    assert_eq!(
+        patch["samples"][2]["observations"][0]["mark_px"],
+        json!([12.5, 16.0])
+    );
+    ribbon["drawings"][0]["rows_px"][0][0][1] = json!(2);
+    assert!(run(ribbon).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), record);
+    std::fs::write(dir.join("sheet.png"), b"changed").unwrap();
+    assert!(run(json!({"part":"drawing","drawings":[front]})).is_err());
+    std::fs::remove_dir_all(dir).unwrap();
+}

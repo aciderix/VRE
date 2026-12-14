@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use vre_core::views::{Role, Workspace};
 use vre_core::{Error, Result};
 
+pub mod bundle;
 pub mod refine;
 pub(crate) mod track;
 

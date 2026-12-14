@@ -17,16 +17,23 @@ use vre_core::{
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct Request {
+pub struct Evidence {
     pub view: String,
     pub window_px: [u32; 4],
     pub workspace_sha256: String,
     pub source_sha256: String,
     pub estimator: String,
     pub weights_sha256: String,
-    pub camera: Camera,
     /// Base64 row-major bytes at crop resolution, larger means closer.
     pub near_white_u8: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Request {
+    #[serde(flatten)]
+    pub evidence: Evidence,
+    pub camera: Camera,
 }
 
 /// Midranks for ties, in [0,1]. Constant depth has no ordering.
@@ -105,17 +112,9 @@ fn local_order(
            "agreement":(votes>0).then(||agree as f64/votes as f64)})
 }
 
-/// Validate crop and camera, verify source bytes, then compare visible ranks
-/// on the intersection of the approved mask and the rendered silhouette.
-pub fn compare(
-    project: &Project,
-    path: &Path,
-    req: &Request,
-    control: &Control,
-) -> Result<(Value, Vec<u8>)> {
-    control.check()?;
-    let ws = views::load(path)?;
-    if digest(&ws)? != req.workspace_sha256 {
+/// Verify a relative field without needing a render or any geometry.
+pub(crate) fn checked_map(ws: &vre_core::views::Workspace, req: &Evidence) -> Result<Vec<u8>> {
+    if digest(ws)? != req.workspace_sha256 {
         return Err(Error::integrity("workspace changed since depth estimation")
             .with_target("workspace_sha256"));
     }
@@ -126,10 +125,6 @@ pub fn compare(
                 .with_target(&req.view),
         );
     }
-    let mask = view
-        .silhouette
-        .as_ref()
-        .ok_or_else(|| Error::precondition("approve a silhouette first").with_target(&req.view))?;
     if ws.source(&view.source)?.sha256 != req.source_sha256 || view.window_px != req.window_px {
         return Err(Error::integrity("depth source or crop mismatch").with_target(&req.view));
     }
@@ -146,17 +141,6 @@ pub fn compare(
     if w.max(h) > 1024 || w.min(h) < 16 {
         return Err(Error::range("expected crop sides of 16 to 1024 pixels").with_target(&req.view));
     }
-    if req.camera.width != view.width() || req.camera.height != view.height() {
-        return Err(Error::precondition("camera must match the full crop").with_target("camera"));
-    }
-    View::fixed(&req.camera)?;
-    if !view.camera.as_ref().is_some_and(|hint| {
-        hint.yaw_deg as f32 == req.camera.yaw && hint.pitch_deg as f32 == req.camera.pitch
-    }) {
-        return Err(
-            Error::precondition("camera orientation differs from view hint").with_target("camera"),
-        );
-    }
     let bad_map = || {
         Error::invalid("expected one byte per crop pixel, base64 encoded")
             .with_target("near_white_u8")
@@ -168,13 +152,46 @@ pub fn compare(
     if map.len() != w * h {
         return Err(bad_map());
     }
+    Ok(map)
+}
+
+/// Validate crop and camera, verify source bytes, then compare visible ranks
+/// on the intersection of the approved mask and the rendered silhouette.
+pub fn compare(
+    project: &Project,
+    path: &Path,
+    req: &Request,
+    control: &Control,
+) -> Result<(Value, Vec<u8>)> {
+    control.check()?;
+    let ws = views::load(path)?;
+    let camera = &req.camera;
+    let req = &req.evidence;
+    let map = checked_map(&ws, req)?;
+    let view = ws.view(&req.view)?;
+    let (w, h) = (view.width() as usize, view.height() as usize);
+    let mask = view
+        .silhouette
+        .as_ref()
+        .ok_or_else(|| Error::precondition("approve a silhouette first").with_target(&req.view))?;
+    if camera.width != view.width() || camera.height != view.height() {
+        return Err(Error::precondition("camera must match the full crop").with_target("camera"));
+    }
+    View::fixed(camera)?;
+    if !view.camera.as_ref().is_some_and(|hint| {
+        hint.yaw_deg as f32 == camera.yaw && hint.pitch_deg as f32 == camera.pitch
+    }) {
+        return Err(
+            Error::precondition("camera orientation differs from view hint").with_target("camera"),
+        );
+    }
     views::sources_for(path, &ws, std::slice::from_ref(&req.view), control)?;
     control.step("render depth", 0, Some(3))?;
     let scene = project.scene()?;
     let camera = Camera {
         mode: render::Mode::Depth,
         ground_shadow: false,
-        ..req.camera.clone()
+        ..camera.clone()
     };
     let rendered = render::render(&scene, &camera)?;
     let loops = mask.outer.iter().chain(&mask.holes).collect::<Vec<_>>();

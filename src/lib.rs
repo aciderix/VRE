@@ -147,6 +147,10 @@ pub fn schemas() -> Value {
         ),
         ("check_face", schemars::schema_for!(face::stability::Check)),
         ("measure_face", schemars::schema_for!(face::Request)),
+        (
+            "blueprint",
+            schemars::schema_for!(views::blueprint::Request),
+        ),
         ("visual_hull", schemars::schema_for!(hull::Request)),
         (
             "evaluate_views",
@@ -164,6 +168,14 @@ pub fn schemas() -> Value {
         (
             "refine_camera",
             schemars::schema_for!(cameras::refine::Request),
+        ),
+        (
+            "register_views",
+            schemars::schema_for!(cameras::bundle::Request),
+        ),
+        (
+            "depth_evidence",
+            schemars::schema_for!(likeness::depth::Evidence),
         ),
         ("fit_cameras", schemars::schema_for!(cameras::Fit)),
         ("assessment", schemars::schema_for!(assessment::Assessment)),

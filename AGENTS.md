@@ -61,6 +61,8 @@ In this codebase, that means:
 
 ## Reconstruction requirements
 
+For reference-based work, start by drawing and measuring the subject in the source images. Record the camera assumptions, matched features and unresolved areas that guide construction. Use [blueprint](docs/blueprint.md) for registered curves and surface strips where applicable. Keep subsequent render comparisons separate from construction evidence.
+
 - Distinguish relative depth from metric depth.
 - Track camera assumptions and calibration status.
 - Preserve reference image IDs and provenance.

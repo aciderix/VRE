@@ -14,6 +14,9 @@ use std::path::{Path, PathBuf};
 use vre_core::views::{Role, Source, SourceKind, View, ViewChange, Workspace};
 use vre_core::{Error, ErrorCode, Result};
 
+pub mod blueprint;
+mod registration;
+
 /// Decoded pixels of one source.
 pub struct Raster {
     pub width: u32,
@@ -561,6 +564,7 @@ pub fn list(path: &Path, query: &List) -> Result<Value> {
     let mut report = json!({
         "id": workspace.id, "revision": workspace.revision, "sources": sources,
         "views_total": workspace.views.len(),
+        "workspace_sha256": crate::likeness::digest(&workspace)?,
         "roles": {
             "fit": roles.get(&Role::Fit).copied().unwrap_or(0),
             "holdout": roles.get(&Role::Holdout).copied().unwrap_or(0),
@@ -1043,6 +1047,11 @@ pub(crate) fn call_controlled(
                 crate::cameras::refine::report(&workspace, &req, control)?,
                 Vec::new(),
             )
+        }
+        "register_views" => registration::draw(path, &decode(args)?, control)?,
+        "blueprint" => {
+            let (data, png) = blueprint::draw(path, &decode(args)?, control)?;
+            (data, vec![png])
         }
         "visual_hull" => {
             let workspace = load(path)?;

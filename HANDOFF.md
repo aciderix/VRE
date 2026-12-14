@@ -1,73 +1,19 @@
-# Handoff · Can a calibrated turntable make a better Guardian?
+# Handoff · Combine image evidence with high-level modelling
 
-Work on `work/vre-creative-workshop`. Fetch and fast-forward before any changes. Leave `main` alone. The last commit before this handoff is `d5fc734`; CI was green on it (8/8). Claude stopped at a usage limit. The previous handoff, with the full metrology and ring-plane record, is at [`d5fc734`](https://github.com/aciderix/VRE/blob/d5fc734/HANDOFF.md).
+Work on `work/vre-creative-workshop`. Fetch and fast-forward before edits. Leave main untouched. Reply in French and keep repository text in English. See [the previous handoff](https://github.com/aciderix/VRE/blob/99fad70/HANDOFF.md).
 
-## Goal and decisions
+## Direction
 
-The user wants to know whether enough reliable reference images from different angles let an agent build a better 3D model. "It is just a test." Answer it with measured before/after numbers and images.
-- **Tool deferred.** The user accepted a tool that turns a turntable video into calibrated views, but warned that "it is starting to be a lot". Do not build it unless the test shows it is worth it and the user confirms.
-- **Data kept.** The user asked for all of the test's material in the repository.
-- **Reply to the user in French.** Repository text stays in English.
+The user clarified that a reconstruction should combine MCP modelling operators with photogrammetry and depth maps on all available views. The agent should author meaningful editable parts, never hand-build the subject triangle by triangle. Use the registered point and patch tests as evidence for the modelling tools. Avoid fitting an old eyeballed mesh. Do not use the uncommitted draft scripts/author/bastet.py. The optional turntable importer remains deferred.
 
-Read `AGENTS.md`, then [references/turntable/guardian/README.md](references/turntable/guardian/README.md): source, method, baseline numbers, caveats and commands.
+## Current milestone
 
-## Done
+[Joint registration](docs/joint-registration.md) now solves common camera settings for seven overlapping construction frames. The MCP replay uses nine manually marked landmarks and three separate checks. Check error fell from 7.18 to 1.98 px RMS. This experiment and the brow/iris transfer are measurement tests only. The previous branch tip 99fad70 passed CI. The current workspace suite passed 291 tests, with 25 ignored. Formatting, clippy, MCP replay, GLB re-import and external validation passed.
 
-- `references/turntable/guardian/` holds:
-  - the user's AI-generated video;
-  - the per-frame angles measured from the scroll of the base's hieroglyph band;
-  - a 6 × 6 sheet of 36 views, one every 10°;
-  - a workspace with 27 `fit` views and 9 `holdout` views (y020, y060 … y340), with approved outlines and yaw hypotheses.
-- Baseline:
-  - a hull carved from the 27 fit views predicts the held-out views at IoU 0.85–0.93, so the views are consistent;
-  - `examples/guardian.json` reaches IoU 0.74–0.85 against the views;
-  - the model is 4% too wide and 7% too shallow, its base is too small and its skull overshoots in profile. The README has the per-view table.
-- `4c7f4c5` repaired CI. Since the relic correction, a review test had expected a hidden bezel. It now restores the earlier 21 mm stone, and three docs give the relic's new counts (95 nodes, 64,032 triangles).
+## Next steps
 
-## Direction set by the user: work from the images, not freehand
+Use all 27 fit views of the [turntable](references/turntable/guardian/README.md) with local relative fields. The nine holdouts are for frozen evaluation only. The generated images are imperfect witnesses. Use verified local depth maps under out/fusion/batch0 and batch1 if available. The next modelling target is a native high-level solid from fused evidence. Keep numeric uncertainty, source registration, measured constraints and explicit design decisions distinct. Continue [step 14](docs/roadmap.md#next-steps) with partial tracks around the orbit and image matching. Keep the local studies as regression tests.
 
-The user's words, translated: "We are doing things backwards. We draw a model freehand, then look for what matches the image. Use the images as the blueprint, as in orthographic modelling, through the MCP operations rather than triangle by triangle. Perhaps photogrammetry from one or several views, combined with depth maps, can be the working base."
+## Verification
 
-The test already supports this. A hull built only from the video's images predicts the held-out views at IoU 0.85–0.93. The hand-made Guardian reaches 0.74–0.83 on them. Do not correct `scripts/author/guardian.py` by eye.
-
-Proposed order, not started. Confirm it with the user, then record the change of approach in an ADR.
-1. **Image-derived base.** Start from `visual_hull` on the 27 fit views. Refine it where silhouettes see nothing: between the halo and the head, under the collar, the eye sockets. Two refinements:
-   - photo-consistency carving across the calibrated views;
-   - per-view relative depth from the optional Depth Anything adapter ([docs/depth.md](docs/depth.md)), aligned to the hull's rendered depth with one scale and shift per view, then fused.
-
-   Label the result inferred, with uncertainty per region. Never label it observed.
-2. **Parts traced from the images and that base.** Lathe profiles come from silhouettes (base, collar), the halo from measured ellipses (`measure_face`), extrusions and sweeps from contours. Fit each part to the base surface. Keep named, editable parts: AGENTS.md says a hull or scan is not an editable asset. The agent chooses structure; the images give the dimensions.
-3. **Verify.** Compare with the held-out views, using the same view sets as the baseline in the README. Make a before/after image and report to the user in French.
-
-Limits to tell the user:
-- One image gives no photogrammetry, because there is no parallax. It gives only a relative depth guess, which has been weak on generated images.
-- The generated three-view sheets disagree with each other ([references/generated/README.md](references/generated/README.md)). The turntable is the first consistent multi-view source.
-- If the example changes, keep `tests/artwork.rs` (search for `guardian`) and the Guardian's counts in `docs/benchmarks.md` and `docs/editability.md` in sync. Regenerate the gallery.
-
-## Pitfalls
-
-- `compare_views` takes at most 16 views and fits one scale per call; keep the same view sets before and after. It refuses held-out views. Its box camera fit flags every view of a round bust in `inconsistent_views`; ignore that flag here.
-- Camera yaw is minus the object's turn: at the 90° view the nose points to image right. Frame 28 faces the camera.
-- The original `references/guardian.png` is a three-quarter view, not a front view.
-- Two held-out frames, 140° and 180°, were looked at during the first inspection. The calibration scripts were not kept; `angles.json` holds their output.
-- The user also supplied a turntable video of the Sanctuary. It was not tested or added. Ask for it again if needed.
-
-## Backlog from the metrology work
-
-The relic's dial was corrected from measurements; see [docs/metrology.md](docs/metrology.md). Open items, in the previous handoff:
-- resolve the relic's plane with evidence beyond one image;
-- trace engraved curves in an unwrapped band;
-- persist a measured inventory;
-- segmentation and symmetry completion;
-- preserve the cube trials.
-
-## Verify
-
-```sh
-cargo fmt --all --check
-cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-cargo test --locked --workspace --all-features
-cargo test --locked --release --lib face::
-cargo test --locked --release --test artwork -- --ignored
-target/release/vre views references/turntable/guardian/views.json views '{}'
-```
+Run cargo fmt --all --check, cargo clippy --locked --workspace --all-targets --all-features -- -D warnings, cargo test --locked --workspace --all-features and cargo build --release --locked --bin vre. From the repository root run python3 -B scripts/guardian_registration.py out/fresh-registration with a new directory. No model or weights are needed for that study.

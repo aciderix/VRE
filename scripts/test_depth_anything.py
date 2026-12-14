@@ -26,6 +26,15 @@ class LocalDepth(unittest.TestCase):
             with self.assertRaises(ValueError):
                 fit_cameras(self.ws, pairs, {**record, **change})
 
+    def test_blueprint_before_silhouette_approval(self):
+        view = next(v for v in self.ws["views"] if v["id"] == "front")
+        view.pop("silhouette")
+        self.assertEqual(select(self.ws, ["front"], blueprint=True)[0][0], view)
+        with self.assertRaises(ValueError):
+            select(self.ws, ["front"])
+        with self.assertRaises(ValueError):
+            select(self.ws, ["front_oblique"], blueprint=True)
+
     def test_select_fit_and_verify_source(self):
         rows = select(self.ws, ["top", "front"])
         self.assertEqual([v["id"] for v, _ in rows], ["top", "front"])

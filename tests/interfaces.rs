@@ -837,6 +837,8 @@ fn views_tools_reach_the_cube_workspace_from_cli_and_mcp() {
         "detect_views",
         "view_image",
         "view_mask",
+        "register_views",
+        "blueprint",
         "fit_cameras",
         "views_edit",
     ] {
