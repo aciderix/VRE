@@ -39,6 +39,13 @@ The [December 2026 audit](audits/2026-12-12-audit.md) and [ADR 0007](decisions/0
 
     [Measurement controls and local inspection](metrology.md) now cover tilted circular targets, named radial comparisons and mesh measurements. [Stability checks](metrology.md#check_face) now test the influence of colour thresholds and held-out rim marks ([ADR 0030](decisions/0030-check-face-stability.md)). Next, use independent landmarks to constrain pose, fit polygon and profile parameters under constraints, trace engraved paths at native resolution, and persist the inventory with source and pose invalidation. Extend the controls to known non-circular relief, occlusion and independent views before testing segmentation or normals workers. [ADR 0029](decisions/0029-measurement-controls.md) records the experiments and adoption criteria.
 
+14. **Reference-first drawing (M4–M5, current priority).** [ADR 0032](decisions/0032-reference-drawing.md) and [first working study](blueprint.md). Start each new reconstruction from evidence and a registered drawing. Test the following in order before resuming the complete Guardian.
+    1. Register common landmarks over the whole subject. Fit camera scale, pose and lens jointly, quantify inconsistent generated views and preserve a separate evaluation set.
+    2. Extract part boundaries, internal ridges, repeat spacing and colour regions before meshing. Match tracks across views with epipolar constraints, visibility and confidence intervals. Check variation across thresholds.
+    3. Combine tracks with silhouette bounds. Test optional relative depth against triangulated anchors and report ambiguous recesses, reflective surfaces and conflicts. Keep unresolved areas explicit.
+    4. Generate linked editable sections and curves with continuity, edge thickness and mounting constraints. Carry the source tracks through edits. Separate material colour from illumination and test texture transfer across views.
+    5. Build eye, ear, muzzle, collar and disc studies from those drawings. Evaluate frozen geometry and local detail on separate views. Assemble the full Guardian only once local and whole-object registrations agree.
+
 ### Artistic tools alongside the cube
 
 Advance these tools against concrete defects in the [six-study progression](native-multiview.md#progression-after-the-cube). Use each new feature on one representative part before repeating it.

@@ -147,6 +147,10 @@ pub fn schemas() -> Value {
         ),
         ("check_face", schemars::schema_for!(face::stability::Check)),
         ("measure_face", schemars::schema_for!(face::Request)),
+        (
+            "blueprint",
+            schemars::schema_for!(views::blueprint::Request),
+        ),
         ("visual_hull", schemars::schema_for!(hull::Request)),
         (
             "evaluate_views",

@@ -1,67 +1,32 @@
-# Handoff · Can a calibrated turntable make a better Guardian?
+# Handoff · Construct from images first
 
-Work on `work/vre-creative-workshop`. Fetch and fast-forward before any changes. Leave `main` alone. The last commit before this handoff is `d5fc734`; CI was green on it (8/8). Claude stopped at a usage limit. The previous handoff, with the full metrology and ring-plane record, is at [`d5fc734`](https://github.com/aciderix/VRE/blob/d5fc734/HANDOFF.md).
+Use branch `work/vre-creative-workshop`. Fetch and fast-forward before changes, keep `main` untouched. Previous turntable handoff at [2ca2f30](https://github.com/aciderix/VRE/blob/2ca2f30/HANDOFF.md). Answer the user in French and write repository material in English.
 
-## Goal and decisions
+## Direction
 
-The user wants to know whether enough reliable reference images from different angles let an agent build a better 3D model. "It is just a test." Answer it with measured before/after numbers and images.
-- **Tool deferred.** The user accepted a tool that turns a turntable video into calibrated views, but warned that "it is starting to be a lot". Do not build it unless the test shows it is worth it and the user confirms.
-- **Data kept.** The user asked for all of the test's material in the repository.
-- **Reply to the user in French.** Repository text stays in English.
+The user clarified that VRE should combine orthographic drawing with photogrammetry. References should directly determine the drawing and construction. Starting with an eyeballed 3D approximation and then chasing silhouette scores missed the objective. Preserve the previous asset as a baseline. The abandoned local `scripts/author/bastet.py` draft, if present, is unrelated to the new tool and uncommitted. Do not use it as input. The original turntable import automation remains deferred.
 
-Read `AGENTS.md`, then [references/turntable/guardian/README.md](references/turntable/guardian/README.md): source, method, baseline numbers, caveats and commands.
+## Current milestone
 
-## Done
+[Blueprint](docs/blueprint.md) and [ADR 0032](docs/decisions/0032-reference-drawing.md) are the first slice. No input mesh. CLI and MCP share a Rust tool for drawing registered rows, refining marks, extracting a colour strip, triangulating, rejecting conflicts and proposing editable VCL. An optional local map can now be sampled before modelling. Relative depth is advisory. No model weights are checked in.
 
-- `references/turntable/guardian/` holds:
-  - the user's AI-generated video;
-  - the per-frame angles measured from the scroll of the base's hieroglyph band;
-  - a 6 × 6 sheet of 36 views, one every 10°;
-  - a workspace with 27 `fit` views and 9 `holdout` views (y020, y060 … y340), with approved outlines and yaw hypotheses.
-- Baseline:
-  - a hull carved from the 27 fit views predicts the held-out views at IoU 0.85–0.93, so the views are consistent;
-  - `examples/guardian.json` reaches IoU 0.74–0.85 against the views;
-  - the model is 4% too wide and 7% too shallow, its base is too small and its skull overshoots in profile. The README has the per-view table.
-- `4c7f4c5` repaired CI. Since the relic correction, a review test had expected a hidden bezel. It now restores the earlier 21 mm stone, and three docs give the relic's new counts (95 nodes, 64,032 triangles).
+The [Guardian test](references/turntable/guardian/README.md) has 27 construction views and nine evaluation views. They are generated witnesses. The new study covers only the central section of one brow inlay in y000/y030/y050. Local registration uses a pupil and assumed scale. On y010, held out from that local construction only, vertical residual RMS is 0.577 px at predicted columns. The wider trace including y350 still conflicts. No full Guardian reconstruction or new nine-view evaluation has taken place. Never extrapolate this result to a whole asset.
 
-## Not started: correct the Guardian from the views
+## Next steps
 
-1. Read `scripts/author/guardian.py`, which generates `examples/guardian.json` (301 parts). Correct it from the 27 fit views only, largest forms first:
-   - proportions (`compare_views` over 12 views proposes `correct_by` 0.963 in width and 1.079 in depth);
-   - base size, then skull depth in profile;
-   - the halo: a double ring with about 24 inward rays;
-   - the collar: flat, wrapping round to the back;
-   - the back of the head: a sun emblem and no fin at the nape.
+Follow [roadmap item 14](docs/roadmap.md#next-steps). First solve shared registration from multiple distributed landmarks and estimate uncertainty, including camera errors for generated views. Verify the registration on separate marks. Then automate matching along the projected epipolar lines and compare image evidence across thresholds. Keep the brow control and conflict examples as regression checks. Build registered drawings for the rest of the eye and its support before creating more geometry. Keep construction tracks, source provenance and designed joins distinct. Preserve all nine evaluation views for the frozen final candidate and note the prior inspection caveat in the turntable README.
 
-   Keep part IDs and semantic structure. Then regenerate the example.
-2. Measure every view with the README's all-fit copy. Report the held-out views separately, against the baseline table, and make a before/after image. Delete the copy afterwards.
-3. Keep the Guardian's tests and docs in sync. Guardian checks live in `tests/artwork.rs` (search for `guardian`). Update the counts in `docs/benchmarks.md` and `docs/editability.md` and the text of `docs/geometry.md`. Regenerate the gallery with `cargo run --release --locked --example gallery`. Record the provenance: the sides and back come from a generated witness.
-4. Report to the user in French: did the views make the model measurably better, where, and where not.
+## Verification
 
-## Pitfalls
-
-- `compare_views` takes at most 16 views and fits one scale per call; keep the same view sets before and after. It refuses held-out views. Its box camera fit flags every view of a round bust in `inconsistent_views`; ignore that flag here.
-- Camera yaw is minus the object's turn: at the 90° view the nose points to image right. Frame 28 faces the camera.
-- The original `references/guardian.png` is a three-quarter view, not a front view.
-- Two held-out frames, 140° and 180°, were looked at during the first inspection. The calibration scripts were not kept; `angles.json` holds their output.
-- The user also supplied a turntable video of the Sanctuary. It was not tested or added. Ask for it again if needed.
-
-## Backlog from the metrology work
-
-The relic's dial was corrected from measurements; see [docs/metrology.md](docs/metrology.md). Open items, in the previous handoff:
-- resolve the relic's plane with evidence beyond one image;
-- trace engraved curves in an unwrapped band;
-- persist a measured inventory;
-- segmentation and symmetry completion;
-- preserve the cube trials.
-
-## Verify
+Run the following from the repository root. Choose a new output directory for each replay.
 
 ```sh
 cargo fmt --all --check
 cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 cargo test --locked --workspace --all-features
-cargo test --locked --release --lib face::
-cargo test --locked --release --test artwork -- --ignored
-target/release/vre views references/turntable/guardian/views.json views '{}'
+python3 -B -m unittest discover -s scripts -p test_depth_anything.py
+cargo build --release --locked --bin vre
+python3 scripts/guardian_blueprint.py out/brow
 ```
+
+Local tests passed, including the default workspace suite (287 passed, 25 ignored). The optional Depth Anything V2 Small q8 run used local weights. Geometry was byte-identical with and without those fields. The indexed GLB reopened in VRE and passed Khronos validation. The separate ignored artwork suite was not run locally.

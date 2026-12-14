@@ -4,6 +4,8 @@
 
 The [optional adapter](../scripts/depth_anything.py) produces one greyscale PNG and one request per construction crop. After installation, inference runs on CPU using local files with ONNX Runtime telemetry disabled. Neither the adapter nor VRE needs to upload images, start a service or use an account. Rust handles comparison and works independently of Python and the estimator. See [ADR 0026](decisions/0026-relative-depth.md).
 
+For a new asset, [sample depth directly from reference drawings](blueprint.md#optional-relative-depth-before-modelling) with `--blueprint` before any geometry exists. The comparison workflow below uses an existing model.
+
 ## Replay
 
 From the repository root with Rust, uv, curl and jq. Only installation and the explicit download below need network access. The adapter verifies the SHA-256 of the entire model before loading. For the larger control experiment substitute `model.onnx` for `model_quantized.onnx` and use separate paths for the weights and maps.

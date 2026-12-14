@@ -16,7 +16,7 @@ MODELS = {
 }
 
 
-def select(ws, names):
+def select(ws, names, *, blueprint=False):
     if not 1 <= len(set(names)) == len(names) <= 16:
         raise ValueError("supply 1 to 16 distinct construction views")
     pairs = []
@@ -26,8 +26,8 @@ def select(ws, names):
         view = next((v for v in ws["views"] if v["id"] == name), None)
         if not view or view.get("role") != "fit" or view.get("visibility", "complete") != "complete":
             raise ValueError(f"{name} must be a complete construction view")
-        if not view.get("silhouette") or not view.get("camera"):
-            raise ValueError(f"{name} needs a silhouette and camera")
+        if not view.get("camera") or (not blueprint and not view.get("silhouette")):
+            raise ValueError(f"{name} needs a camera and comparison mode also needs a silhouette")
         src = next((s for s in ws["sources"] if s["id"] == view["source"]), None)
         if not src or Path(src["file"]).name != src["file"] or not src["file"].lower().endswith(".png"):
             raise ValueError(f"{name} needs a plain PNG filename")
@@ -88,14 +88,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--weights", type=Path, required=True)
     parser.add_argument("--workspace", type=Path, required=True)
-    parser.add_argument("--comparison", type=Path, required=True, help="saved compare_views CLI result")
+    reports = parser.add_mutually_exclusive_group(required=True)
+    reports.add_argument("--comparison", type=Path, help="saved compare_views CLI result")
+    reports.add_argument("--blueprint", type=Path, help="saved views CLI result before modelling")
     parser.add_argument("--out", type=Path, required=True, help="new directory")
     parser.add_argument("views", nargs="+")
     args = parser.parse_args()
     ws = json.loads(args.workspace.read_bytes())
-    pairs = select(ws, args.views)
-    comparison = json.loads(args.comparison.read_bytes())["data"]
-    cameras = fit_cameras(ws, pairs, comparison)
+    pairs = select(ws, args.views, blueprint=bool(args.blueprint))
+    report = json.loads((args.comparison or args.blueprint).read_bytes())
+    comparison = report if args.blueprint else report["data"]
+    if args.blueprint:
+        if (comparison["id"], comparison["revision"]) != (ws["id"], ws.get("revision", 0)):
+            raise ValueError("use a views report from the same workspace")
+        cameras = {}
+    else:
+        cameras = fit_cameras(ws, pairs, comparison)
     model, digest = checked(args.weights, 100_000_000, MODELS)
     import onnxruntime as ort
     from PIL import Image
@@ -117,8 +125,10 @@ def main():
         request = dict(view=name, workspace_sha256=comparison["workspace_sha256"],
                        source_sha256=src["sha256"], window_px=view["window_px"],
                        estimator=f"Depth Anything V2 Small {MODELS[digest]} ONNX Runtime {ort.__version__} CPU {size[0]}x{size[1]}",
-                       weights_sha256=digest, camera=cameras[name],
+                       weights_sha256=digest,
                        near_white_u8=base64.b64encode(values).decode("ascii"))
+        if cameras:
+            request["camera"] = cameras[name]
         with (args.out / f"{name}.png").open("xb") as file:
             Image.frombytes("L", crop.size, values).save(file, format="PNG")
         with (args.out / f"{name}.json").open("x", encoding="utf-8") as file:

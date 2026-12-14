@@ -42,11 +42,19 @@ pub(crate) fn triangulate(
     solution: &Solution,
     points: &BTreeMap<String, [f64; 2]>,
 ) -> Result<([f64; 3], f64)> {
+    from_cameras(&solution.cameras, points)
+}
+
+/// Solve a correspondence in an explicitly registered parallel frame.
+pub(crate) fn from_cameras(
+    cameras: &[super::Fitted],
+    points: &BTreeMap<String, [f64; 2]>,
+) -> Result<([f64; 3], f64)> {
     let mut a = [[0.; 3]; 3];
     let mut b = [0.; 3];
     let mut directions = Vec::new();
     let mut separation = 0_f64;
-    for camera in &solution.cameras {
+    for camera in cameras {
         let Some(&[x, y]) = points.get(&camera.id) else {
             continue;
         };

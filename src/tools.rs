@@ -301,6 +301,14 @@ fn compact(mut schema: Value, tool: &str) -> Value {
             )],
         );
     }
+    // Cross-reference the same camera schema from analysis tools. Keep
+    // full constraints on render, pick and pixel authoring operations.
+    if matches!(tool, "assess" | "compare" | "delivery" | "fit") {
+        point(
+            &mut schema,
+            &[("#/$defs/Camera", "Render camera. See vre://schema/camera.")],
+        );
+    }
     if matches!(
         tool,
         "compare_depth" | "fit_views" | "inspect_details" | "compare_face"
@@ -336,13 +344,14 @@ fn compact(mut schema: Value, tool: &str) -> Value {
     }
     // Describe the shared detail levels once. Keep the enum and defaults.
     if tool != "inspect"
-        && let Some(choices) = schema
-            .pointer_mut("/$defs/Detail/oneOf")
-            .and_then(Value::as_array_mut)
+        && let Some(detail) = schema.pointer_mut("/$defs/Detail")
+        && let Some(choices) = detail.get("oneOf").and_then(Value::as_array)
+        && let Some(names) = choices
+            .iter()
+            .map(|v| v.get("const")?.as_str())
+            .collect::<Option<Vec<_>>>()
     {
-        for choice in choices.iter_mut().filter_map(Value::as_object_mut) {
-            choice.remove("description");
-        }
+        *detail = json!({"type":"string","enum":names});
     }
     if !matches!(tool, "preview" | "apply") {
         point_to_edit(&mut schema);
@@ -651,6 +660,12 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "Measure a round face from a point on one coloured ring: plane, rectified rings, rotational orders, refined centres with parallax heights and spot rings, with a sheet."
         ));
         list.push(tool!(
+            "blueprint",
+            crate::views::blueprint::Request,
+            READ,
+            "Draw a curve or surface on fit images before creating a project. Snap matched rows to edges, sample colour and optional relative depth, triangulate and preview. Full returns VCL when supported."
+        ));
+        list.push(tool!(
             "fit_cameras",
             crate::cameras::Fit,
             READ,
@@ -848,7 +863,8 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
             host.update_with(|project| crate::repair::run(project, &repair))?
         }
         "views" | "detect_views" | "view_image" | "view_mask" | "view_features" | "check_face"
-        | "measure_face" | "refine_camera" | "fit_cameras" | "visual_hull" | "views_edit" => {
+        | "blueprint" | "measure_face" | "refine_camera" | "fit_cameras" | "visual_hull"
+        | "views_edit" => {
             let (data, pngs) =
                 crate::views::call_controlled(host.views, host.actor, name, args, &host.control)?;
             images.extend(pngs);
