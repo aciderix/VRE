@@ -84,6 +84,33 @@ The base is still rough: carving leaves pits, and smoothing erodes the halo's ri
 
 Each part should then be checked on the held-out views.
 
+## A measured halo
+
+The halo is the hand-made Guardian's largest error. [scripts/turntable_halo.py](../scripts/turntable_halo.py) measures it from the fit views and replaces the base's rough halo with editable parts: two `lathe` rings, a `radial` set of rays and four ornaments with inlays. Each measurement has one source:
+
+| Measurement | Source | Value |
+|---|---|---|
+| Outer edge | 3D circle fitted to the 27 silhouettes | radius 145.4 px (0.36 m), centre 25 px behind the axis |
+| Plane and rim thickness | the base's outer-ring voxels where nothing hides them | yaw 4.96°, tilt −1.62°, rim 17.1 px |
+| Ray count | periodogram of four unwrapped back views | 28 (amplitude 16.7; 29 scores 11.7) |
+| Ring radii, as fractions of the radius | the unwrapped back views | inner ring 0.54–0.60, rays 0.60–0.79, outer ring 0.81–1.00 |
+| Ornament tips | silhouettes of the near-front and near-back views | 1.14–1.16 of the radius, at 0°, 90°, 180° and 270° |
+| Thickness of the inner ring and rays, ornament outline | designed | 0.6 of the rim; rhombi |
+
+![The back view unwrapped around the measured circle, and the base with the measured halo in VRE](artwork/guardian-halo.png)
+
+In the halo's image region of the held-out views ([numbers](evidence/guardian-halo.json)):
+
+| Model | Silhouette IoU | Detail NCC |
+|---|---:|---:|
+| Hand-made Guardian | 0.559 | – |
+| Photogrammetry base | 0.871 | **0.271** |
+| Base with the measured halo | **0.898** | 0.239 |
+
+The measured halo improves the outline and is a named, editable part. It predicts the held-out images slightly worse than the base. Its faces are flat, and stereo kept the relief of the rope, the cartouches and the rays pixel by pixel. Two earlier attempts failed on the fit views and are not used:
+- A centre plane taken from the top of the rim alone put the halo 5 px too far back.
+- Replacing only part of the base's halo slab left its rough rays in front of the measured ones.
+
 ## Replay
 
 Python 3 with numpy, opencv-python-headless, scipy, scikit-image, trimesh and fast-simplification (BSD, Apache-2.0 and MIT licences) runs the [script](../scripts/turntable_photogrammetry.py). These are needed only for this study. Depth maps are optional; see [depth](depth.md).
@@ -100,9 +127,12 @@ python3 scripts/turntable_photogrammetry.py "$w" out/photogrammetry --depth out/
 target/release/vre new out/base.vre guardian_base "Guardian photogrammetry base"
 target/release/vre apply out/base.vre out/photogrammetry/base_edit.json
 target/release/vre apply out/base.vre out/photogrammetry/pedestal_edit.json
+python3 scripts/turntable_halo.py "$w" out/photogrammetry out/halo --model out/guardian.glb
+target/release/vre apply out/base.vre out/halo/halo_edit.json
+target/release/vre apply out/base.vre out/halo/base_without_halo_edit.json
 ```
 
-The full run takes about 15 minutes on four CPU cores. `report.json` holds every number above, view by view; the [committed copy](evidence/guardian-photogrammetry.json) is the run behind this page. The base keeps the Guardian example's height, 1.225 m, because the video has no metric scale.
+The full run takes about 15 minutes on four CPU cores, and the halo about 10 more. `report.json` holds every number above, view by view; the [committed copy](evidence/guardian-photogrammetry.json) is the run behind this page. The base keeps the Guardian example's height, 1.225 m, because the video has no metric scale.
 
 ## Limits
 

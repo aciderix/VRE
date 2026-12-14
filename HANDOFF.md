@@ -31,6 +31,10 @@ With fewer views ([scripts/turntable_view_count.py](scripts/turntable_view_count
 - opposite views repeat each other;
 - stereo adds detail only with neighbours within about 20°, so it helps at 18 views or more.
 
+The halo is measured and built as editable parts by [scripts/turntable_halo.py](scripts/turntable_halo.py) ([doc](docs/turntable-photogrammetry.md#a-measured-halo)). In its region of the held-out views, the silhouette goes from 0.871 for the base to 0.898 with the halo; the hand-made model scores 0.559. Image prediction drops from 0.271 to 0.239, because the measured faces are flat where stereo kept the relief.
+
+Next part to measure: the collar. It is a flat pectoral that wraps round to the back. Measure its profile per angle from the silhouettes and the base, as for the pedestal, then check it on the held-out views. Then the head.
+
 Open:
 - The surface is rough. Smoothing erodes thin parts. Try a TSDF fusion of the stereo depths, or carving that keeps thin parts tested on fit views.
 - Measure the next parts the same way and check each on the holdouts: the collar profile, the halo with `measure_face` and blueprint traces.

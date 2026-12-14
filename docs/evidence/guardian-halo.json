@@ -1,0 +1,192 @@
+{
+ "circle": {
+  "X": -4.2453,
+  "row": 166.9344,
+  "Z": -25.2966,
+  "yaw": 0.0786,
+  "tilt": -0.0574,
+  "R": 145.4105,
+  "score": 0.1801
+ },
+ "rays": 28,
+ "ray_orders": [
+  {
+   "order": 28,
+   "amplitude": 16.71
+  },
+  {
+   "order": 26,
+   "amplitude": 12.48
+  },
+  {
+   "order": 29,
+   "amplitude": 11.68
+  },
+  {
+   "order": 30,
+   "amplitude": 8.02
+  }
+ ],
+ "plane": {
+  "yaw_deg": 4.96,
+  "tilt_deg": -1.62,
+  "shift_px": 0.51
+ },
+ "rim_thickness_px": 17.1,
+ "ornament_tip_r": {
+  "side": 1.162,
+  "top": 1.141
+ },
+ "radii_r": {
+  "outer": [
+   0.81,
+   1.0
+  ],
+  "inner": [
+   0.54,
+   0.6
+  ],
+  "ray_base": 0.6,
+  "ray_tip": 0.79,
+  "ray_half_width_px": 2.7,
+  "ornament": [
+   0.78,
+   0.93,
+   null,
+   0.08
+  ],
+  "inlay": [
+   0.85,
+   0.95,
+   1.05,
+   0.045
+  ]
+ },
+ "radial_profile": {
+  "0.00": 64.1,
+  "0.03": 74.6,
+  "0.06": 72.9,
+  "0.09": 67.3,
+  "0.12": 56.4,
+  "0.15": 43.3,
+  "0.18": 35.2,
+  "0.21": 25.8,
+  "0.24": 14.3,
+  "0.27": 5.4,
+  "0.30": -0.4,
+  "0.33": -3.7,
+  "0.36": -5.6,
+  "0.39": -8.2,
+  "0.42": -11.1,
+  "0.45": -11.3,
+  "0.48": -5.3,
+  "0.51": -3.3,
+  "0.54": 3.4,
+  "0.57": 8.9,
+  "0.60": 10.8,
+  "0.63": 4.3,
+  "0.66": -2.3,
+  "0.69": -6.7,
+  "0.72": -9.3,
+  "0.75": -8.9,
+  "0.78": -5.9,
+  "0.81": 4.5,
+  "0.84": 23.9,
+  "0.87": 16.7,
+  "0.90": 30.4,
+  "0.93": 53.3,
+  "0.96": 40.0,
+  "0.99": -5.8,
+  "1.02": -20.9,
+  "1.05": -25.8,
+  "1.08": -28.7,
+  "1.11": -31.3,
+  "1.14": -34.0,
+  "1.17": -36.4
+ },
+ "metres_per_px": 0.002485,
+ "base_triangles_without_halo": 139932,
+ "holdout_halo_region": {
+  "mean": {
+   "base_iou": 0.871,
+   "base_with_halo_iou": 0.898,
+   "hand_made_iou": 0.559,
+   "base_ncc": 0.271,
+   "base_with_halo_ncc": 0.239
+  },
+  "views": [
+   {
+    "view": "y020",
+    "base_iou": 0.914,
+    "base_with_halo_iou": 0.888,
+    "hand_made_iou": 0.527,
+    "base_ncc": 0.153,
+    "base_with_halo_ncc": 0.177
+   },
+   {
+    "view": "y060",
+    "base_iou": 0.861,
+    "base_with_halo_iou": 0.87,
+    "hand_made_iou": 0.566,
+    "base_ncc": 0.153,
+    "base_with_halo_ncc": 0.158
+   },
+   {
+    "view": "y100",
+    "base_iou": 0.823,
+    "base_with_halo_iou": 0.894,
+    "hand_made_iou": 0.591,
+    "base_ncc": 0.14,
+    "base_with_halo_ncc": 0.105
+   },
+   {
+    "view": "y140",
+    "base_iou": 0.861,
+    "base_with_halo_iou": 0.912,
+    "hand_made_iou": 0.512,
+    "base_ncc": 0.427,
+    "base_with_halo_ncc": 0.337
+   },
+   {
+    "view": "y180",
+    "base_iou": 0.887,
+    "base_with_halo_iou": 0.906,
+    "hand_made_iou": 0.536,
+    "base_ncc": 0.538,
+    "base_with_halo_ncc": 0.408
+   },
+   {
+    "view": "y220",
+    "base_iou": 0.887,
+    "base_with_halo_iou": 0.94,
+    "hand_made_iou": 0.534,
+    "base_ncc": 0.312,
+    "base_with_halo_ncc": 0.302
+   },
+   {
+    "view": "y260",
+    "base_iou": 0.832,
+    "base_with_halo_iou": 0.855,
+    "hand_made_iou": 0.699,
+    "base_ncc": 0.246,
+    "base_with_halo_ncc": 0.176
+   },
+   {
+    "view": "y300",
+    "base_iou": 0.905,
+    "base_with_halo_iou": 0.906,
+    "hand_made_iou": 0.514,
+    "base_ncc": 0.292,
+    "base_with_halo_ncc": 0.299
+   },
+   {
+    "view": "y340",
+    "base_iou": 0.873,
+    "base_with_halo_iou": 0.909,
+    "hand_made_iou": 0.552,
+    "base_ncc": 0.179,
+    "base_with_halo_ncc": 0.193
+   }
+  ]
+ }
+}
