@@ -10,6 +10,19 @@ Read [ADR 0030](docs/decisions/0030-check-face-stability.md), [ADR 0028](docs/de
 
 ## Latest result
 
+- **The relic's dial was corrected from the measurements** ([details](docs/metrology.md#correcting-the-relic-from-the-measurements), image `docs/artwork/relic-correction.png`). In `scripts/author/relic.py`, then regenerated:
+  - `jewel` goes from 21 to 16.8 mm;
+  - the bezel is gold and runs from the stone's edge to 21.2 mm;
+  - the cabochons move to 22.1 mm;
+  - `corona` and `claws` are removed;
+  - `sunburst` is one crown of 16 rays, in line with the arms, from 27 to 43 mm.
+
+  With the ring plane on both sides of `examples/metrology/compare.json`, compared to the original:
+  - the rays are 16 and 16, with a phase difference of +3.3° (was −7.9°);
+  - the stone's edge is +0.030 R0 (was +0.089 with the colour plane);
+  - the cabochon ring radius is +0.038 R0 (was +0.056).
+
+  The original's own spot ring reads order 19 under the ring plane: unstable, so not asserted. `examples/refine.json` and `examples/search.json` now narrow the stone to 15.5 mm. The relic tests in `tests/artwork.rs` assert the new agreement.
 - **Ring plane ([ADR 0031](docs/decisions/0031-plane-from-concentric-rings.md), [method and numbers](docs/metrology.md#a-plane-from-concentric-rings)).** `measure_face` and `check_face` accept `"plane": "rings"`; `colour` stays the default. The plane comes from luminance edges whose normals point along the radius, binned by rectified radius per polarity. The search covers every tilt up to 65° and every direction, and centres come from crossing normals. The band is 0.45–0.97 of the face's outline radius. R0 is the outer edge of the seed's band.
   - The release test renders a calibration dial with VRE and checks tilt within 1°, centre within 4 px, R0 within 4 px, and a tilt span of at most 0.5° over colour tolerances 12–20. The dial has textured enamel, ticks, a decoy ring, occluding arms and a raised bezel.
   - On eight parallel views of that dial: 0.4° and 2.8 px at most, against 3.2° and 24 px for the colour fit.

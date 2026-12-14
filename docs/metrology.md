@@ -15,7 +15,7 @@ w=references/relic.views.json
 $v call "$p" measure_face examples/metrology/face.json out/relic/source.png --views "$w"
 $v call "$p" compare_face examples/metrology/compare.json out/relic/pair.png --views "$w"
 $v call "$p" inspect_details examples/metrology/relic.json out/relic/local.png --views "$w"
-for part in lapis star sunburst corona; do
+for part in lapis star sunburst; do
   args=$(jq --arg part "$part" '.part=$part | del(.region_px)' examples/metrology/relic.json)
   $v call "$p" inspect_details "$args" "out/relic/$part.png" --views "$w"
 done
@@ -23,7 +23,9 @@ done
 
 The loop uses jq to select each mesh and the whole view. The [archived JSON](evidence/relic-metrology.json) includes the paired comparison, local scan and the whole-part statistics. The original workspace mask uses the automatic outline at step 4, accepted here for construction. Its boundaries can be wrong around small holes. The render camera uses an estimated pose and fixed framing. Its parameters and the seeds are explicit in the requests.
 
-### What the measurements say
+### What the measurements said before the correction
+
+The table and images below describe the model before [the correction](#correcting-the-relic-from-the-measurements), with the colour plane on both sides.
 
 | Evidence | Original | Render or compiled model |
 |---|---:|---:|
@@ -40,11 +42,37 @@ The loop uses jq to select each mesh and the whole view. The [archived JSON](evi
 
 The expected tilt of the model's dial under this camera is about 27.4°. On the original, the two fits differ by more than 3°, so the better edge alone sets the plane. The camera and registration need review before interpreting any shift as a part edit. The inner edge changes contrast polarity. The setting has competing contours. Neither observation justifies automatically resizing the stone.
 
-The two model hints at (657,531) and (645,538) came from rendered part masks. The raised setting and the ray layer project around different centres. The ray hint recovers a 16-fold repetition. Inspection of the compiled meshes reveals **16 indexed islands in each of `sunburst` and `corona`**, plus eight in `lapis`. Equal frequencies can hide a duplicated layer. The eighth reference spot near 313° is predicted from spacing and remains unconfirmed. This is an assisted example with manually selected bands.
+The two model hints at (657,531) and (645,538) came from rendered part masks. The raised setting and the ray layer project around different centres. The ray hint recovers a 16-fold repetition. Inspection of the compiled meshes revealed **16 indexed islands in each of `sunburst` and `corona`**, plus eight in `lapis`. Equal frequencies can hide a duplicated layer. The eighth reference spot near 313° is predicted from spacing and remains unconfirmed. This is an assisted example with manually selected bands.
 
 ![Six full-resolution patches with reference, render and residual columns](artwork/relic-details.png)
 
 The local scan covers [536,330,891,654) in the original. Its mean contrasts use 220,836 and 217,665 shared pixel pairs respectively. Different lighting, material, geometry, registration and occlusion all influence these values. Inspect an unfiltered region first. A part filter only samples the visible footprint of the current model.
+
+### Correcting the relic from the measurements
+
+The measurements of the original changed five things in [the authoring script](../scripts/author/relic.py), with R0 as the enamel's outer edge, 75 mm in the model:
+
+- `jewel` goes from 21 to 16.8 mm, from the stone's edge at 0.224 R0.
+- The bezel now runs from the stone's edge to the first setting ring at 0.283 R0 (21.2 mm). It is gold, like the original's setting, instead of pale electrum.
+- The eight cabochons and their cups move from 23.75 to 22.1 mm, the ring the original shows at 0.295 R0.
+- `corona` is removed. The original has one crown of 16 rays, one every 22.5° in line with the cardinal arms. `sunburst` now holds those 16 rays, with phase 0. Each ray is widest at its base, at 27 mm, and reaches 43 mm.
+- The four `claws` are removed: none is visible on the original.
+
+`examples/refine.json` and `examples/search.json` now narrow the stone from 16.8 to 15.5 mm, so their labels stay true.
+
+![The original, the model before and the model after, centred on the stone](artwork/relic-correction.png)
+
+[The paired request](../examples/metrology/compare.json) now uses the ring plane on both sides, so both R0 are the enamel's outer edge. The colour plane is unusable on this render: depending on the seed pixel, it gave tilts from 0° to 46° where the camera implies 27.4°. Deltas are render minus source:
+
+| Feature | Before | After |
+|---|---:|---:|
+| Render plane: R0 and tilt (27.4° expected) | 311.3 px, 27.8° | 310.8 px, 28.1° |
+| Rays: orders, phase difference | 16 and 16 (two crowns of 16 in the mesh), −7.9° | 16 and 16 (one crown), +3.3° |
+| Cabochons: render order and seen, radius difference | 8 and 8, +0.056 R0 | 8 and 8, +0.038 R0 |
+| Stone's edge | ambiguous; +0.089 R0 with the colour plane | +0.030 R0 |
+| Setting ring | ambiguous | ambiguous |
+
+The original's own spot ring is not stable under the ring plane: it reads order 19 there, against 8 with the colour plane at tolerance 16. [check_face](#check_face) already found that spot family unrepeatable, so the cabochon count rests on the model's ring and on the colour measurement of the original. Registration still shifts the two faces' centres by about 80 px, so only radii, counts and phases support edits.
 
 ### Sensitivity to the enamel colour threshold
 

@@ -30,11 +30,11 @@
       "description": "Opposite vertical lift of the two orbit wires, in metres; it separates them where they cross. Check the crossings in profile when it approaches the wire radius."
     },
     "jewel": {
-      "value": 0.021,
+      "value": 0.0168,
       "unit": "m",
       "min": 0.01,
       "max": 0.024,
-      "description": "Radius of the central star stone, in metres. Smaller values reveal more of the gold setting; inspect the bezel and claws after a change."
+      "description": "Radius of the central star stone, in metres. The original measures about 0.0168 (0.224 of the enamel radius). Smaller values reveal more of the gold setting; inspect the bezel after a change."
     }
   },
   "brief": "A gilt observatory pendant with an open clockwork dial. Paired arcs rise above the wheel train. Reserve the strongest colour for the polar stone, then echo it in the four compass points and the cap of a suspended blue counterweight.",
@@ -344,15 +344,9 @@
     },
     {
       "id":"sunburst","name":"Gilded sunburst relief","parent":"heart","material":"gold",
-      "shape":{"kind":"radial","count":16,"motif":{"kind":"surface","positions":[[0,0.017,0],[0.0049,0.026,0],[0,0.036,0],
-        [-0.0049,0.026,0],[0,0.026,0.006],[0,0.026,-0.0065]],"indices":[[0,1,4],[1,2,4],[2,3,4],[3,0,4],[1,0,5],[2,1,5],[3,2,5],
-        [0,3,5]]},"phase_degrees":11.25,"offset":[0,0,{"param":"relief","offset":0.01205}]}
-    },
-    {
-      "id":"corona","name":"Smaller rays between the flames","parent":"heart","material":"gilt",
-      "shape":{"kind":"radial","count":16,"motif":{"kind":"surface","positions":[[0,0.019,0],[0.0046,0.025,0],[0,0.032,0],
-        [-0.0046,0.025,0],[0,0.025,0.0043],[0,0.025,-0.004]],"indices":[[0,1,4],[1,2,4],[2,3,4],[3,0,4],[1,0,5],[2,1,5],[3,2,5],
-        [0,3,5]]},"offset":[0,0,0.0125]}
+      "shape":{"kind":"radial","count":16,"motif":{"kind":"surface","positions":[[0,0.025,0],[0.0055,0.027,0],[0,0.043,0],
+        [-0.0055,0.027,0],[0,0.027,0.006],[0,0.027,-0.0065]],"indices":[[0,1,4],[1,2,4],[2,3,4],[3,0,4],[1,0,5],[2,1,5],[3,2,5],
+        [0,3,5]]},"offset":[0,0,{"param":"relief","offset":0.01205}]}
     },
     {
       "id":"roundel","name":"Star circlet","parent":"heart","material":"gilt",
@@ -360,8 +354,8 @@
         [0.024,0.0189],[0.02255,0.0195],[0.02,0.017]]}
     },
     {
-      "id":"bezel","name":"Bevelled crown","parent":"heart","material":"electrum",
-      "shape":{"kind":"lathe","segments":32,"profile":[[0.0185,0.012],[0.023,0.013],[0.023,0.019],[0.021,0.021],[0.0185,0.018]]}
+      "id":"bezel","name":"Bevelled crown","parent":"heart","material":"gold",
+      "shape":{"kind":"lathe","segments":32,"profile":[[0.0168,0.012],[0.0212,0.013],[0.0212,0.019],[0.0195,0.0205],[0.0168,0.018]]}
     },
     {
       "id":"star","name":"Sixteen facet polar sapphire","parent":"heart","position":[0,0,0.021],"material":"turquoise",
@@ -370,16 +364,11 @@
     {
       "id":"petites","name":"Eight claw cups","parent":"heart","material":"gold",
       "shape":{"kind":"radial","count":8,"motif":{"kind":"lathe","segments":12,"profile":[[0,0.014],[0.00245,0.015],[0.00245,0.01915],
-        [0.0019,0.0205],[0,0.0205]]},"offset":[0,0.02375,0]}
+        [0.0019,0.0205],[0,0.0205]]},"offset":[0,0.0221,0]}
     },
     {
       "id":"lapis","name":"Turquoise cabochons","parent":"heart","material":"turquoise",
-      "shape":{"kind":"radial","count":8,"motif":{"kind":"gem","radius":0.00155,"sides":8,"depth":0.0038},"offset":[0,0.02375,0.0206]}
-    },
-    {
-      "id":"claws","name":"Four electrum talons","parent":"heart","material":"electrum",
-      "shape":{"kind":"radial","count":4,"motif":{"kind":"sweep","path":[[0,0.024,0.017],[0,0.0208,0.024],[0,0.01925,0.026],
-        [0,0.0171,0.028]],"radius":0.00165,"segments":6,"subdivisions":2,"end_radius":0.00085},"phase_degrees":45}
+      "shape":{"kind":"radial","count":8,"motif":{"kind":"gem","radius":0.00155,"sides":8,"depth":0.0038},"offset":[0,0.0221,0.0206]}
     },
     {
       "id":"chase","name":"Braided chase around the pole star","parent":"heart","material":"bronze",

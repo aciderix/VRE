@@ -23,7 +23,7 @@ Look along the rim to check the bronze case, fluted gallery and inset enamel. Be
 
 | Control in metres | Starting value | Declared range | What to inspect |
 | --- | ---: | ---: | --- |
-| `jewel` | 0.021 | 0.010–0.024 | Radius of `star`. Narrow it to 0.0195 to expose more of the bezel. |
+| `jewel` | 0.0168 | 0.010–0.024 | Radius of `star`, measured on the original at 0.224 of the enamel radius. Narrow it to expose more of the bezel. |
 | `relief` | 0.002 | 0.0005–0.004 | Graduations, hour markers, inlay, ridge, compass stones and sunburst. Check the fine scrolls after changing the inlay height. |
 | `wire` | 0.00145 | 0.0007–0.0025 | Tube radius on both rear orbits. |
 | `orbit` | 0.002 | 0.001–0.004 | Opposing lifts of the two wires at their crossings. |
@@ -37,7 +37,7 @@ Each control declares its unit, range and purpose in the [VCL source](../example
 "$v" undo "$d/relic.vre"
 ```
 
-The preview changes seven parts. Compare the fit of the talons, hour markers and raised enamel against the original before keeping the edit. The [review walkthrough](review.md) covers a separate one-part variation.
+The preview changes seven parts. Compare the setting, hour markers and raised enamel against the original before keeping the edit. The [review walkthrough](review.md) covers a separate one-part variation.
 
 ## Regenerate the example
 

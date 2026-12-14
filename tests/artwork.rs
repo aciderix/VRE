@@ -1564,26 +1564,24 @@ fn relic_measure(tool: &str, file: &str, part: Option<&str>) -> serde_json::Valu
 #[test]
 #[ignore = "full resolution source and render, run in release"]
 fn relic_measures_paired_features_and_keeps_uncertainty() {
+    // Both sides use the ring plane, so both R0 are the enamel's outer edge.
     let report = relic_measure("compare_face", "examples/metrology/compare.json", None);
     let records = &report["records"];
     assert!((24.0..32.0).contains(&report["source_plane"]["tilt_deg"].as_f64().unwrap()));
     assert!((report["render_plane"]["tilt_deg"].as_f64().unwrap() - 27.4).abs() < 1.);
+    // One crown of 16 rays on both sides since the model's correction.
     for side in ["source", "render"] {
         assert_eq!(records[0][side]["order"], 16);
-        assert_eq!(records[1][side]["order"], 8);
     }
-    assert_eq!(records[1]["source"]["seen"], 7);
-    assert_eq!(
-        records[1]["source"]["missing_deg"]
-            .as_array()
-            .unwrap()
-            .len(),
-        1
-    );
+    assert!(records[0]["delta"]["phase_deg"].as_f64().unwrap().abs() < 6.);
+    // The model's eight cabochons all show; the original's ring is not
+    // stable under this plane and is left unasserted.
+    assert_eq!(records[1]["render"]["order"], 8);
     assert_eq!(records[1]["render"]["seen"], 8);
-    assert!(records[2]["delta"]["radius_r0"].as_f64().unwrap() > 0.06);
-    assert_eq!(report["plane_needs_review"]["source"], true);
-    assert_eq!(records[2]["polarity_reversed"], true);
+    assert!(records[1]["delta"]["radius_r0"].as_f64().unwrap().abs() < 0.05);
+    // The stone's edge now pairs within 0.05 R0; it was 0.089 too large.
+    assert_eq!(records[2]["status"], "paired");
+    assert!(records[2]["delta"]["radius_r0"].as_f64().unwrap().abs() < 0.05);
     assert_eq!(records[3]["status"], "ambiguous");
     assert!(records[3]["delta"]["radius_r0"].is_null());
 }
@@ -1591,7 +1589,7 @@ fn relic_measures_paired_features_and_keeps_uncertainty() {
 #[test]
 #[ignore = "full resolution mesh inspection, run in release"]
 fn relic_indexed_islands_are_separate_from_visible_repetitions() {
-    for (part, count) in [("lapis", 8), ("sunburst", 16), ("corona", 16)] {
+    for (part, count) in [("lapis", 8), ("sunburst", 16)] {
         let data = relic_measure(
             "inspect_details",
             "examples/metrology/relic.json",

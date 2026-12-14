@@ -21,7 +21,7 @@ doc = {
         "relief": {"value": 0.002, "unit": "m", "min": 0.0005, "max": 0.004, "description": "Height of the raised graduations, hour markers, inlay, ridge, compass stones and sunburst, in metres. Check the fine scrolls after a change."},
         "wire": {"value": 0.00145, "unit": "m", "min": 0.0007, "max": 0.0025, "description": "Tube radius of both rear orbit wires, in metres."},
         "orbit": {"value": 0.002, "unit": "m", "min": 0.001, "max": 0.004, "description": "Opposite vertical lift of the two orbit wires, in metres; it separates them where they cross. Check the crossings in profile when it approaches the wire radius."},
-        "jewel": {"value": 0.021, "unit": "m", "min": 0.01, "max": 0.024, "description": "Radius of the central star stone, in metres. Smaller values reveal more of the gold setting; inspect the bezel and claws after a change."},
+        "jewel": {"value": 0.0168, "unit": "m", "min": 0.01, "max": 0.024, "description": "Radius of the central star stone, in metres. The original measures about 0.0168 (0.224 of the enamel radius). Smaller values reveal more of the gold setting; inspect the bezel after a change."},
     },
     "materials": {},
     "parts": [],
@@ -696,14 +696,10 @@ add(
     "sunburst",
     "Gilded sunburst relief",
     gold,
-    radial(16, kite(4.9, 17, 26, 36, 6.5, 6), 11.25, (0, 0, relief(12.05))),
-    "heart",
-)
-add(
-    "corona",
-    "Smaller rays between the flames",
-    gilt,
-    radial(16, kite(4.6, 19, 25, 32, 4, 4.3), 0, (0, 0, 12.5)),
+    # The original shows one crown of 16 rays, a ray every 22.5° in line with
+    # the cardinal arms, strongest between 0.42 and 0.54 of the enamel radius.
+    # Widest at the base, where the rays meet under the setting.
+    radial(16, kite(5.5, 25, 27, 43, 6.5, 6), 0, (0, 0, relief(12.05))),
     "heart",
 )
 add(
@@ -728,8 +724,8 @@ add(
 add(
     "bezel",
     "Bevelled crown",
-    electrum,
-    lathe(32, [(18.5, 12), (23, 13), (23, 19), (21, 21), (18.5, 18)]),
+    gold,
+    lathe(32, [(16.8, 12), (21.2, 13), (21.2, 19), (19.5, 20.5), (16.8, 18)]),
     "heart",
 )
 add(
@@ -748,7 +744,7 @@ add(
         8,
         lathe(12, [(0, 14), (2.45, 15), (2.45, 19.15), (1.9, 20.5), (0, 20.5)]),
         0,
-        (0, 23.75, 0),
+        (0, 22.1, 0),
     ),
     "heart",
 )
@@ -756,18 +752,7 @@ add(
     "lapis",
     "Turquoise cabochons",
     turquoise,
-    radial(8, gem(8, 1.55, 3.8), 0, (0, 23.75, 20.6)),
-    "heart",
-)
-add(
-    "claws",
-    "Four electrum talons",
-    electrum,
-    radial(
-        4,
-        sweep([(0, 24, 17), (0, 20.8, 24), (0, 19.25, 26), (0, 17.1, 28)], 1.65, 0.85),
-        45,
-    ),
+    radial(8, gem(8, 1.55, 3.8), 0, (0, 22.1, 20.6)),
     "heart",
 )
 

@@ -27,7 +27,7 @@ jq '.cameras[1] | .mode="clay" | .width=768 | .height=768' \
 "$vre" critique "$d/relic.vre" | jq '.visibility.findings'
 ```
 
-The third candidate changes the jewel radius from 21 to 19.5 mm. Preview identifies only `star` as changed. In the reference run the bezel gained enough visible width to clear the thin-detail check. The hour marks, spiral terminals and pendant cage still needed visual review. Compare both clay images, including the fit under the claws. Keep the edit only if the mounting reads better and the central stone still dominates. Use `"$vre" undo "$d/relic.vre"` to restore the previous geometry.
+The third candidate changes the jewel radius from 16.8 to 15.5 mm. Preview identifies only `star` as changed. Check whether the bezel then gains enough visible width to clear the thin-detail check. The hour marks, spiral terminals and pendant cage still needed visual review. Compare both clay images, including the fit of the bezel. Keep the edit only if the mounting reads better and the central stone still dominates. Use `"$vre" undo "$d/relic.vre"` to restore the previous geometry.
 
 ## Reading a critique
 
