@@ -145,6 +145,8 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [ADR 0027](docs/decisions/0027-paired-image-features.md) — pairing the lines, ovals and parallel runs of each view with the model's render, with targets per part.
 - [Measure details against the original](docs/metrology.md) — [test radial measurements](docs/metrology.md#check_face), compare features, inspect pixel-level differences and query model geometry ([ADR 0029](docs/decisions/0029-measurement-controls.md)).
 - [ADR 0028](docs/decisions/0028-measured-detail-inventory.md) — building details from measured records: the original decides, code before models, five steps from one face to hidden sides.
+- [ADR 0030](docs/decisions/0030-check-face-stability.md) — checking a face measurement's stability before using it.
+- [ADR 0031](docs/decisions/0031-plane-from-concentric-rings.md) — a round face's plane from its sharpest concentric rings, independent of the colour threshold.
 - [December 2026 audit](docs/audits/2026-12-12-audit.md) — independent verification of the prototype and the plan that followed, in French.
 
 ## Roadmap at a glance

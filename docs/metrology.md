@@ -114,13 +114,50 @@ Without rim marks, each trial fits the seed colour region at the requested toler
 
 ### A plane from concentric rings
 
-`measure_face` and `check_face` accept `"plane": "rings"`. The colour fit then only starts the search. The plane comes from luminance edges inside the subject whose normals point along the radius, between 0.45 and 0.97 of the face's own radius, the median distance of its outline in the start plane, so the band does not depend on which ring the seed picked; raised central parts and the outline itself stay out. Their rectified radii are binned per polarity. The tool keeps the axis ratio, minor-axis direction and centre whose bins are most concentrated, searching the axis ratio and direction within 15° and 30° of the colour fit. For each candidate the centre is where the rectified edge normals cross, by reweighted least squares. A local search of centre and shape then maximises the sharpness itself. Rings raised above the face keep their own centres and do not sharpen with it.
+`measure_face` and `check_face` accept `"plane": "rings"`. The colour fit then only bounds the region and starts the centre. [ADR 0031](decisions/0031-plane-from-concentric-rings.md) records the method:
 
-- `plane.ring_search` gives the concentration at the start and at the end, the number of edge points and the strongest rings, with radius in R0, polarity and share.
-- R0 stays tied to the seeded ring without following the colour threshold: it is the strongest ring within 10% of the seed's radius in the final plane, or that radius itself.
-- In `check_face`, a trial passes when the search finds at least two rings that each hold 2% of the radial edges.
+1. Take luminance edges inside the subject whose normals point along the radius. Keep those between 0.45 and 0.97 of the face's own radius, the median distance of its outline. Raised central parts and the outline itself stay out, and the band does not depend on which ring the seed picked.
+2. Bin their rectified radii per polarity. The score is the mean number of edges sharing an edge's bin. It grows with both the concentration and the number of radial edges.
+3. Search every tilt up to 65° and every direction of the minor axis. For each candidate, take the centre where the rectified edge normals cross, by reweighted least squares.
+4. Refine centre and shape locally on the score itself.
+5. Set R0 to the outer edge of the band the seed lies on, in the final plane.
 
-This is a first version. Its validation on known geometry and on the relic is still in progress; see `HANDOFF.md`. Keep `colour`, the default, for results that must be compared with earlier reports.
+Rings raised above the face keep their own centres and do not sharpen with it. `plane.ring_search` gives the score at the colour fit and at the end, the number of edge points and the strongest rings, with radius in R0, polarity and share. In `check_face`, a trial passes when at least two rings each hold 2% of the radial edges. One measurement takes about 5 s on 640 × 640 px.
+
+#### Known geometry
+
+The test `concentric_rings_recover_a_rendered_dial_plane_at_any_colour_threshold` renders a calibration dial with VRE. It has:
+
+- a bevelled case and a textured enamel ring crossed by 48 brass ticks;
+- a decoy blue ring;
+- a raised bezel and stone, 16 teeth and 8 studs;
+- four arms over the enamel.
+
+Twelve views vary the pose, the light and the projection. The truth is the enamel plane at z = 0.0135 m, with outer radius 0.085 m (209.2 px).
+
+| Views | Colour fit: largest tilt error, centre error | Rings: largest tilt error, centre error |
+|---|---:|---:|
+| 8 parallel views, key and grazing light | 3.2°, 24 px | 0.4°, 2.8 px |
+| 4 views with a 35° field of view | 5.8° | 3.1° |
+
+Colour tolerances from 12 to 20 move the colour fit's tilt over 10.3° and 8.9° in two views. The rings method moves it 0.1° in both, with R0 between 205 and 211 px. Perspective is not modelled: concentric circles then project to ellipses with different centres.
+
+#### The relic
+
+With `"plane": "rings"` added to the [colour sweep request](../examples/metrology/check.json), the five tolerances give these results:
+
+- tilts from 25.6° to 31.5°, against 21.8–38.0° for the colour fit;
+- a ray order of 16 in every trial, against one 15 before;
+- the plane is still rejected: the projected circles spread over 55 px;
+- the centres fall in two groups about 20 px apart, depending on the colour fit that starts them;
+- the spot family stays unrepeatable.
+
+On known geometry the criterion has one clear maximum. On this generated image several planes score alike: its rings do not imply one tilt. Treat the relic's plane as unresolved until another view or independent rim evidence constrains it. Keep `colour`, the default, for results that must be compared with earlier reports.
+
+```sh
+jq '.measurement.plane = "rings"' examples/metrology/check.json > out/relic/check-rings.json
+target/release/vre views references/relic.views.json check_face out/relic/check-rings.json out/relic/check-rings.png
+```
 
 ## Shared contract for model comparisons
 

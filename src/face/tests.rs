@@ -274,3 +274,154 @@ fn check_face_refuses_unsafe_or_uninformative_requests() {
     assert_eq!(data["records"][0]["matched"], 0);
     assert_eq!(data["records"][0]["repeatable"], false);
 }
+
+/// A calibration dial rendered by VRE with known geometry: a bevelled case,
+/// a textured enamel ring crossed by 48 brass ticks, a decoy blue ring, a
+/// raised steel bezel and stone, 16 teeth, 8 studs and four occluding arms.
+/// The enamel plane sits at z = 0.0135 m and its outer edge at 0.085 m.
+fn hard_dial() -> vre_core::Project {
+    let lathe =
+        |profile: serde_json::Value| json!({"kind": "lathe", "segments": 128, "profile": profile});
+    vre_core::Project::new(
+        serde_json::from_value(json!({
+            "version": 1, "id": "dial", "name": "Calibration dial", "brief": "",
+            "materials": {
+                "brass": {"color": [0.78, 0.58, 0.26], "metallic": 0.7, "roughness": 0.35, "grain": 0.4},
+                "enamel": {"color": [0.06, 0.22, 0.38], "metallic": 0.05, "roughness": 0.45, "grain": 0.6},
+                "enamel2": {"color": [0.08, 0.26, 0.42], "metallic": 0.05, "roughness": 0.5, "grain": 0.6},
+                "steel": {"color": [0.72, 0.73, 0.76], "metallic": 0.8, "roughness": 0.3, "grain": 0.0},
+                "stone": {"color": [0.1, 0.7, 0.68], "metallic": 0.0, "roughness": 0.15, "grain": 0.0}
+            },
+            "parts": [
+                {"id": "case", "name": "Case", "material": "brass",
+                 "shape": lathe(json!([[0, 0], [0.1, 0], [0.1, 0.007], [0.095, 0.012], [0, 0.012]]))},
+                {"id": "enamel", "name": "Enamel", "material": "enamel",
+                 "shape": lathe(json!([[0.07, 0.012], [0.085, 0.012], [0.085, 0.0135], [0.07, 0.0135]]))},
+                {"id": "chapter", "name": "Decoy ring", "material": "enamel2",
+                 "shape": lathe(json!([[0.05, 0.012], [0.058, 0.012], [0.058, 0.0128], [0.05, 0.0128]]))},
+                {"id": "bezel", "name": "Bezel", "material": "steel",
+                 "shape": lathe(json!([[0.028, 0.012], [0.04, 0.012], [0.04, 0.024], [0.036, 0.03], [0.032, 0.03], [0.028, 0.026]]))},
+                {"id": "stone", "name": "Stone", "material": "stone", "position": [0, 0, 0.026],
+                 "shape": {"kind": "gem", "radius": 0.026, "sides": 16, "depth": 0.012}},
+                {"id": "teeth", "name": "Teeth", "material": "brass", "position": [0, 0, 0.014],
+                 "shape": {"kind": "radial", "count": 16, "motif": {"kind": "extrude", "depth": 0.004,
+                    "profile": [[-0.0045, 0.042], [0.0045, 0.042], [0, 0.062]]}}},
+                {"id": "studs", "name": "Studs", "material": "stone", "position": [0, 0, 0.0135],
+                 "shape": {"kind": "radial", "count": 8, "offset": [0, 0.0775, 0],
+                    "motif": {"kind": "gem", "radius": 0.004, "sides": 8, "depth": 0.003}}},
+                {"id": "ticks", "name": "Ticks", "material": "brass", "position": [0, 0, 0.0135],
+                 "shape": {"kind": "radial", "count": 48, "phase_degrees": 3.75, "motif": {"kind": "extrude", "depth": 0.0008,
+                    "profile": [[-0.0009, 0.071], [0.0009, 0.071], [0.0009, 0.084], [-0.0009, 0.084]]}}},
+                {"id": "arms", "name": "Arms", "material": "steel", "position": [0, 0, 0.03],
+                 "shape": {"kind": "radial", "count": 4, "phase_degrees": 22.5, "motif": {"kind": "extrude", "depth": 0.004,
+                    "profile": [[-0.005, 0.045], [0.005, 0.045], [0.005, 0.112], [-0.005, 0.112]]}}}
+            ]
+        }))
+        .unwrap(),
+    )
+    .unwrap()
+}
+
+/// Pixels per metre of the dial renders: a 0.26 m span over 640 px.
+const DIAL_K: f64 = 640. / 0.26;
+
+/// Where a world point lands in a parallel render looking at the origin.
+fn dial_pixel(p: [f64; 3], yaw: f64, pitch: f64) -> [f64; 2] {
+    let (ys, yc) = yaw.to_radians().sin_cos();
+    let (ps, pc) = pitch.to_radians().sin_cos();
+    let d = [ys * pc, ps, yc * pc];
+    let r = [yc, 0., -ys];
+    let u = [
+        d[1] * r[2] - d[2] * r[1],
+        d[2] * r[0] - d[0] * r[2],
+        d[0] * r[1] - d[1] * r[0],
+    ];
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    [320. + DIAL_K * dot(p, r), 320. - DIAL_K * dot(p, u)]
+}
+
+fn dial_view(scene: &vre_core::Scene, yaw: f32, pitch: f32, key_light: [f32; 3]) -> (Raster, View) {
+    let camera = crate::render::Camera {
+        width: 640,
+        height: 640,
+        yaw,
+        pitch,
+        target: Some([0., 0., 0.]),
+        span: Some(0.26),
+        mode: crate::render::Mode::Beauty,
+        key_light,
+        ..Default::default()
+    };
+    let frame = crate::render::render(scene, &camera).unwrap();
+    let raster = Raster {
+        width: 640,
+        height: 640,
+        rgba: frame.rgba.as_chunks::<4>().0.to_vec(),
+    };
+    let settings = crate::vision::Settings {
+        holes: false,
+        ..Default::default()
+    };
+    let (data, ..) = crate::vision::report(&raster, [0, 0, 640, 640], &settings).unwrap();
+    let view = serde_json::from_value(
+        json!({"id": "dial", "source": "s", "window_px": [0, 0, 640, 640],
+        "role": "fit", "silhouette": data["silhouette"]}),
+    )
+    .unwrap();
+    (raster, view)
+}
+
+#[test]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "full rendered dial corpus runs in the release artwork job"
+)]
+fn concentric_rings_recover_a_rendered_dial_plane_at_any_colour_threshold() {
+    let scene = hard_dial().scene().unwrap();
+    let key = [-0.49, 0.68, 0.59];
+    let grazing = [-0.9, 0.1, 0.35];
+    for (yaw, pitch, light, sweep) in [
+        (-25., -7., key, false),
+        (35., 15., grazing, false),
+        (15., -35., key, true),
+    ] {
+        let (raster, view) = dial_view(&scene, yaw, pitch, light);
+        let (yaw, pitch) = (f64::from(yaw), f64::from(pitch));
+        let truth = (yaw.to_radians().cos() * pitch.to_radians().cos())
+            .acos()
+            .to_degrees();
+        let centre = dial_pixel([0., 0., 0.0135], yaw, pitch);
+        let a = 10f64.to_radians();
+        let seed = dial_pixel([0.0775 * a.sin(), 0.0775 * a.cos(), 0.0135], yaw, pitch);
+        let tolerances: &[f64] = if sweep { &[12., 16., 20.] } else { &[16.] };
+        let mut tilts = Vec::new();
+        for &tolerance in tolerances {
+            let request: Request = serde_json::from_value(json!({"view": "dial", "seed_px": seed,
+                "tolerance": tolerance, "max_px": 128, "plane": "rings"}))
+            .unwrap();
+            let (data, _) = report(&raster, &view, &request, &Control::new()).unwrap();
+            let plane = &data["plane"];
+            let tilt = plane["tilt_deg"].as_f64().unwrap();
+            let c = plane["centre_px"].as_array().unwrap();
+            let (cx, cy) = (c[0].as_f64().unwrap(), c[1].as_f64().unwrap());
+            let radius = plane["radius_px"].as_f64().unwrap();
+            assert!(
+                (tilt - truth).abs() <= 1.,
+                "yaw {yaw} pitch {pitch} at {tolerance}: tilt {tilt} against {truth}"
+            );
+            assert!(
+                (cx - centre[0]).hypot(cy - centre[1]) <= 4.,
+                "centre {c:?} against {centre:?}"
+            );
+            assert!(
+                (radius - 0.085 * DIAL_K).abs() <= 4.,
+                "R0 {radius} against {}",
+                0.085 * DIAL_K
+            );
+            tilts.push(tilt);
+        }
+        let span = tilts.iter().cloned().fold(f64::MIN, f64::max)
+            - tilts.iter().cloned().fold(f64::MAX, f64::min);
+        assert!(span <= 0.5, "tilt span {span} over the colour sweep");
+    }
+}

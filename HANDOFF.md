@@ -1,6 +1,6 @@
-# Handoff · Stability of measured features
+# Handoff · Stability of measured features and the ring plane
 
-Work on `work/vre-creative-workshop`. Fetch and fast-forward before any changes. Leave `main` alone. Implementation commit `bb5456c` follows the five-run colour study at `1e59f21`. This handoff is a separate commit. The user requested pushes.
+Work on `work/vre-creative-workshop`. Fetch and fast-forward before any changes. Leave `main` alone. Implementation commit `bb5456c` follows the five-run colour study at `1e59f21`. Claude then added the ring plane (`fe15620`, refined in the commit that carries this handoff). The user requested pushes.
 
 ## Goal and decisions
 
@@ -10,6 +10,11 @@ Read [ADR 0030](docs/decisions/0030-check-face-stability.md), [ADR 0028](docs/de
 
 ## Latest result
 
+- **Ring plane ([ADR 0031](docs/decisions/0031-plane-from-concentric-rings.md), [method and numbers](docs/metrology.md#a-plane-from-concentric-rings)).** `measure_face` and `check_face` accept `"plane": "rings"`; `colour` stays the default. The plane comes from luminance edges whose normals point along the radius, binned by rectified radius per polarity. The search covers every tilt up to 65° and every direction, and centres come from crossing normals. The band is 0.45–0.97 of the face's outline radius. R0 is the outer edge of the seed's band.
+  - The release test renders a calibration dial with VRE and checks tilt within 1°, centre within 4 px, R0 within 4 px, and a tilt span of at most 0.5° over colour tolerances 12–20. The dial has textured enamel, ticks, a decoy ring, occluding arms and a raised bezel.
+  - On eight parallel views of that dial: 0.4° and 2.8 px at most, against 3.2° and 24 px for the colour fit.
+  - Perspective is not modelled: one of four views at a 35° field of view is 3.1° off.
+- **Relic with the ring plane.** Tilt 25.6–31.5° over the five tolerances, against 21.8–38.0°; rays are order 16 in every trial. The plane is still rejected: projection spread 55 px, and the centres form two groups about 20 px apart depending on the colour start. The generated image's rings do not imply one tilt. Do not use its heights or gaps.
 - Run [check_face](docs/metrology.md#check_face) before using any radial target. The five-trial colour sweep replays the earlier tilt span of 21.8–38° and gives a maximum circle projection spread of 57.318 px. One band returns 15 instead of 16. At tolerance 17 the spot family around centre 1 disappears. Preserve that missing result.
 - The second replay uses 43 manually placed rim hints. Each point is withheld once and refined against the original pixels using the training ellipse's normal. The five tilts now span 32.538–33.237°, and all five ray orders are 16. Six marks lack a supported transition. Maximum projection spread is 3.049 px against the 3 px screen. The rim plane fails. The spot spectrum even favours 13 with the alternate rectification. Never treat that as a physical count.
 - [Evidence and trial status](docs/evidence/relic-stability.json) and [diagnostic overlay](docs/artwork/relic-check-rim.png) are committed. The example is assisted, with no change to the original, cameras, project files or accepted models.
@@ -24,7 +29,7 @@ Read [ADR 0030](docs/decisions/0030-check-face-stability.md), [ADR 0028](docs/de
 
 ## Next steps
 
-1. Constrain pose and edge identity with evidence independent of the enamel threshold. First benchmark partial occlusion, nested rims with bevels, lighting changes and perspective on known geometry. Compare the same physical edge across views before trusting R0 or inferred relief. The current detector can jump between neighbouring highlights. Keep the failed real case and the numeric screens. Separate threshold and fold effects in future trials. Investigate normal-aligned signed edge profiles and joint fits with several concentric contours. Then extend the bounded solver to noncircular polygons and profiles with clearance and contact constraints.
+1. Resolve the relic's plane with evidence beyond one image: the ring plane removes the threshold dependence on known geometry but leaves two optima on the relic. Options: score rim marks and rings jointly, model perspective (concentric circles then have shifted ellipse centres), or use another view of the same face. Constrain pose and edge identity with evidence independent of the enamel threshold. First benchmark partial occlusion, nested rims with bevels, lighting changes and perspective on known geometry. Compare the same physical edge across views before trusting R0 or inferred relief. The current detector can jump between neighbouring highlights. Keep the failed real case and the numeric screens. Separate threshold and fold effects in future trials. Investigate normal-aligned signed edge profiles and joint fits with several concentric contours. Then extend the bounded solver to noncircular polygons and profiles with clearance and contact constraints.
 2. Trace the setting and engraved curves in an unwrapped band. Validate centreline, width and curvature at native resolution on a known specimen. Separate shadows and paint from relief using another angle. Keep unobserved relief unknown.
 3. Persist an inventory with identities, evidence, uncertainty, source/pose invalidation and a tested migration. Bind candidate changes to records, rerender locally and globally under a fixed frame, protect neighbouring parts and verify undo.
 4. Proceed to segmentation and symmetry completion, then test generated witnesses against original evidence. Evaluate optional CPU workers for segmentation and normals on the same known controls. [Depth](docs/depth.md) has been weak on generated images. Keep worker licences and weight provenance separate.

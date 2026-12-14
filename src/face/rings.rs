@@ -11,6 +11,7 @@ use super::{Image, Plane};
 use crate::features::edges::Field;
 use crate::views::Raster;
 use glam::DVec2 as V;
+use std::f64::consts::FRAC_PI_2;
 use vre_core::{Control, ErrorCode, Result};
 
 /// Edge points the search keeps, to bound its cost.
@@ -103,8 +104,7 @@ fn edges(img: &Image, start: &Plane, reach: f64, control: &Control) -> Result<Ve
     Ok(kept)
 }
 
-/// Concentration of the radial edges' radii: 1 for a uniform spread, larger
-/// when the edges gather on circles.
+/// How strongly the radial edges gather on circles.
 fn score(points: &[(V, V)], plane: &Plane, r0: f64, hist: &mut [Vec<u32>; 2]) -> f64 {
     let (u, m) = (plane.minor(), plane.major());
     let bins = hist[0].len();
@@ -138,7 +138,10 @@ fn score(points: &[(V, V)], plane: &Plane, r0: f64, hist: &mut [Vec<u32>; 2]) ->
         .flatten()
         .map(|&c| f64::from(c) * f64::from(c))
         .sum();
-    squares / (total as f64 * total as f64) * bins as f64
+    // The mean number of edges sharing a point's bin. It grows with both the
+    // concentration and the number of radial edges, so a plane that keeps a
+    // few edges in the band cannot win by discarding the rest.
+    squares / total as f64
 }
 
 /// The point where the rectified edge normals cross, by reweighted least
@@ -217,15 +220,23 @@ pub(super) fn fit(img: &Image, start: Plane, seed: V, control: &Control) -> Resu
     // For each candidate shape the centre is computed, not searched: the edge
     // normals of concentric circles all cross at their centre. Searching the
     // centre and the shape together trades a wrong centre for a wrong tilt.
-    let rounds = [(15f64, 1f64, 30f64, 2f64), (1.5, 0.1, 3., 0.2)];
-    for (span_t, step_t, span_a, step_a) in rounds {
+    // The first round covers every tilt up to 65° and every direction, so the
+    // answer does not depend on the colour fit's shape; the centres still
+    // start from its centre.
+    let rounds = [(32.5f64, 1.5f64, 90f64, 3f64), (2., 0.1, 4., 0.2)];
+    for (round, (span_t, step_t, span_a, step_a)) in rounds.into_iter().enumerate() {
         let (_, t_mid, a_mid, c_mid) = best;
+        let (t_mid, a_mid, c_mid) = if round == 0 {
+            (32.5f64.to_radians(), FRAC_PI_2, start.c)
+        } else {
+            (t_mid, a_mid, c_mid)
+        };
         let nt = (span_t / step_t).round() as i64;
         let na = (span_a / step_a).round() as i64;
         for it in -nt..=nt {
             control.check()?;
             let tilt = t_mid + (it as f64 * step_t).to_radians();
-            if !(0.0..1.45).contains(&tilt) {
+            if !(0.0..=65f64.to_radians()).contains(&tilt) {
                 continue;
             }
             for ia in -na..=na {
@@ -264,7 +275,7 @@ pub(super) fn fit(img: &Image, start: Plane, seed: V, control: &Control) -> Resu
         let na = (span_a / step_a).round() as i64;
         for it in -nt..=nt {
             let tilt = t_mid + (it as f64 * step_t).to_radians();
-            if !(0.0..1.45).contains(&tilt) {
+            if !(0.0..=65f64.to_radians()).contains(&tilt) {
                 continue;
             }
             for ia in -na..=na {
@@ -300,14 +311,20 @@ pub(super) fn fit(img: &Image, start: Plane, seed: V, control: &Control) -> Resu
         }
         peaks.push((radius, polarity, f64::from(n) / f64::from(total.max(1))));
     }
-    // The unit: the strongest ring within 10% of the seed's radius in the
-    // final plane, so it does not follow the edge the colour fit picked.
+    // The unit: the outer edge of the band the seed lies on, in the final
+    // plane: the nearest ring outward within 15% of the seed's radius, else the
+    // nearest inward, else the seed's radius. It does not follow the edge the
+    // colour fit picked, nor the stronger of the band's two edges.
     let r_seed = plane.rectified(seed).length();
-    plane.r0 = peaks
+    let outward = peaks
         .iter()
-        .filter(|p| (p.0 / r_seed - 1.).abs() <= 0.1)
-        .max_by(|a, b| a.2.total_cmp(&b.2))
-        .map_or(r_seed, |p| p.0);
+        .filter(|p| p.0 >= r_seed && p.0 <= 1.15 * r_seed)
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+    let inward = peaks
+        .iter()
+        .filter(|p| p.0 < r_seed && p.0 >= r_seed / 1.15)
+        .max_by(|a, b| a.0.total_cmp(&b.0));
+    plane.r0 = outward.or(inward).map_or(r_seed, |p| p.0);
     Ok(Some(Sharp {
         plane,
         score: s,
