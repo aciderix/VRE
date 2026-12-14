@@ -1,0 +1,33 @@
+{
+  "view": "oblique",
+  "camera": {
+    "exposure_ev": 0.0,
+    "ground_shadow": false,
+    "height": 1254,
+    "key_light": [
+      -0.49,
+      0.68,
+      0.59
+    ],
+    "mode": "beauty",
+    "pitch": -14.23,
+    "span": 0.31147364,
+    "target": [
+      0.005081601,
+      -0.015706893,
+      -0.0000037119025
+    ],
+    "transparent": false,
+    "width": 1254,
+    "yaw": -23.65,
+    "zoom": 1.055
+  },
+  "tile_px": 96,
+  "limit": 6,
+  "region_px": [
+    536,
+    330,
+    891,
+    654
+  ]
+}

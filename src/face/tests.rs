@@ -62,3 +62,126 @@ fn a_silhouette_with_a_hole_fills_by_parity() {
     assert!(!mask[5 * 10 + 5]);
     assert_eq!(mask.iter().filter(|&&m| m).count(), 100 - 16);
 }
+
+/// Analytic inverse projection, independent of Plane::image. A coloured
+/// circular rim at z=0 and a toothed plate with coloured studs at z=h.
+/// The detector only sees the RGBA crop and approximate pixel seeds.
+fn gauge(tilt_deg: f64, height: f64, teeth: usize, studs: usize) -> (Raster, View, Request) {
+    let (sin, cos) = tilt_deg.to_radians().sin_cos();
+    let radius = 160.;
+    let dx = height * radius * sin;
+    let mut rgba = vec![];
+    for y in 0..400 {
+        for x in 0..400 {
+            let u = f64::from(x) + 0.5 - 200.;
+            let v = f64::from(y) + 0.5 - 200.;
+            let base = (u / cos).hypot(v);
+            let x = (u - dx) / cos;
+            let r = x.hypot(v) / radius;
+            let t = x.atan2(-v);
+            let spot = (0..studs).any(|i| {
+                let a = TAU * i as f64 / studs as f64;
+                (x - 0.31 * radius * a.sin()).hypot(v + 0.31 * radius * a.cos()) < 5.
+            });
+            rgba.push(if base > radius {
+                [0, 0, 0, 0]
+            } else if base > 0.85 * radius {
+                [15, 95, 160, 255]
+            } else if spot {
+                [50, 242, 99, 255]
+            } else if (0.45..0.68).contains(&r) && (t * teeth as f64).cos() > 0. {
+                [249, 184, 40, 255]
+            } else {
+                [45, 42, 40, 255]
+            });
+        }
+    }
+    let view = serde_json::from_value(
+        json!({"id":"dial","source":"s","window_px":[0,0,400,400],"role":"fit"}),
+    )
+    .unwrap();
+    let request = serde_json::from_value(json!({"view":"dial","seed_px":[200.,52.],
+        "centres_px":[[200.+dx+2.,199.]],"spot_px":[200.+dx,150.],"max_px":256}))
+    .unwrap();
+    (
+        Raster {
+            width: 400,
+            height: 400,
+            rgba,
+        },
+        view,
+        request,
+    )
+}
+
+#[test]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "full analytic corpus runs in the release artwork job"
+)]
+fn recover_tilt_repeats_and_relative_height_from_pixels() {
+    for (tilt, height, teeth, studs) in
+        [(30., 0.22, 16, 8), (42., 0.12, 12, 6), (24., 0.16, 20, 10)]
+    {
+        let (r, v, q) = gauge(tilt, height, teeth, studs);
+        let (data, _) = report(&r, &v, &q, &Control::new()).unwrap();
+        assert!((data["plane"]["tilt_deg"].as_f64().unwrap() - tilt).abs() < 1.);
+        assert!((data["plane"]["radius_px"].as_f64().unwrap() - 160.).abs() < 1.);
+        assert!((data["centres"][0]["height_r0"].as_f64().unwrap() - height).abs() < 0.03);
+        assert!(
+            data["repeats"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|b| b["around"] == "centre 1" && b["order"] == teeth)
+        );
+        assert_eq!(data["spots"][0]["around"], "centre 1");
+        assert_eq!(data["spots"][0]["order"], studs);
+        assert_eq!(data["spots"][0]["seen"], studs);
+    }
+}
+
+#[test]
+fn invalid_face_evidence_is_refused() {
+    let (r, mut v, mut q) = gauge(30., 0.22, 16, 8);
+    v.role = Role::Holdout;
+    assert_eq!(
+        report(&r, &v, &q, &Control::new())
+            .unwrap_err()
+            .target
+            .as_deref(),
+        Some("dial")
+    );
+    v.role = Role::Fit;
+    q.seed_px = [400., 150.];
+    assert_eq!(
+        report(&r, &v, &q, &Control::new())
+            .unwrap_err()
+            .target
+            .as_deref(),
+        Some("seed_px")
+    );
+}
+
+#[test]
+fn uniform_colour_is_not_a_ring_of_spots() {
+    let (mut r, v, _) = gauge(30., 0.22, 16, 8);
+    r.rgba.fill([100, 120, 155, 255]);
+    let img = Image::new(&r, &v, &Control::new()).unwrap();
+    let plane = Plane {
+        c: V::splat(200.),
+        r0: 160.,
+        q: 1.,
+        phi: 0.,
+    };
+    let result = spots(
+        &img,
+        &plane,
+        &Tables::new(),
+        V::new(200., 120.),
+        16.,
+        &[("face".into(), V::ZERO)],
+    )
+    .unwrap();
+    assert_eq!(result, json!([]));
+}

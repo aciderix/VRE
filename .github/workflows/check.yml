@@ -42,6 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: cargo test --release --locked --lib face::tests
       - run: cargo test --release --locked --test artwork -- --ignored
 
   # Exports read by an implementation independent of VRE, and the MCP

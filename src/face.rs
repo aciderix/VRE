@@ -15,6 +15,7 @@ use std::f64::consts::{FRAC_PI_2, PI, TAU};
 use vre_core::views::{Role, View};
 use vre_core::{Control, Error, Result};
 
+pub mod compare;
 #[cfg(test)]
 mod tests;
 
@@ -82,7 +83,7 @@ impl Draw {
 }
 
 /// CIELAB under D65 from 8-bit sRGB.
-fn lab([r, g, b, _]: [u8; 4]) -> [f32; 3] {
+pub(crate) fn lab([r, g, b, _]: [u8; 4]) -> [f32; 3] {
     let lin = |c: u8| {
         let c = f32::from(c) / 255.;
         if c <= 0.04045 {
@@ -106,7 +107,7 @@ fn lab([r, g, b, _]: [u8; 4]) -> [f32; 3] {
     [116. * fy - 16., 500. * (fx - fy), 200. * (fy - fz)]
 }
 
-fn difference(a: [f32; 3], b: [f32; 3]) -> f64 {
+pub(crate) fn difference(a: [f32; 3], b: [f32; 3]) -> f64 {
     let d = |i: usize| f64::from(a[i] - b[i]);
     (d(0) * d(0) + d(1) * d(1) + d(2) * d(2)).sqrt()
 }
@@ -398,7 +399,10 @@ fn ransac(
         match Ellipse::from_points(&chosen) {
             Some(refined) if accept(&refined) => {
                 let next = assess(&refined, points, active);
-                if next.support * next.coverage < fitted.support * fitted.coverage {
+                // Dividing by perimeter favours a smaller radius even if the
+                // exact same pixels fit better after least squares.
+                let tighter = next.inliers == fitted.inliers && next.rms < fitted.rms;
+                if !tighter && next.support * next.coverage < fitted.support * fitted.coverage {
                     break;
                 }
                 e = refined;
@@ -815,15 +819,32 @@ fn spots(
         let peaks: Vec<(f64, f64)> = (0..k)
             .map(|i| {
                 let j0 = ((phase + i as f64 * step) / TAU * TURN as f64).round() as i64;
-                (-reach..=reach)
-                    .map(|dj| (j0 + dj).rem_euclid(TURN as i64) as usize)
-                    .map(|j| (j as f64 * 360. / TURN as f64, profile[j]))
-                    .fold((0., f64::MIN), |a, b| if b.1 > a.1 { b } else { a })
+                // A flat-topped stone used to be located at its leading
+                // edge. Average the plateau in unwrapped coordinates.
+                let at = |dj: i64| profile[(j0 + dj).rem_euclid(TURN as i64) as usize];
+                let high = (-reach..=reach).map(at).fold(0., f64::max);
+                let mut n = 0.;
+                let mut sum = 0.;
+                for dj in -reach..=reach {
+                    if at(dj) == high {
+                        n += 1.;
+                        sum += dj as f64;
+                    }
+                }
+                (
+                    ((j0 as f64 + sum / n) * 360. / TURN as f64).rem_euclid(360.),
+                    high,
+                )
             })
             .collect();
         let mut strengths: Vec<f64> = peaks.iter().map(|p| p.1).collect();
         strengths.sort_by(|a, b| b.total_cmp(a));
         let reference = strengths[k / 4];
+        // At least three distinct peaks must have support. With a zero
+        // baseline the relative threshold alone accepts every empty sector.
+        if reference <= 1e-6 || ratio < SIGNIFICANT || strengths[2] < 0.5 * reference {
+            continue;
+        }
         let seen: Vec<f64> = peaks
             .iter()
             .filter(|p| p.1 >= 0.5 * reference)
@@ -905,11 +926,8 @@ pub(crate) fn report(
     request: &Request,
     control: &Control,
 ) -> Result<(Value, Vec<u8>)> {
-    if view.role == Role::Holdout {
-        return Err(Error::precondition(
-            "holdout views stay for the final evaluation; measure a fit view",
-        )
-        .with_target(&view.id));
+    if view.role != Role::Fit {
+        return Err(Error::precondition("measure a construction view only").with_target(&view.id));
     }
     if !(2.0..=60.0).contains(&request.tolerance) {
         return Err(Error::range("tolerance must be 2..60").with_target("tolerance"));
@@ -1111,14 +1129,15 @@ pub(crate) fn report(
         repeats.extend(repeats_json(&bands, &name));
         ring_rows.extend(rings(&img, &plane, refined, &name, control)?);
         let offset = refined / plane.r0;
-        let height = (tilt >= 6f64.to_radians()).then(|| offset.dot(minor) / tilt.tan());
+        let height = (!targets.is_empty() && tilt >= 6f64.to_radians())
+            .then(|| offset.dot(minor) / tilt.tan());
         let image = plane.image(refined) + img.origin;
         centres.push(json!({"name": name, "given_px": request.centres_px[i],
             "refined_px": [round1(image.x), round1(image.y)],
             "offset_r0": {"along_tilt": round3(offset.dot(minor)), "across": round3(offset.dot(across))},
             "height_r0": height.map(round3),
             "orders_used": targets.iter().map(|t| t.2).collect::<Vec<_>>(),
-            "status": if targets.is_empty() {"not refined: no repeat around this point"} else {"refined to the most symmetric point; height inferred from parallax"}}));
+            "status": if targets.is_empty() {"not refined: no repeat around this point"} else if height.is_none() {"refined, tilt too small for height"} else {"refined to the most symmetric point, height inferred from parallax"}}));
         named.push((name, refined));
     }
 

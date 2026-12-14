@@ -21,7 +21,9 @@ The workspace tools need a workspace chosen by the host. Elsewhere they fail wit
 | `detect_views` | Proposes one window per object on a source, in reading order, each matched to the existing view it covers. | No |
 | `view_image` | Returns one view's crop as a PNG, reduced to `max_px` (64–2048, default 768), with landmarks marked and the transform to source pixels. | No |
 | `view_mask` | Measures one view's subject: a mask without backdrop or soft shadows, holes, outlines as polygons in source pixels, mirror axes and an overlay PNG. | No |
-| [`measure_face`](#measure-a-round-face) | Measures a round face from one point on a coloured ring: its plane, rings, rotational orders, refined centres with heights from parallax, and rings of spots, with a sheet. First version ([ADR 0028](decisions/0028-measured-detail-inventory.md)). | No |
+| [`measure_face`](#measure-a-round-face) | Measures a round face from one point on a coloured ring: its plane, rings, rotational orders, refined centres with heights from parallax, and rings of spots, with a sheet. | No |
+| [`compare_face`](metrology.md#compare_face) | Pair named rings, patterns and spot families across an original and its fixed render. | No |
+| [`inspect_details`](metrology.md#inspect_details) | Find local appearance and outline discrepancies, inspect the mesh under a probe and measure a part. | No |
 | [`view_features`](#measure-internal-features) | Locates strokes, ovals and regularly spaced edges in a view or region and overlays them on the source. | No |
 | `fit_cameras` | Fits parallel cameras and the subject's relative bounding box to views with yaw and pitch hypotheses, and optionally tests one cross-view point correspondence. | No |
 | [`refine_camera`](#refine-one-camera) | Tests orientation, framing and lens hypotheses for a view using several known or triangulated points. | No |
@@ -144,7 +146,7 @@ Inspect `warnings` for ambiguity, search limits, missing or regressing checks an
 
 ### Measure a round face
 
-`measure_face` measures a dial, bezel, rosette or wheel of one fit view. Agents use it to read counts, radii and spacing instead of estimating them by eye. It is the first tool of [ADR 0028](decisions/0028-measured-detail-inventory.md). It is a first version: the checks below are its only tests so far. Holdout views are refused. Nothing is stored.
+`measure_face` measures a dial, bezel, rosette or wheel of one fit view. Agents use it to read counts, radii and spacing instead of estimating them by eye. It is the first tool of [ADR 0028](decisions/0028-measured-detail-inventory.md). See the [known-shape controls and paired replay](metrology.md). Holdout views are refused. Nothing is stored.
 
 | Field | Unit, range | Default | Meaning |
 |---|---|---|---|
@@ -160,16 +162,16 @@ The tool fits the boundary ellipses of the seed's colour region by RANSAC, score
 - `plane`: the centre, R0 in pixels, the tilt and the minor axis's direction. Each fitted edge reports RMS, coverage and support. `tilt_spread_deg` is the difference between two edges' tilts. Above 3° the better edge alone sets the plane.
 - `rings`: radial edge peaks around the face's centre and around each refined centre, visible on at least a third of the turn.
 - `repeats`: the rotational order of each annulus 0.06 R0 wide, from its angular power spectrum. Neighbouring annuli with the same order are merged. `strongest_order` differs from `order` when a harmonic of narrow shapes was strongest.
-- `centres`: each given point moved to where the face is most symmetric in its repeating annuli. `offset_r0` splits the move along the tilt and across it. `height_r0` is the offset along the tilt divided by tan(tilt), under a parallel camera. Its sign is the same for every element on one side of the face.
-- `spots`: for every centre, the order of a ring of spots of the spot's colour at its radius. Each ring lists the angles seen and the positions the spacing predicts but the image does not show. Rings that are strong, regular and complete come first.
+- `centres`: each given point moved to where the face is most symmetric in its repeating annuli. `offset_r0` splits the move along the tilt and across it. `height_r0` is the offset along the tilt divided by tan(tilt), under a parallel camera. It is null below 6° tilt or without refinement. Its sign is ambiguous and a lateral offset can mimic relief.
+- `spots`: for supported centres, the order of a ring of spots of the spot's colour at its radius. Each ring lists the angles seen and the positions the spacing predicts but the image does not show. Rings that are strong, regular and complete come first.
 
 On the relic's original, with the seed on the enamel, the stone as centre and one cabochon as spot, the tilt is 26.3°. The two enamel edges differ by 4.8°. Around the refined stone the tool finds:
 
 - order 16 from 0.42 to 0.54 R0, the sunburst's spikes;
-- 8 cabochons at 0.295 R0, 7 seen and one predicted at 313°;
-- rings at 0.224 R0 (the stone) and from 0.283 to 0.349 R0 (the setting).
+- an order-eight colour pattern at 0.295 R0, 7 peaks seen and one predicted at 313°;
+- ring candidates at 0.224 R0 and from 0.283 to 0.349 R0. Their identities require review.
 
-On a render of the model under a known camera, the tilt is 27.1° against 27.4° expected. The model's sunburst was not found around its stone: the refined centre there needs checking. Errors use `precondition` with target `seed_px` or `spot_px` when a point gives no usable region, and `out_of_range` for points outside the window.
+The fixed [paired render](metrology.md) gives 28.0° against 27.4° expected. A separate centre on the model recovers the 16-fold repetition. Errors use `precondition` with target `seed_px` or `spot_px` when a point gives no usable region, and `out_of_range` for points outside the window.
 
 ### Reconstruct a visual hull
 

@@ -11,6 +11,7 @@ mod evaluate;
 pub(crate) use evaluate::digest;
 mod field;
 mod matching;
+pub mod microscope;
 pub use evaluate::{Evaluation, Pose, evaluate};
 mod propose;
 mod sheet;

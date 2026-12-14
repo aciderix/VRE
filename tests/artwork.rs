@@ -1540,3 +1540,68 @@ fn relative_depth_is_crop_bound_read_only_and_reversible_in_sign() {
     assert_eq!(call(req).err().unwrap().code, ErrorCode::Cancelled);
     assert_eq!(std::fs::read(project).unwrap(), before);
 }
+
+fn relic_measure(tool: &str, file: &str, part: Option<&str>) -> serde_json::Value {
+    let host = vre::tools::Host {
+        project: Path::new("examples/relic.json"),
+        actor: "test",
+        views: Some(Path::new("references/relic.views.json")),
+        export: None,
+        tasks: None,
+        control: vre_core::Control::new(),
+    };
+    let mut args: serde_json::Value = read_json(Path::new(file)).unwrap();
+    if let Some(id) = part {
+        args["part"] = id.into();
+        args.as_object_mut().unwrap().remove("region_px");
+    }
+    let out = vre::tools::call(&host, tool, args).unwrap();
+    assert!(out.images[0].starts_with(b"\x89PNG"));
+    assert!(out.data.to_string().len() < 16 * 1024);
+    out.data
+}
+
+#[test]
+#[ignore = "full resolution source and render, run in release"]
+fn relic_measures_paired_features_and_keeps_uncertainty() {
+    let report = relic_measure("compare_face", "examples/metrology/compare.json", None);
+    let records = &report["records"];
+    assert!((24.0..32.0).contains(&report["source_plane"]["tilt_deg"].as_f64().unwrap()));
+    assert!((report["render_plane"]["tilt_deg"].as_f64().unwrap() - 27.4).abs() < 1.);
+    for side in ["source", "render"] {
+        assert_eq!(records[0][side]["order"], 16);
+        assert_eq!(records[1][side]["order"], 8);
+    }
+    assert_eq!(records[1]["source"]["seen"], 7);
+    assert_eq!(
+        records[1]["source"]["missing_deg"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(records[1]["render"]["seen"], 8);
+    assert!(records[2]["delta"]["radius_r0"].as_f64().unwrap() > 0.06);
+    assert_eq!(report["plane_needs_review"]["source"], true);
+    assert_eq!(records[2]["polarity_reversed"], true);
+    assert_eq!(records[3]["status"], "ambiguous");
+    assert!(records[3]["delta"]["radius_r0"].is_null());
+}
+
+#[test]
+#[ignore = "full resolution mesh inspection, run in release"]
+fn relic_indexed_islands_are_separate_from_visible_repetitions() {
+    for (part, count) in [("lapis", 8), ("sunburst", 16), ("corona", 16)] {
+        let data = relic_measure(
+            "inspect_details",
+            "examples/metrology/relic.json",
+            Some(part),
+        );
+        let geometry = &data["model_part"];
+        assert_eq!(geometry["index_components"], count);
+        assert!(geometry["material"]["color"].is_array());
+        let probe = &data["rows"][0]["model_surface"];
+        assert_eq!(probe["part"], part);
+        assert!(probe["normal"].is_array() && probe["world_m"].is_array());
+    }
+}

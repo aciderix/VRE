@@ -1,0 +1,1360 @@
+{
+  "comparison": {
+    "camera": {
+      "exposure_ev": 0.0,
+      "ground_shadow": false,
+      "height": 1254,
+      "key_light": [
+        -0.49,
+        0.68,
+        0.59
+      ],
+      "mode": "beauty",
+      "pitch": -14.23,
+      "span": 0.31147364,
+      "target": [
+        0.005081601,
+        -0.015706893,
+        -0.0000037119025
+      ],
+      "transparent": false,
+      "width": 1254,
+      "yaw": -23.65,
+      "zoom": 1.055
+    },
+    "document_sha256": "861ca302594e3823a55df03f6a58ff51cff74ec623740a288772d9d7ffbadb7b",
+    "note": "Top source, bottom render. Deltas are render minus source. R0 and centre origins belong to each image. Periodicity does not count physical parts. Unpaired detections are inconclusive.",
+    "plane_needs_review": {
+      "render": false,
+      "source": true
+    },
+    "records": [
+      {
+        "candidates": [
+          1,
+          1
+        ],
+        "delta": {
+          "centre_px": [
+            -81.7,
+            45.0
+          ],
+          "order": 0.0,
+          "phase_deg": -7.9,
+          "radius_r0": null,
+          "seen": null
+        },
+        "link": {
+          "centres": [
+            1,
+            2
+          ],
+          "id": "rays",
+          "kind": "repeat",
+          "reference_r0": [
+            0.42,
+            0.48
+          ],
+          "render_r0": [
+            0.42,
+            0.48
+          ]
+        },
+        "polarity_reversed": false,
+        "render": {
+          "around": "centre 2",
+          "from_r0": 0.42,
+          "order": 16,
+          "phase_deg": 13.9,
+          "power_ratio": 26.6,
+          "runner_up": {
+            "order": 30,
+            "power_ratio": 6.5
+          },
+          "share": 0.197,
+          "strongest_order": 16,
+          "to_r0": 0.48
+        },
+        "source": {
+          "around": "centre 1",
+          "from_r0": 0.42,
+          "order": 16,
+          "phase_deg": 21.8,
+          "power_ratio": 20.2,
+          "runner_up": {
+            "order": 15,
+            "power_ratio": 14.3
+          },
+          "share": 0.118,
+          "strongest_order": 16,
+          "to_r0": 0.54
+        },
+        "status": "paired"
+      },
+      {
+        "candidates": [
+          1,
+          1
+        ],
+        "delta": {
+          "centre_px": [
+            -67.1,
+            40.9
+          ],
+          "order": 0.0,
+          "phase_deg": 4.4,
+          "radius_r0": 0.064,
+          "seen": 1.0
+        },
+        "link": {
+          "centres": [
+            1,
+            1
+          ],
+          "id": "satellites",
+          "kind": "spots",
+          "reference_r0": [
+            0.25,
+            0.41
+          ],
+          "render_r0": [
+            0.25,
+            0.41
+          ]
+        },
+        "polarity_reversed": false,
+        "render": {
+          "angles_deg": [
+            359.5,
+            47.0,
+            95.5,
+            140.0,
+            183.5,
+            230.0,
+            272.5,
+            315.0
+          ],
+          "around": "centre 1",
+          "includes_the_spot": true,
+          "missing_deg": [],
+          "order": 8,
+          "phase_deg": 2.7,
+          "power_ratio": 125.0,
+          "radius_r0": 0.359,
+          "seen": 8,
+          "spacing_rms_deg": 2.2,
+          "status": "observed",
+          "strongest_order": 8
+        },
+        "source": {
+          "angles_deg": [
+            52.5,
+            89.0,
+            130.0,
+            173.5,
+            222.5,
+            274.5,
+            353.5
+          ],
+          "around": "centre 1",
+          "includes_the_spot": true,
+          "missing_deg": [
+            313.3
+          ],
+          "order": 8,
+          "phase_deg": 43.3,
+          "power_ratio": 11.6,
+          "radius_r0": 0.295,
+          "seen": 7,
+          "spacing_rms_deg": 5.1,
+          "status": "observed; missing positions predicted by the spacing",
+          "strongest_order": 8
+        },
+        "status": "paired"
+      },
+      {
+        "candidates": [
+          1,
+          1
+        ],
+        "delta": {
+          "centre_px": [
+            -67.1,
+            40.9
+          ],
+          "order": null,
+          "phase_deg": null,
+          "radius_r0": 0.089,
+          "seen": null
+        },
+        "link": {
+          "centres": [
+            1,
+            1
+          ],
+          "id": "inner_edge",
+          "kind": "ring",
+          "reference_r0": [
+            0.2,
+            0.26
+          ],
+          "render_r0": [
+            0.28,
+            0.32
+          ]
+        },
+        "polarity_reversed": true,
+        "render": {
+          "around": "centre 1",
+          "brighter": "inside",
+          "radius_px": 88.2,
+          "radius_r0": 0.313,
+          "strength": 7.0
+        },
+        "source": {
+          "around": "centre 1",
+          "brighter": "outside",
+          "radius_px": 64.9,
+          "radius_r0": 0.224,
+          "strength": 7.1
+        },
+        "status": "paired"
+      },
+      {
+        "candidates": [
+          3,
+          4
+        ],
+        "delta": {
+          "centre_px": null,
+          "order": null,
+          "phase_deg": null,
+          "radius_r0": null,
+          "seen": null
+        },
+        "link": {
+          "centres": [
+            1,
+            1
+          ],
+          "id": "setting",
+          "kind": "ring",
+          "reference_r0": [
+            0.28,
+            0.36
+          ],
+          "render_r0": [
+            0.28,
+            0.36
+          ]
+        },
+        "polarity_reversed": false,
+        "render": null,
+        "source": null,
+        "status": "ambiguous"
+      }
+    ],
+    "render_centres": [
+      {
+        "given_px": [
+          657.0,
+          531.0
+        ],
+        "height_r0": 0.51,
+        "name": "centre 1",
+        "offset_r0": {
+          "across": 0.03,
+          "along_tilt": 0.271
+        },
+        "orders_used": [
+          15,
+          4,
+          4,
+          3,
+          5,
+          3
+        ],
+        "refined_px": [
+          657.5,
+          531.0
+        ],
+        "status": "refined to the most symmetric point, height inferred from parallax"
+      },
+      {
+        "given_px": [
+          645.0,
+          538.0
+        ],
+        "height_r0": 0.396,
+        "name": "centre 2",
+        "offset_r0": {
+          "across": 0.034,
+          "along_tilt": 0.21
+        },
+        "orders_used": [
+          16,
+          4,
+          4,
+          12,
+          4,
+          7,
+          4,
+          8,
+          5
+        ],
+        "refined_px": [
+          642.9,
+          535.1
+        ],
+        "status": "refined to the most symmetric point, height inferred from parallax"
+      }
+    ],
+    "render_plane": {
+      "centre_px": [
+        589.7,
+        536.1
+      ],
+      "edges": [
+        {
+          "axes_px": [
+            281.9,
+            248.5
+          ],
+          "centre_px": [
+            586.1,
+            534.3
+          ],
+          "coverage": 0.611,
+          "major_axis_deg": 79.1,
+          "rms_px": 0.534,
+          "support": 0.26
+        },
+        {
+          "axes_px": [
+            274.0,
+            244.7
+          ],
+          "centre_px": [
+            609.0,
+            545.8
+          ],
+          "coverage": 0.361,
+          "major_axis_deg": 76.0,
+          "rms_px": 0.665,
+          "support": 0.082
+        }
+      ],
+      "minor_axis_deg": 168.6,
+      "radius_px": 281.9,
+      "seed_lab": [
+        9.2,
+        0.0,
+        -5.9
+      ],
+      "status": "observed: the boundary of the seed's colour region",
+      "tilt_deg": 28.0,
+      "tilt_spread_deg": 1.5
+    },
+    "revision": 0,
+    "source": "original",
+    "source_centres": [
+      {
+        "given_px": [
+          723.0,
+          490.0
+        ],
+        "height_r0": 0.734,
+        "name": "centre 1",
+        "offset_r0": {
+          "across": 0.058,
+          "along_tilt": 0.362
+        },
+        "orders_used": [
+          16,
+          3,
+          7,
+          8,
+          7,
+          3,
+          5
+        ],
+        "refined_px": [
+          724.6,
+          490.1
+        ],
+        "status": "refined to the most symmetric point, height inferred from parallax"
+      }
+    ],
+    "source_plane": {
+      "centre_px": [
+        633.6,
+        518.9
+      ],
+      "edges": [
+        {
+          "axes_px": [
+            289.5,
+            259.6
+          ],
+          "centre_px": [
+            633.6,
+            518.9
+          ],
+          "coverage": 0.444,
+          "major_axis_deg": 62.4,
+          "rms_px": 0.691,
+          "support": 0.115
+        },
+        {
+          "axes_px": [
+            299.3,
+            256.4
+          ],
+          "centre_px": [
+            634.2,
+            539.5
+          ],
+          "coverage": 0.347,
+          "major_axis_deg": 63.7,
+          "rms_px": 0.587,
+          "support": 0.104
+        }
+      ],
+      "minor_axis_deg": 152.4,
+      "radius_px": 289.5,
+      "seed_lab": [
+        32.2,
+        -8.6,
+        -12.4
+      ],
+      "status": "observed: the boundary of the seed's colour region",
+      "tilt_deg": 26.3,
+      "tilt_spread_deg": 4.8
+    },
+    "source_sha256": "f0bef8e33ba0fdce060384c6fb56c18032270d9cb941c678afb5b4cb07fe9355",
+    "view": "oblique",
+    "window_px": [
+      0,
+      0,
+      1254,
+      1254
+    ],
+    "workspace_sha256": "c5865239c7ef6608dc8b987cfdb9bea60302749662e88d863e9ecf311281c70e"
+  },
+  "microscope": {
+    "camera": {
+      "exposure_ev": 0.0,
+      "ground_shadow": false,
+      "height": 1254,
+      "key_light": [
+        -0.49,
+        0.68,
+        0.59
+      ],
+      "mode": "beauty",
+      "pitch": -14.23,
+      "span": 0.31147364,
+      "target": [
+        0.005081601,
+        -0.015706893,
+        -0.0000037119025
+      ],
+      "transparent": false,
+      "width": 1254,
+      "yaw": -23.65,
+      "zoom": 1.055
+    },
+    "document_sha256": "861ca302594e3823a55df03f6a58ff51cff74ec623740a288772d9d7ffbadb7b",
+    "model_part": null,
+    "next_offset": 6,
+    "note": "Source pixels. Left reference, centre model, right magenta contrast error, green colour error, cyan missing, orange extra. Surface probes and metric values belong to the model only. Appearance includes lighting.",
+    "offset": 0,
+    "rank": "texture",
+    "region_px": [
+      536,
+      330,
+      891,
+      654
+    ],
+    "revision": 0,
+    "rows": [
+      {
+        "bounds_px": [
+          824,
+          426,
+          891,
+          522
+        ],
+        "dominant": {
+          "part": "chapter",
+          "pixels": 3675
+        },
+        "model_surface": {
+          "depth_m": -0.028005326,
+          "normal": [
+            -0.010383966,
+            -0.0039637755,
+            0.99993825
+          ],
+          "part": "chapter",
+          "world_m": [
+            0.0679105,
+            0.02438197,
+            0.007068547
+          ]
+        },
+        "probe_px": [
+          883,
+          481
+        ],
+        "score": 24.285065,
+        "stats": {
+          "contrast_1px": {
+            "mae": 10.821394,
+            "pairs": 12768,
+            "render": 6.125081,
+            "source": 10.386522
+          },
+          "contrast_4px": {
+            "mae": 24.285065,
+            "pairs": 12480,
+            "render": 16.041895,
+            "source": 26.310778
+          },
+          "extra_px": 0,
+          "mean_de76": 46.200638,
+          "mean_lab": [
+            [
+              39.73034,
+              6.111852,
+              17.362494
+            ],
+            [
+              22.182198,
+              4.541734,
+              4.302507
+            ]
+          ],
+          "missing_px": 0,
+          "shared_px": 6432,
+          "source_detail": 10.386522
+        }
+      },
+      {
+        "bounds_px": [
+          632,
+          330,
+          728,
+          426
+        ],
+        "dominant": {
+          "part": "lace",
+          "pixels": 1114
+        },
+        "model_surface": {
+          "depth_m": 0.0015660503,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "part": "inlay",
+          "world_m": [
+            0.0049060835,
+            0.035826206,
+            0.015949998
+          ]
+        },
+        "probe_px": [
+          653,
+          399
+        ],
+        "score": 24.174685,
+        "stats": {
+          "contrast_1px": {
+            "mae": 13.257997,
+            "pairs": 17761,
+            "render": 7.6656966,
+            "source": 13.228734
+          },
+          "contrast_4px": {
+            "mae": 24.174685,
+            "pairs": 17521,
+            "render": 21.545258,
+            "source": 27.937733
+          },
+          "extra_px": 0,
+          "mean_de76": 43.735435,
+          "mean_lab": [
+            [
+              48.426373,
+              6.7251263,
+              23.106804
+            ],
+            [
+              33.868183,
+              8.415113,
+              18.420712
+            ]
+          ],
+          "missing_px": 288,
+          "shared_px": 8928,
+          "source_detail": 13.097325
+        }
+      },
+      {
+        "bounds_px": [
+          728,
+          330,
+          824,
+          426
+        ],
+        "dominant": {
+          "part": "return_arch",
+          "pixels": 1957
+        },
+        "model_surface": {
+          "depth_m": -0.024957735,
+          "normal": [
+            -0.006683503,
+            -0.008880821,
+            0.9999383
+          ],
+          "part": "chapter",
+          "world_m": [
+            0.040684767,
+            0.054897774,
+            0.00702617
+          ]
+        },
+        "probe_px": [
+          777,
+          344
+        ],
+        "score": 22.361752,
+        "stats": {
+          "contrast_1px": {
+            "mae": 11.248859,
+            "pairs": 18274,
+            "render": 7.5377316,
+            "source": 10.660274
+          },
+          "contrast_4px": {
+            "mae": 22.361752,
+            "pairs": 18219,
+            "render": 20.396753,
+            "source": 25.129976
+          },
+          "extra_px": 0,
+          "mean_de76": 41.10324,
+          "mean_lab": [
+            [
+              43.858334,
+              8.958905,
+              23.462698
+            ],
+            [
+              37.382412,
+              8.4896965,
+              19.665617
+            ]
+          ],
+          "missing_px": 68,
+          "shared_px": 9148,
+          "source_detail": 10.649556
+        }
+      },
+      {
+        "bounds_px": [
+          824,
+          522,
+          891,
+          618
+        ],
+        "dominant": {
+          "part": "inlay",
+          "pixels": 1525
+        },
+        "model_surface": {
+          "depth_m": -0.010757703,
+          "normal": [
+            -0.0,
+            0.0,
+            1.0
+          ],
+          "part": "inlay",
+          "world_m": [
+            0.06324999,
+            -0.0063302573,
+            0.015950002
+          ]
+        },
+        "probe_px": [
+          880,
+          597
+        ],
+        "score": 22.287664,
+        "stats": {
+          "contrast_1px": {
+            "mae": 10.113847,
+            "pairs": 12768,
+            "render": 6.864801,
+            "source": 8.707732
+          },
+          "contrast_4px": {
+            "mae": 22.287664,
+            "pairs": 12480,
+            "render": 20.194807,
+            "source": 21.024734
+          },
+          "extra_px": 0,
+          "mean_de76": 37.924335,
+          "mean_lab": [
+            [
+              33.056442,
+              7.7866826,
+              17.101124
+            ],
+            [
+              26.083296,
+              4.7054076,
+              9.384249
+            ]
+          ],
+          "missing_px": 0,
+          "shared_px": 6432,
+          "source_detail": 8.707732
+        }
+      },
+      {
+        "bounds_px": [
+          536,
+          330,
+          632,
+          426
+        ],
+        "dominant": {
+          "part": "diagonals",
+          "pixels": 1412
+        },
+        "model_surface": {
+          "depth_m": 0.015405749,
+          "normal": [
+            -0.088760376,
+            0.010422776,
+            0.99599844
+          ],
+          "part": "diagonals",
+          "world_m": [
+            -0.024818236,
+            0.040639807,
+            0.019852376
+          ]
+        },
+        "probe_px": [
+          544,
+          363
+        ],
+        "score": 22.02849,
+        "stats": {
+          "contrast_1px": {
+            "mae": 11.564339,
+            "pairs": 17665,
+            "render": 6.8580146,
+            "source": 10.811167
+          },
+          "contrast_4px": {
+            "mae": 22.02849,
+            "pairs": 17398,
+            "render": 19.40839,
+            "source": 21.993713
+          },
+          "extra_px": 0,
+          "mean_de76": 36.852962,
+          "mean_lab": [
+            [
+              34.386684,
+              9.07466,
+              20.578129
+            ],
+            [
+              32.880592,
+              11.535954,
+              22.52772
+            ]
+          ],
+          "missing_px": 312,
+          "shared_px": 8904,
+          "source_detail": 10.804826
+        }
+      },
+      {
+        "bounds_px": [
+          728,
+          522,
+          824,
+          618
+        ],
+        "dominant": {
+          "part": "inlay",
+          "pixels": 1547
+        },
+        "model_surface": {
+          "depth_m": -0.0027610338,
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "part": "inlay",
+          "world_m": [
+            0.037290804,
+            0.0022017583,
+            0.015949998
+          ]
+        },
+        "probe_px": [
+          779,
+          551
+        ],
+        "score": 21.336521,
+        "stats": {
+          "contrast_1px": {
+            "mae": 11.179645,
+            "pairs": 18068,
+            "render": 6.469838,
+            "source": 11.248978
+          },
+          "contrast_4px": {
+            "mae": 21.336521,
+            "pairs": 17959,
+            "render": 17.96938,
+            "source": 23.967672
+          },
+          "extra_px": 0,
+          "mean_de76": 39.38759,
+          "mean_lab": [
+            [
+              42.232655,
+              0.9837152,
+              19.049566
+            ],
+            [
+              27.922272,
+              6.9937477,
+              12.26517
+            ]
+          ],
+          "missing_px": 152,
+          "shared_px": 9064,
+          "source_detail": 11.200533
+        }
+      }
+    ],
+    "source": "original",
+    "source_sha256": "f0bef8e33ba0fdce060384c6fb56c18032270d9cb941c678afb5b4cb07fe9355",
+    "summary": {
+      "contrast_1px": {
+        "mae": 10.731146,
+        "pairs": 220836,
+        "render": 6.1680093,
+        "source": 10.339892
+      },
+      "contrast_4px": {
+        "mae": 21.0701,
+        "pairs": 217665,
+        "render": 16.970942,
+        "source": 22.354128
+      },
+      "extra_px": 0,
+      "mean_de76": 42.995426,
+      "mean_lab": [
+        [
+          39.26092,
+          4.3909454,
+          17.646755
+        ],
+        [
+          35.948875,
+          3.192491,
+          13.254716
+        ]
+      ],
+      "missing_px": 3118,
+      "shared_px": 111019,
+      "source_detail": 10.316157
+    },
+    "tile_px": 96,
+    "tiles": 16,
+    "view": "oblique",
+    "workspace_sha256": "c5865239c7ef6608dc8b987cfdb9bea60302749662e88d863e9ecf311281c70e"
+  },
+  "mesh_checks": [
+    {
+      "model_part": {
+        "bounds_m": [
+          [
+            -0.0253,
+            -0.0253,
+            0.02651
+          ],
+          [
+            0.0253,
+            0.0253,
+            0.030310001
+          ]
+        ],
+        "centres_truncated": false,
+        "index_components": 8,
+        "material": {
+          "color": [
+            0.018,
+            0.695,
+            0.73
+          ],
+          "metallic": 0.08,
+          "roughness": 0.1,
+          "transmission": 0.64
+        },
+        "note": "Whole model part, including occluded triangles. Indexed islands can include seams. Signed volume sums oriented shells and does not resolve overlaps.",
+        "part": "lapis",
+        "projected_box_centres_px": [
+          [
+            655.6419,
+            435.24774
+          ],
+          [
+            590.3019,
+            456.85358
+          ],
+          [
+            563.2372,
+            523.0822
+          ],
+          [
+            590.30194,
+            595.1379
+          ],
+          [
+            655.6419,
+            630.81134
+          ],
+          [
+            720.9819,
+            609.2055
+          ],
+          [
+            748.0466,
+            542.97687
+          ],
+          [
+            720.9818,
+            470.92114
+          ]
+        ],
+        "signed_volume_m3": 1.08712634E-7,
+        "size_m": [
+          0.0506,
+          0.0506,
+          0.003800001
+        ],
+        "topology": {
+          "area_m2": 0.00023158635,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "winding_conflicts": 0
+        }
+      },
+      "summary": {
+        "contrast_1px": {
+          "mae": 10.377738,
+          "pairs": 1538,
+          "render": 8.279762,
+          "source": 10.091059
+        },
+        "contrast_4px": {
+          "mae": 21.15443,
+          "pairs": 977,
+          "render": 20.167946,
+          "source": 24.187443
+        },
+        "extra_px": 0,
+        "mean_de76": 50.69087,
+        "mean_lab": [
+          [
+            36.24571,
+            1.8200496,
+            14.007073
+          ],
+          [
+            45.163227,
+            -21.079226,
+            -9.88407
+          ]
+        ],
+        "missing_px": 0,
+        "shared_px": 868,
+        "source_detail": 10.091059
+      }
+    },
+    {
+      "model_part": {
+        "bounds_m": [
+          [
+            -0.021,
+            -0.021,
+            0.014699998
+          ],
+          [
+            0.021,
+            0.021,
+            0.0407
+          ]
+        ],
+        "centres_truncated": false,
+        "index_components": 1,
+        "material": {
+          "color": [
+            0.018,
+            0.695,
+            0.73
+          ],
+          "metallic": 0.08,
+          "roughness": 0.1,
+          "transmission": 0.64
+        },
+        "note": "Whole model part, including occluded triangles. Indexed islands can include seams. Signed volume sums oriented shells and does not resolve overlaps.",
+        "part": "star",
+        "projected_box_centres_px": [
+          [
+            654.4321,
+            533.70856
+          ]
+        ],
+        "signed_volume_m3": 0.000018295226,
+        "size_m": [
+          0.042,
+          0.042,
+          0.026
+        ],
+        "topology": {
+          "area_m2": 0.003755111,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "winding_conflicts": 0
+        }
+      },
+      "summary": {
+        "contrast_1px": {
+          "mae": 9.368726,
+          "pairs": 42689,
+          "render": 1.3923075,
+          "source": 9.783729
+        },
+        "contrast_4px": {
+          "mae": 18.409107,
+          "pairs": 41488,
+          "render": 4.0141406,
+          "source": 20.189566
+        },
+        "extra_px": 0,
+        "mean_de76": 51.971363,
+        "mean_lab": [
+          [
+            38.71608,
+            -1.4430828,
+            14.647434
+          ],
+          [
+            48.162453,
+            -21.959908,
+            -11.016249
+          ]
+        ],
+        "missing_px": 0,
+        "shared_px": 21552,
+        "source_detail": 9.783729
+      }
+    },
+    {
+      "model_part": {
+        "bounds_m": [
+          [
+            -0.035308268,
+            -0.035308268,
+            0.015549999
+          ],
+          [
+            0.03530827,
+            0.035308268,
+            0.028050002
+          ]
+        ],
+        "centres_truncated": false,
+        "index_components": 16,
+        "material": {
+          "color": [
+            0.92,
+            0.63,
+            0.3
+          ],
+          "grain": 0.22,
+          "metallic": 0.85,
+          "roughness": 0.24,
+          "smooth": true
+        },
+        "note": "Whole model part, including occluded triangles. Indexed islands can include seams. Signed volume sums oriented shells and does not resolve overlaps.",
+        "part": "sunburst",
+        "projected_box_centres_px": [
+          [
+            624.6443,
+            430.21936
+          ],
+          [
+            587.0978,
+            442.4684
+          ],
+          [
+            558.65137,
+            469.50787
+          ],
+          [
+            543.25635,
+            507.58197
+          ],
+          [
+            543.25635,
+            549.349
+          ],
+          [
+            558.6514,
+            590.7377
+          ],
+          [
+            587.0978,
+            623.90155
+          ],
+          [
+            624.6443,
+            644.2344
+          ],
+          [
+            664.1145,
+            648.48334
+          ],
+          [
+            701.661,
+            636.23425
+          ],
+          [
+            730.10736,
+            609.19476
+          ],
+          [
+            745.50244,
+            571.12067
+          ],
+          [
+            745.50244,
+            529.35364
+          ],
+          [
+            730.10736,
+            487.965
+          ],
+          [
+            701.66095,
+            454.80106
+          ],
+          [
+            664.11444,
+            434.46832
+          ]
+        ],
+        "signed_volume_m3": 0.000006206666,
+        "size_m": [
+          0.07061654,
+          0.070616536,
+          0.012500003
+        ],
+        "topology": {
+          "area_m2": 0.0052130558,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "winding_conflicts": 0
+        }
+      },
+      "summary": {
+        "contrast_1px": {
+          "mae": 9.17942,
+          "pairs": 23560,
+          "render": 3.806737,
+          "source": 9.392551
+        },
+        "contrast_4px": {
+          "mae": 18.562899,
+          "pairs": 20078,
+          "render": 9.8582325,
+          "source": 19.406397
+        },
+        "extra_px": 0,
+        "mean_de76": 42.215614,
+        "mean_lab": [
+          [
+            33.539562,
+            4.714851,
+            14.927242
+          ],
+          [
+            47.333763,
+            12.518072,
+            34.67876
+          ]
+        ],
+        "missing_px": 0,
+        "shared_px": 12408,
+        "source_detail": 9.392551
+      }
+    },
+    {
+      "model_part": {
+        "bounds_m": [
+          [
+            -0.031999998,
+            -0.032,
+            0.0165
+          ],
+          [
+            0.031999998,
+            0.032,
+            0.024800003
+          ]
+        ],
+        "centres_truncated": false,
+        "index_components": 16,
+        "material": {
+          "color": [
+            0.84,
+            0.48,
+            0.175
+          ],
+          "grain": 0.395,
+          "metallic": 0.85,
+          "roughness": 0.29,
+          "smooth": true
+        },
+        "note": "Whole model part, including occluded triangles. Indexed islands can include seams. Signed volume sums oriented shells and does not resolve overlaps.",
+        "part": "corona",
+        "projected_box_centres_px": [
+          [
+            642.4199,
+            435.46442
+          ],
+          [
+            605.197,
+            439.44904
+          ],
+          [
+            572.26544,
+            458.66223
+          ],
+          [
+            550.75867,
+            491.19498
+          ],
+          [
+            543.2065,
+            529.77094
+          ],
+          [
+            550.75867,
+            569.97284
+          ],
+          [
+            572.26544,
+            607.1359
+          ],
+          [
+            605.1971,
+            633.43933
+          ],
+          [
+            642.4199,
+            645.438
+          ],
+          [
+            679.6428,
+            641.4533
+          ],
+          [
+            712.57446,
+            622.2401
+          ],
+          [
+            734.08124,
+            589.7074
+          ],
+          [
+            741.63336,
+            551.1315
+          ],
+          [
+            734.0812,
+            510.92953
+          ],
+          [
+            712.5744,
+            473.76642
+          ],
+          [
+            679.6428,
+            447.46307
+          ]
+        ],
+        "signed_volume_m3": 0.0000026471475,
+        "size_m": [
+          0.063999996,
+          0.064,
+          0.008300003
+        ],
+        "topology": {
+          "area_m2": 0.0028539263,
+          "boundary_edges": 0,
+          "non_manifold_edges": 0,
+          "winding_conflicts": 0
+        }
+      },
+      "summary": {
+        "contrast_1px": {
+          "mae": 10.121147,
+          "pairs": 5842,
+          "render": 6.270763,
+          "source": 10.589999
+        },
+        "contrast_4px": {
+          "mae": 19.510063,
+          "pairs": 4164,
+          "render": 17.142023,
+          "source": 22.78592
+        },
+        "extra_px": 0,
+        "mean_de76": 36.997654,
+        "mean_lab": [
+          [
+            39.22719,
+            5.09827,
+            19.079714
+          ],
+          [
+            30.785137,
+            17.818264,
+            23.76108
+          ]
+        ],
+        "missing_px": 0,
+        "shared_px": 3234,
+        "source_detail": 10.589999
+      }
+    }
+  ]
+}

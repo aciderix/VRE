@@ -117,47 +117,85 @@ pub fn diff(before: &Scene, after: &Scene) -> Value {
 }
 
 pub fn schemas() -> Value {
-    json!({
-        "delivery":schemars::schema_for!(delivery::Request),
-        "requirements":schemars::schema_for!(vre_core::Requirements),
-        "vcl":schemars::schema_for!(vre_core::Document),
-        "shape":schemars::schema_for!(vre_core::geometry::Shape),
-        "repeat":schemars::schema_for!(vre_core::Repeat),
-        "relation":schemars::schema_for!(vre_core::Relation),
-        "mirror":schemars::schema_for!(vre_core::Mirror),
-        "edit":schemars::schema_for!(Edit),
-        "camera":schemars::schema_for!(render::Camera),
-        "clearance":schemars::schema_for!(clearance::Clearance),
-        "assembly":schemars::schema_for!(assembly::Request),
-        "settle":schemars::schema_for!(settle::Settle),
-        "workspace":schemars::schema_for!(vre_core::views::Workspace),
-        "views_edit":schemars::schema_for!(views::Edit),
-        "detect_views":schemars::schema_for!(views::Detect),
-        "view_features":schemars::schema_for!(features::Request),
-        "view_mask":schemars::schema_for!(views::MaskRequest),
-        "measure_face":schemars::schema_for!(face::Request),
-        "visual_hull":schemars::schema_for!(hull::Request),
-        "evaluate_views":schemars::schema_for!(likeness::Evaluation),
-        "compare_depth":schemars::schema_for!(likeness::depth::Request),
-        "compare_views":schemars::schema_for!(likeness::Request),
-        "refine_camera":schemars::schema_for!(cameras::refine::Request),
-        "fit_cameras":schemars::schema_for!(cameras::Fit),
-        "assessment":schemars::schema_for!(assessment::Assessment),
-        "review":schemars::schema_for!(assessment::Record),
-        "repair":schemars::schema_for!(repair::Repair),
-        "checkpoint_decision":schemars::schema_for!(checkpoint::Decision),
-        "registration":schemars::schema_for!(reference::Registration),
-        "comparison":schemars::schema_for!(reference::Review),
-        "inlay":schemars::schema_for!(annotation::Inlay),
-        "aging":schemars::schema_for!(aging::Aging),
-        "search":schemars::schema_for!(review::Search),
-        "goal":schemars::schema_for!(fit::Goal),
-        "fit_ovals":schemars::schema_for!(fit::views::ovals::Request),
-        "fit_views":schemars::schema_for!(fit::views::Request),
-        "card":schemars::schema_for!(library::Card),
-        "capture":schemars::schema_for!(reconstruction::Capture),
-        "editability":schemars::schema_for!(editability::Query),
-        "affects":schemars::schema_for!(tools::query::AffectsQuery),
-        "error":schemars::schema_for!(vre_core::Error)
-    })
+    let schemas = [
+        ("delivery", schemars::schema_for!(delivery::Request)),
+        (
+            "requirements",
+            schemars::schema_for!(vre_core::Requirements),
+        ),
+        ("vcl", schemars::schema_for!(vre_core::Document)),
+        ("shape", schemars::schema_for!(vre_core::geometry::Shape)),
+        ("repeat", schemars::schema_for!(vre_core::Repeat)),
+        ("relation", schemars::schema_for!(vre_core::Relation)),
+        ("mirror", schemars::schema_for!(vre_core::Mirror)),
+        ("edit", schemars::schema_for!(Edit)),
+        ("camera", schemars::schema_for!(render::Camera)),
+        ("clearance", schemars::schema_for!(clearance::Clearance)),
+        ("assembly", schemars::schema_for!(assembly::Request)),
+        ("settle", schemars::schema_for!(settle::Settle)),
+        (
+            "workspace",
+            schemars::schema_for!(vre_core::views::Workspace),
+        ),
+        ("views_edit", schemars::schema_for!(views::Edit)),
+        ("detect_views", schemars::schema_for!(views::Detect)),
+        ("view_features", schemars::schema_for!(features::Request)),
+        ("view_mask", schemars::schema_for!(views::MaskRequest)),
+        (
+            "compare_face",
+            schemars::schema_for!(face::compare::FaceComparison),
+        ),
+        ("measure_face", schemars::schema_for!(face::Request)),
+        ("visual_hull", schemars::schema_for!(hull::Request)),
+        (
+            "evaluate_views",
+            schemars::schema_for!(likeness::Evaluation),
+        ),
+        (
+            "inspect_details",
+            schemars::schema_for!(likeness::microscope::Request),
+        ),
+        (
+            "compare_depth",
+            schemars::schema_for!(likeness::depth::Request),
+        ),
+        ("compare_views", schemars::schema_for!(likeness::Request)),
+        (
+            "refine_camera",
+            schemars::schema_for!(cameras::refine::Request),
+        ),
+        ("fit_cameras", schemars::schema_for!(cameras::Fit)),
+        ("assessment", schemars::schema_for!(assessment::Assessment)),
+        ("review", schemars::schema_for!(assessment::Record)),
+        ("repair", schemars::schema_for!(repair::Repair)),
+        (
+            "checkpoint_decision",
+            schemars::schema_for!(checkpoint::Decision),
+        ),
+        (
+            "registration",
+            schemars::schema_for!(reference::Registration),
+        ),
+        ("comparison", schemars::schema_for!(reference::Review)),
+        ("inlay", schemars::schema_for!(annotation::Inlay)),
+        ("aging", schemars::schema_for!(aging::Aging)),
+        ("search", schemars::schema_for!(review::Search)),
+        ("goal", schemars::schema_for!(fit::Goal)),
+        (
+            "fit_ovals",
+            schemars::schema_for!(fit::views::ovals::Request),
+        ),
+        ("fit_views", schemars::schema_for!(fit::views::Request)),
+        ("card", schemars::schema_for!(library::Card)),
+        ("capture", schemars::schema_for!(reconstruction::Capture)),
+        ("editability", schemars::schema_for!(editability::Query)),
+        ("affects", schemars::schema_for!(tools::query::AffectsQuery)),
+        ("error", schemars::schema_for!(vre_core::Error)),
+    ];
+    Value::Object(
+        schemas
+            .into_iter()
+            .map(|(key, schema)| (key.to_owned(), schema.to_value()))
+            .collect(),
+    )
 }

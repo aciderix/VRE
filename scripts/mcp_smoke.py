@@ -55,7 +55,7 @@ async def exercise(session, export):
             check(result.isError and expect_error in block.text, f"{name}: {block.text}")
             return
         check(not result.isError, f"{name}: {block.text}")
-        if name in {"render", "view_features", "compare_views", "evaluate_views", "compare_depth"} or (name == "delivery" and "proof_camera" in args):
+        if name in {"render", "view_features", "compare_views", "evaluate_views", "compare_depth", "compare_face", "inspect_details", "measure_face"} or (name == "delivery" and "proof_camera" in args):
             image = result.content[1]
             check(isinstance(image, ImageContent) and image.mimeType == "image/png", "missing PNG")
             data = base64.b64decode(image.data, validate=True)
@@ -123,6 +123,10 @@ async def exercise(session, export):
     check("compare_depth" in schemas and hints["compare_depth"].readOnlyHint, "missing depth contract")
     sheet = json.loads((ROOT / "references/cube/views.json").read_text(encoding="utf-8"))
     camera = next(row["render_camera"] for row in likeness["views"] if row["id"] == "front")
+    for name in ("measure_face", "compare_face", "inspect_details"):
+        check(name in schemas and hints[name].readOnlyHint, f"missing {name} contract")
+    scan = await call("inspect_details", {"view": "front", "camera": camera, "limit": 1})
+    check(scan["summary"]["shared_px"] and len(scan["rows"]) == 1, "missing detail measurements")
     ramp = bytes(y * 255 // camera["height"] for y in range(camera["height"]) for _ in range(camera["width"]))
     result = await call("compare_depth", {
         "view": "front", "window_px": next(v["window_px"] for v in sheet["views"] if v["id"] == "front"),

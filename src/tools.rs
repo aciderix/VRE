@@ -301,12 +301,24 @@ fn compact(mut schema: Value, tool: &str) -> Value {
             )],
         );
     }
-    if matches!(tool, "compare_depth" | "fit_views") {
+    if matches!(
+        tool,
+        "compare_depth" | "fit_views" | "inspect_details" | "compare_face"
+    ) {
         point(
             &mut schema,
             &[(
                 "#/$defs/Camera",
                 "Fixed camera with target and span. See vre://schema/camera.",
+            )],
+        );
+    }
+    if tool == "compare_face" {
+        point(
+            &mut schema,
+            &[(
+                "#/$defs/Request",
+                "Use measure_face settings. See vre://schema/measure_face.",
             )],
         );
     }
@@ -645,6 +657,18 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "Fit one camera from model points or triangulated donors. Compare parallel and perspective, withholding check marks."
         ));
         list.push(tool!(
+            "compare_face",
+            crate::face::compare::FaceComparison,
+            READ,
+            "Pair named rings, patterns or spots in a fit view and a fixed render. Source seeds in source pixels, render seeds in crop pixels."
+        ));
+        list.push(tool!(
+            "inspect_details",
+            crate::likeness::microscope::Request,
+            READ,
+            "Scan a fit image against a fixed render. Rank tiles by texture, colour, outline or detail. Optional mesh measurements."
+        ));
+        list.push(tool!(
             "compare_depth",
             crate::likeness::depth::Request,
             READ,
@@ -956,6 +980,32 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                 }),
                 "fit" => crate::fit::solve(doc, &decode(args)?)?,
                 "fit_views" => crate::fit::views::solve(&project, &decode(args)?, &host.control)?,
+                "compare_face" => {
+                    let path = host.views.ok_or_else(|| {
+                        Error::precondition("start the host with --views FILE").with_target(name)
+                    })?;
+                    let (data, png) = crate::face::compare::compare(
+                        &project,
+                        path,
+                        &decode(args)?,
+                        &host.control,
+                    )?;
+                    images.push(png);
+                    data
+                }
+                "inspect_details" => {
+                    let path = host.views.ok_or_else(|| {
+                        Error::precondition("start the host with --views FILE").with_target(name)
+                    })?;
+                    let (data, png) = crate::likeness::microscope::compare(
+                        &project,
+                        path,
+                        &decode(args)?,
+                        &host.control,
+                    )?;
+                    images.push(png);
+                    data
+                }
                 "compare_depth" => {
                     let path = host.views.ok_or_else(|| {
                         Error::precondition("start the host with --views FILE").with_target(name)

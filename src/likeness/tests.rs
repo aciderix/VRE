@@ -552,3 +552,109 @@ fn features_pair_with_the_render_and_measure_a_moved_disc() {
         "{rim}"
     );
 }
+
+#[test]
+fn microscope_recovers_known_volume_and_localises_a_one_pixel_texture_change() {
+    let dir = std::env::temp_dir().join(format!("vre-detail-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("views.json");
+    let project = model(TRUE);
+    let camera = Camera {
+        width: SIZE,
+        height: SIZE,
+        target: Some([0.; 3]),
+        span: Some(1.2),
+        mode: Mode::Shaded,
+        ..Camera::default()
+    };
+    let frame = render(&project.scene().unwrap(), &camera).unwrap();
+    let mut ws = Workspace::new("gauge").unwrap();
+    let (left, top) = (13u32, 9u32);
+    let (width, height) = (SIZE + left, SIZE + top);
+    let mut sheet = vec![0; 4 * (width * height) as usize];
+    for y in 0..SIZE {
+        let start = 4 * ((top + y) * width + left) as usize;
+        sheet[start..start + 4 * SIZE as usize]
+            .copy_from_slice(&frame.rgba[(y * SIZE * 4) as usize..((y + 1) * SIZE * 4) as usize]);
+    }
+    let png = crate::views::encode(&sheet, width, height).unwrap();
+    let image = dir.join("source.png");
+    std::fs::write(&image, &png).unwrap();
+    ws.sources.push(serde_json::from_value(json!({"id":"source","file":"source.png","size_px":[width,height],"sha256":crate::reference::sha256(&png),"kind":"image"})).unwrap());
+    // Interior patch on the pale box. Use a fixed region well away from its silhouette.
+    ws.views.push(
+        serde_json::from_value(
+            json!({"id":"test","source":"source","role":"fit","window_px":[left,top,width,height],
+        "silhouette":{"outer":[[[45,70],[75,70],[75,100],[45,100]]]}}),
+        )
+        .unwrap(),
+    );
+    std::fs::write(&path, serde_json::to_vec(&ws).unwrap()).unwrap();
+    let settings = json!({"view":"test","part":"body","camera":camera,"region_px":[45,70,75,100],"tile_px":10,"limit":1});
+    let ctl = Control::new();
+    let call = |args: Value| {
+        microscope::compare(
+            &project,
+            &path,
+            &serde_json::from_value(args).unwrap(),
+            &ctl,
+        )
+    };
+    let (same, _) = call(settings.clone()).unwrap();
+    let body = &same["model_part"];
+    assert_eq!(body["index_components"], 1);
+    assert!((number(&body["signed_volume_m3"]).abs() - 0.24).abs() < 1e-6);
+    assert!((number(&body["topology"]["area_m2"]) - 2.36).abs() < 1e-6);
+    assert_eq!(same["summary"]["shared_px"], 900);
+    assert_eq!(same["summary"]["mean_de76"], 0.);
+    assert_eq!(same["summary"]["contrast_1px"]["mae"], 0.);
+    assert_eq!(same["summary"]["contrast_1px"]["pairs"], 1740);
+    assert_eq!(same["summary"]["contrast_4px"]["pairs"], 1560);
+    assert_eq!(same["tiles"], 9);
+    assert_eq!(same["next_offset"], 1);
+    let i = 4 * (85 * width + 60) as usize;
+    sheet[i..i + 3].copy_from_slice(&[255, 0, 0]);
+    let changed = crate::views::encode(&sheet, width, height).unwrap();
+    std::fs::write(&image, &changed).unwrap();
+    assert_eq!(
+        call(settings.clone()).unwrap_err().code,
+        ErrorCode::Integrity
+    );
+    ws.sources[0].sha256 = crate::reference::sha256(&changed);
+    std::fs::write(&path, serde_json::to_vec(&ws).unwrap()).unwrap();
+    let (data, preview) = call(settings.clone()).unwrap();
+    assert_eq!(data["rows"][0]["bounds_px"], json!([55, 80, 65, 90]));
+    assert_eq!(data["rows"][0]["model_surface"]["part"], "body");
+    assert!(number(&data["rows"][0]["score"]) > 0.);
+    assert!(preview.starts_with(b"\x89PNG"));
+    assert_eq!(same["model_part"], data["model_part"]);
+    let mut args = settings.clone();
+    args["tile_px"] = json!(30);
+    args["rank"] = json!("colour");
+    let alt = call(args).unwrap().0;
+    assert!(
+        (number(&alt["summary"]["contrast_1px"]["mae"])
+            - number(&data["summary"]["contrast_1px"]["mae"]))
+        .abs()
+            < 1e-9
+    );
+    for (field, val) in [
+        ("tile_px", json!(0)),
+        ("limit", json!(13)),
+        ("region_px", json!([0, 0, 200, 200])),
+        ("part", json!("absent")),
+    ] {
+        let mut bad = settings.clone();
+        bad[field] = val;
+        assert!(call(bad).is_err());
+    }
+    ws.views[0].role = Role::Holdout;
+    std::fs::write(&path, serde_json::to_vec(&ws).unwrap()).unwrap();
+    assert_eq!(
+        call(settings.clone()).unwrap_err().code,
+        ErrorCode::Precondition
+    );
+    ctl.cancel();
+    assert_eq!(call(settings).unwrap_err().code, ErrorCode::Cancelled);
+    std::fs::remove_dir_all(dir).unwrap();
+}
