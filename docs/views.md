@@ -26,6 +26,7 @@ The workspace tools need a workspace chosen by the host. Elsewhere they fail wit
 | [`refine_camera`](#refine-one-camera) | Tests orientation, framing and lens hypotheses for a view using several known or triangulated points. | No |
 | [`visual_hull`](#reconstruct-a-visual-hull) | Estimates a shared volume from approved fit silhouettes and proposes an inferred surface. | No |
 | [`compare_views`](#compare-the-project-with-its-views) | Renders the project in each approved view's own pixels and measures outline, interior edges and part placement and size, with a sheet. Needs the project too. | No |
+| [`evaluate_views`](#evaluate-frozen-holdouts) | Scores a frozen project on withheld views with fixed poses. Needs the project too. | No |
 | `views_edit` | Adds sources and puts or removes views at the workspace revision, all or none. | The workspace file |
 
 ### Detect the panels of a sheet
@@ -180,11 +181,12 @@ Use `compare_views` to measure how closely the project resembles its references,
 | `detail` | `summary`, `parts`, `full` | `summary` | Every view with its 3 worst runs and regions and the 12 first parts; a page of parts with their views; or everything. |
 | `offset`, `limit` | index, 1–200 | 0, 12 | Page controls for `parts`. Follow `next_offset` until null. |
 
-**Result.** `frame` gives the placement used and where it came from. `proportions` compares the model's sides in relative units with the fitted box: `ratio` above 1 means the model is too long on that axis, and `correct_by` is the factor that would match it. `score` averages the views: silhouette intersection over union, the outline's root mean square error in source pixels, and edge recall, precision and F-score. `inconsistent_views` lists the views the fitted box cannot explain.
+**Result.** `frame` gives a reusable placement and `frame_from` identifies its source. A preview defaults to the unedited project's bounds. Copy `frame` into subsequent calls across saved revisions to keep them comparable. A saved design also returns the two digests for [evaluation](#evaluate-frozen-holdouts). `proportions` compares the model's sides in relative units with the fitted box: `ratio` above 1 means the model is too long on that axis, and `correct_by` is the factor that would match it. `score` averages the views: silhouette intersection over union, the outline's root mean square error in source pixels, and edge recall, precision and F-score. `inconsistent_views` lists the views the fitted box cannot explain.
 
-Each entry of `views` gives the render size and scale and its camera in pixels per metre. Outside the summary it also gives `render_camera` and `window_px`. Pass that camera to `render` or `pick` to reproduce the compared frame, and add `window_px`'s left and top to a pixel to get source pixels. Then:
+Each entry of `views` gives the render size and scale and its camera in pixels per metre. Outside the summary it also gives `render_camera` and `window_px`. Pass that camera to `render` or `pick` to reproduce the compared frame, and divide a render coordinate by `render_scale` before adding the window origin to get source pixels.
 
 - `silhouette`: `iou`, `missing_px` (reference area the model leaves uncovered), `excess_px` (model area outside the outline), and the model's signed distance along the reference outline. A positive distance means the model reaches beyond the outline, a negative one that it falls short. `worst_runs` gives the stretches beyond `tolerance_px` with their ends, length, mean and extreme in source pixels. `part` names the part that covers the stretch, or the nearest part when the model falls short.
+- Outside the summary, `silhouette.symmetric_mean_px` averages both directed mean nearest distances between four-connected inner mask boundary pixel centres, including holes. `symmetric_percent_diagonal` divides by the reference mask bounding box diagonal and multiplies by 100. Both are null for an empty mask. `touches_border` flags a model reaching the crop boundary.
 - `edges`: edge points more than 1.5 pixels inside each outline, from the same detector as `view_features`. An edge agrees when an edge of the other image lies within `tolerance_px` with a direction within about 34°. `recall` is the share of reference edges that the model reproduces, `precision` the share of model edges the reference shows. `missing_regions` and `extra_regions` are tiles of about an eighth of the view, ranked by the edge points without a counterpart. Each has its `share` of the tile's edges and the part found there.
 
 `parts` ranks parts that two or more views confirm first, then the others, each by `impact_px2`: the shift times the edge length, which approximates the area that disagrees. A part's rendered edges belong to the nearer surface beside each edge. Their best shift within `search_px` is refined to a sixteenth of a pixel together with its size along each image axis, from 0.8 to 1.25. A view's result is reliable when the part shows at least 24 edge points, at least half of them then agree, no other shift 3 pixels away fits almost as well, and neither shift nor size reaches its limit. Reliable views combine by least squares into `move_m`, the world-axis move in metres that would bring the part onto the references, and `scale_by`, its size factor per world axis. An axis that no view constrains is null, and edges running along an image axis do not constrain it. `confirmed` means two or more views measure more image axes than the move has unknowns and still agree within `residual_px` of max(1.5, 2 × `tolerance_px`). `per_view` details each view's shift, size, agreement before and after and flags. `measured_parts`, `confirmed_parts` and `unreliable_parts` count the parts.
@@ -193,7 +195,7 @@ Each entry of `views` gives the render size and scale and its camera in pixels p
 
 A part's shift is `significant` when a reliable view fits it clearly better shifted than in place, by the same margin that flags an ambiguous optimum. Views confirm a move only if they still agree within a quarter of the move, or 0.75 px for small moves. `misplaced_parts` counts parts that are both confirmed and significant. They rank first.
 
-`proposal` turns misplaced parts into one revision-bound `edit` that moves them toward the references. It is null for a preview and while the mean outline error exceeds twice `tolerance_px` (at least 2 pixels): until then part shifts mostly repeat the global error, and `note` says what to correct first. A declared group moves as one when two or more of its misplaced parts, at least half of its measured parts, agree within the tolerance. Other misplaced parts move alone. Moves shorter than `tolerance_px` are not proposed, because the fitted cameras place outline parts within about a pixel. Each move in `moves` names its `node`, the measured `parts`, the world `move_m`, the `local_move_m` in its parent's axes, which its `put` adds to the node's position, and its `unobserved_axes`, left unchanged. `skipped` gives the reason for each confirmed part it cannot move: generated by a repeat or mirror, a position given by expressions, a node that also generates copies, or a declaration over 4 KiB. A proposal holds at most 8 moves, and 4 KiB of changes outside full detail. Its edit is checked against the project. Measure it with `preview` before applying it, and run `assembly` on the preview: a part moved alone can leave its neighbours.
+`proposal` turns misplaced parts into one revision-bound `edit` that moves them toward the references. It is null for a preview and while the mean outline error exceeds twice `tolerance_px` (at least 2 pixels): until then part shifts mostly repeat the global error, and `note` says what to correct first. A group move requires agreement within tolerance from every expanded mesh in the subtree, including a parent mesh, with at least two confirmed and significant parts. The largest agreeing set wins. For equal coverage, the deepest group wins. An unmeasured sibling blocks a group move. Eligible leaves can move alone. A compiled preview that changes anything outside the allowed set vetoes the edit. Moves shorter than `tolerance_px` are not proposed, because the fitted cameras place outline parts within about a pixel. Each move in `moves` names its `node`, the measured `parts`, the world `move_m`, the `local_move_m` in its parent's axes, which its `put` adds to the node's position, and its `unobserved_axes`, left unchanged. `skipped` gives the reason for each confirmed part it cannot move: generated by a repeat or mirror, a position given by expressions, a node that also generates copies, or a declaration over 4 KiB. A proposal holds at most 8 moves, and 4 KiB of changes outside full detail. Its edit is checked against the project. Measure it with `preview` before applying it, and run `assembly` on the preview: a part moved alone can leave its neighbours.
 
 The PNG sheet shows each view twice. On the left, the reference in grey, with uncovered reference in cyan, model outside the outline in orange, reference edges without a model edge in magenta, model edges without a reference edge in yellow, part shifts as white lines three times their length, and landmarks as rings with the predicted part centre as a cross. On the right, the model in the same frame. `sheet` gives each panel's rectangle.
 
@@ -213,18 +215,41 @@ The PNG sheet shows each view twice. On the left, the reference in grey, with un
 | Gate | 773 | 0.958 | 0.65 px | 0.904 |
 | Gate v2 | 852 | 0.954 | 0.69 px | 0.855 |
 | Sanctuary | 934 | 0.949 | 0.60 px | 0.936 |
-| Cube | 439 | 0.994 | 0.33 px | 0.976 |
+| Cube | 445 | 0.993 | 0.38 px | 0.979 |
 
 The outlines of thin parts and openwork lose pixels in the 256-pixel segmentation, which bounds the overlap below 1. Smooth surfaces such as the Portal's give fewer stable interior edges.
 
 The test then moves the best-measured part of each example 4 pixels right and 3 up, with the placement pinned. It runs up to three rounds, previewing each proposal and keeping it only if the parts it moves come closer to the references:
 
-- The plume's iris, the guardian's base, the automaton's trim and the cube's carrier come back to 1.34, 0.90, 1.04 and 1.07 pixels of their true places.
+- The plume's iris, the guardian's base, the automaton's trim and the cube's right shell come back to 0.64, 0.92, 1.04 and 1.06 pixels of their true places.
 - The relic's skirt, the gate's tread, the gate v2's votive foot and the sanctuary's drip are left in place. A single view measures the move there, or a twin, a repeated motif or stairs make the views disagree, so nothing is confirmed.
 
 No round takes a moved part further from its place. Without the preview check, one round of the cube had pushed its carrier from 0.5 to 1.7 pixels.
 
 **Limits.** Cameras are parallel. The renderer's lighting differs from a reference's: shadows and highlights make edges that only one image shows. A repeated detail near a part can attract its alignment, which `ambiguous` flags only when the alternative fits almost as well. Moves are in world axes: convert them for a part under a rotated parent. Hidden surfaces and depth are not measured. The score measures image agreement, not artistic quality.
+
+## Evaluate frozen holdouts
+
+Use `evaluate_views` once the design and independent camera hypotheses are recorded. It accepts a saved project and a workspace through the same host as `compare_views`. The [schema](../src/likeness/evaluate.rs) is available at `vre://schema/evaluate_views`. It reads the saved design without a preview, camera optimization, part alignment or edit suggestion. It never writes either input and needs no undo.
+
+| Required field | Meaning |
+|---|---|
+| `document_sha256`, `workspace_sha256` | Copy from a non-preview `compare_views` result. These bind the serialized in-memory document and reference workspace including its revision under this VRE version. They differ from file hashes. |
+| `views` | One to four distinct view IDs mapping to fixed poses. Only complete `holdout` views with approved silhouettes qualify. |
+| `yaw_deg`, `pitch_deg` | Parallel pose in VRE convention, −360 through 360 and −90 through 90 degrees. |
+| `origin_px` | Two coordinates of the projected world origin, inside the half-open window in full source pixels. |
+| `px_per_m` | 0.001 through 1,000,000 source pixels per world metre. |
+
+Record the request and poses before looking at results. VRE checks the hashes and view eligibility before reading source images, then verifies each source digest. It cannot certify blindness or police repeated trials. Use the same poses for each baseline and fresh views after feedback.
+
+```sh
+v=target/release/vre
+"$v" call examples/cube/assembly.json evaluate_views "$(cat examples/cube/evaluate.json)" /tmp/check.png --views references/cube/views.json
+```
+
+The report identifies the two hashes, project revision, workspace ID and revision. Rows appear in view ID order with source digest, pose, window, render camera, scale, silhouette, interior edges and up to three worst runs and regions. The sheet uses the same overlay colours as the construction tool. Settings are fixed at contrast 22, tolerance 1.5 source pixels, longest render side at most 1024 px and panel size 416 px. Camera error contributes to the result. Inspect `touches_border` before interpreting a clipped outline.
+
+A mismatch returns `integrity` targeting the digest field or source. Unknown views return `not_found`. Missing workspace, unapproved silhouette, incomplete visibility or another role returns `precondition`. A bad count or pose returns `out_of_range` with the offending field or ID. Cancellation returns `cancelled`. No partial edits are applied.
 
 ## Example: the cube
 
@@ -299,7 +324,7 @@ The ridges show where the silhouettes narrow. They extend across the faces becau
 
 ```sh
 v=target/release/vre
-"$v" call examples/cube/assembly.json compare_views '{}' /tmp/cube-likeness.png --views references/cube/views.json
+"$v" call examples/cube/assembly.json compare_views "$(cat examples/cube/compare.json)" /tmp/cube-likeness.png --views references/cube/views.json
 "$v" call examples/cube/assembly.json compare_views '{"views":["front","top"],"panel_px":512}' /tmp/front-top.png --views references/cube/views.json
 ```
 
@@ -307,21 +332,8 @@ The [first assembly](cube-assembly.md) scored a mean silhouette intersection ove
 
 The proportions explained much of the outline. Relative to the six construction views, the case was about 5% too short: `correct_by` was 0.987, 1.049 and 0.966 for width, height and depth. On the front, the model fell short of the reference outline by 6.2 pixels along the top and 5.8 along the bottom.
 
-A global scale to those factors would have stretched the round turbine and crossed four pairs of parts. The assembly now has a `case_height` control instead, described in the [cube guide](cube-assembly.md#fit-the-case-to-the-views). Previewing values from 1.04 to 1.10 with `compare_views` gives the smallest outline error near 1.075, with zero crossings, so that is its default. The case then scores:
+Global scaling stretched the turbine and crossed four pairs. The [case height control](cube-assembly.md#fit-the-case-to-the-views) preserved roundness and reached 0.954 overlap and 4.156 px RMS. With the same frame and revised geometry the [six-view comparison](cube-assembly.md#fixed-frame-comparison) reaches 0.959 overlap, 3.637 px RMS and 0.284 edge F. Proportions are within 1.1% of the fitted box. The 96-cell [visual hull](#reconstruct-a-visual-hull) scores 0.972 and 2.47 px on its own construction silhouettes. It is a useful comparator without establishing a theoretical limit.
 
-- intersection over union 0.954;
-- outline error 4.16 pixels;
-- edge F-score 0.27;
-- proportions within 1.1% of the sheet.
-
-The references' own [visual hull](#reconstruct-a-visual-hull) at resolution 96 scores 0.972 and 2.47 pixels, because the six panels are not drawn exactly to one scale. That is about the floor for any shape.
-
-What remains is shape and detail:
-
-- the corner guards reach a few pixels too far while the flanks between them fall short;
-- the front hub protrudes about 10 pixels beyond the side outline;
-- missing detail concentrates under the front and rear lintels, where 94–97% of a tile's reference edges have no counterpart.
-
-The response still proposes no move: its outline is above 3 pixels.
+The top and base outlines regressed. Several rails and the corner guards still depart from the sheet by several pixels. The response proposes no move while the mean outline error exceeds 3 pixels. The [oblique results](cube-assembly.md#oblique-consistency-check) use fixed estimated cameras and are reported separately.
 
 A calibrated test compares a model with its own renders: 0.99 intersection over union, 0.5 pixels outline error and an edge F-score of 1.0. Move a two-part badge by (−3, +2, 0) cm and both parts measure that move within 2 mm. The proposal moves their group by (−2.95, +1.82, +0.18) cm. Once it is applied, the badge lies within a pixel of its references and the edge F-score is 1.0 again. A tab under a parent turned by −90° is moved along its parent's X. Make a bar 15% taller and the tool proposes a factor of 0.86, against 0.87 expected.

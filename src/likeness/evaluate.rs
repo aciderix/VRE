@@ -122,14 +122,9 @@ pub(super) fn score(
             Error::precondition("missing source pixels").with_target(&view.source)
         })?;
         let m = measure(&inputs, view, camera, raster, control)?;
-        let mut row = m.summary;
+        let mut row = m.row(settings.detail);
         row["pose"] = json!(request.views[&camera.id]);
         row["source_sha256"] = json!(workspace.source(&view.source)?.sha256);
-        row["window_px"] = json!(m.window);
-        row["render_camera"] = json!(m.camera);
-        row["silhouette"]["worst_runs"] = json!(m.runs.iter().take(3).collect::<Vec<_>>());
-        row["edges"]["missing_regions"] = json!(m.missing.iter().take(3).collect::<Vec<_>>());
-        row["edges"]["extra_regions"] = json!(m.extra.iter().take(3).collect::<Vec<_>>());
         views.push(row);
         panels.push(m.panel);
     }

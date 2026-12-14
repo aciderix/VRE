@@ -1011,6 +1011,18 @@ fn the_cube_assembly_is_compared_with_its_construction_views() {
         .err()
         .unwrap();
     assert_eq!(err.target.as_deref(), Some("document_sha256"));
+    let evaluation = vre::tools::call(&host, "evaluate_views", freeze).unwrap();
+    assert!(evaluation.images[0].starts_with(b"\x89PNG"));
+    assert!(evaluation.data.get("proposal").is_none());
+    let views = evaluation.data["views"].as_array().unwrap();
+    assert_eq!(views.len(), 2);
+    for (row, id) in views.iter().zip(["front_oblique", "rear_oblique"]) {
+        assert_eq!(row["id"], id);
+        assert_eq!(row["silhouette"]["touches_border"], false);
+        assert!(row["silhouette"]["iou"].as_f64().unwrap() >= 0.91);
+        assert!(row["silhouette"]["symmetric_mean_px"].as_f64().unwrap() < 9.2);
+        assert!(row["render_camera"]["target"].is_array());
+    }
     // The case height control matches the sheet's proportions within 1.5%.
     for f in data["proportions"]["correct_by"].as_array().unwrap() {
         assert!(

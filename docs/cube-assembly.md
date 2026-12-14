@@ -1,6 +1,6 @@
 # Mechanical Cube · shared case and controls
 
-[Editable VCL](../examples/cube/assembly.json) · [Indexed GLB](artwork/cube-assembly.glb) · [Camera](../examples/cube/assembly.camera.json) · [Fit request](../examples/cube/fit.json)
+[Editable VCL](../examples/cube/assembly.json) · [Indexed GLB](artwork/cube-assembly.glb) · [Camera](../examples/cube/assembly.camera.json) · [Fit request](../examples/cube/fit.json) · [Per-view evidence](evidence/cube-views.json)
 
 ![VRE inspection render showing the three-spoke hub, charge port and right cooler](artwork/cube-assembly.png)
 
@@ -10,7 +10,7 @@ This prototype joins the [rear cassette](cube-rear.md) to a chassis with eight c
 |---|---|
 | ![Front view in VRE](artwork/cube-assembly-front.png) | ![Reverse and underside in VRE](artwork/cube-assembly-back.png) |
 
-These are new inspection cameras. The [workspace](../references/cube/views.json) contains six construction crops on the original sheet at revision 2. Both withheld obliques and the duplicate hero image stay out of this trial. The agent authored the assembly in VCL using the construction views and image measurements. The case depth, load paths, opposing side assignment, two cap profiles, finishes and scale of 320 pixels per metre are hypotheses. The editable design has six controls. Four belong to the cassette. The fifth, `hub_radius`, sets the front cap radius in metres and the upper cap radius at 1.25 times that value. This ratio models a shared design decision. The caps have distinct positions. The sixth, `case_height`, sets the case's height over its square footprint, from 1.0 to 1.15. It defaults to 1.075, the value that [fits the views](#fit-the-case-to-the-views).
+These are new inspection cameras. The [workspace](../references/cube/views.json) contains six construction crops on the original sheet at revision 2. Both obliques stayed out of fitting. The [frozen check](#oblique-consistency-check) uses them separately. The duplicate hero stays unused. The agent authored the assembly in VCL using the construction views and image measurements. The case depth, load paths, opposing side assignment, two cap profiles, finishes and scale of 320 pixels per metre are hypotheses. The editable design has six controls. Four belong to the cassette. The fifth, `hub_radius`, sets the front cap radius in metres and the upper cap radius at 1.25 times that value. This ratio models a shared design decision. The caps have distinct positions. The sixth, `case_height`, sets the case's height over its square footprint, from 1.0 to 1.15. It defaults to 1.075, the value that [fits the views](#fit-the-case-to-the-views).
 
 ## Fit the case to the views
 
@@ -20,6 +20,63 @@ The first assembly was a near cube. [`compare_views`](views.md#measure-the-cube-
 - **The control.** `case_height` therefore scales a root `case` group vertically. The `turbine` group on the front, holding the generator, wheel, rotor, bushing, hub, vanes and locks, divides by the same value. So do the roof and floor stacks along their thickness.
 - **Fitting it.** Previews from 1.04 to 1.10 kept one connected component with zero crossings. The outline error was smallest near 1.075: 4.16 pixels against 6.2 before. Intersection over union rose from 0.929 to 0.954, and the proportions came within 1.1% of the sheet.
 - **Two shortcuts rejected.** Pulling the corner guards toward the axis made the outline worse and crossed parts. Flattening the turbine gained 0.1 pixel and crossed up to 28 pairs.
+
+## Fixed-frame comparison
+
+Compare `6155379` with the [candidate frozen in 3203713](https://github.com/aciderix/VRE/blob/32037132f221d40b929b5932f63f23bbbd04e63d/examples/cube/assembly.json). Both use the same [placement](../examples/cube/compare.json) and six camera fits from workspace revision 2. Refitting the model bounds after changing a protruding part would alter every projection.
+
+- The turbine sits 31.25 mm deeper at the assumed scale. Its frame follows the displaced hub. The wheel is wider and stepped, with a larger fastener seat. Three emissive sectors remain visible in the reference, including the short arc below the hub. The cap keeps its original physical radius.
+- New clipping planes shape the shoulders. The uprights, rails and cooler thicknesses change independently. The coolers have offset openings, longer fins and separate luminous cores. Four actual open frames surround the maintenance grilles. A lighter basalt finish separates the boots from the seals.
+- A first narrower shell lost coverage and produced 14 crossings. A deeper corner cut disconnected the rails. Both were discarded. Some slots remain raised dark inserts. Joints and edge highlights still look much harder than on the sheet.
+
+![Construction view overlays and corresponding renders](artwork/cube-fit.png)
+
+Each cell goes from baseline to candidate. IoU is silhouette intersection over union. RMS samples signed distance along the approved outline. Symmetric distance averages both directions on the raster boundaries. The last column names the nearest part on the worst candidate outline run.
+
+| View | IoU | RMS px | Symmetric px | Edge recall | Edge precision | Worst run |
+|---|---|---|---|---|---|---|
+| Front | .954 → .958 | 4.458 → 4.180 | 3.810 → 3.291 | .236 → .242 | .312 → .301 | `toe_3` |
+| Rear | .950 → .960 | 4.699 → 3.903 | 4.085 → 3.191 | .369 → .369 | .450 → .446 | `toe_1` |
+| Side A | .946 → .960 | 4.858 → 3.385 | 6.638 → 5.562 | .216 → .281 | .254 → .318 | `port_post_rail` |
+| Side B | .950 → .963 | 4.630 → 3.206 | 6.439 → 5.442 | .229 → .225 | .259 → .258 | `forward_post_rail` |
+| Top | .961 → .957 | 3.496 → 3.837 | 5.140 → 5.326 | .196 → .229 | .312 → .329 | `north_pad_0` |
+| Base | .963 → .957 | 2.798 → 3.309 | 4.719 → 5.027 | .150 → .202 | .284 → .248 | `starboard_sill_insert` |
+
+Mean IoU rose from .954 to .959, mean outline RMS fell from 4.156 to 3.637 px and edge F rose from .266 to .284. Both horizontal outlines regressed. Only 25.8% of reference interior edge samples find a matching edge at 1.5 px. The automatic proposal threshold remains 3 px. VRE correctly abstains here.
+
+## Oblique consistency check
+
+The [frozen request](../examples/cube/evaluate.json) follows [ADR 0025](decisions/0025-frozen-view-evaluation.md). Both checks use the same assumed parallel poses and complete masks. Neither render touches the crop border. The builder had seen the original sheet in the brief. The oblique scores were withheld until the freeze. This is a consistency check with camera uncertainty. Fresh views are needed for a blind trial.
+
+![Oblique discrepancy maps paired with the frozen renders](artwork/cube-holdout.png)
+
+| View | IoU | RMS px | Symmetric px | Symmetric % of diagonal | Edge recall | Edge precision |
+|---|---|---|---|---|---|---|
+| Front oblique | .914 → .912 | 8.991 → 9.161 | 9.192 → 9.010 | 1.845 → 1.809 | .226 → .232 | .273 → .267 |
+| Rear oblique | .913 → .912 | 8.830 → 9.136 | 8.694 → 8.345 | 1.775 → 1.704 | .256 → .263 | .309 → .309 |
+
+The symmetric distance and recall improve slightly, while IoU and one-way RMS deteriorate on both views. The front lower rail falls short by up to 20.3 px. The rear upright extends up to 19 px too far. Both highest-count missing edge regions point to `right_shell`. The placement of the illuminated strip relative to the front is suspect. Check side assignment and camera tilt with landmarks before reshaping another panel. No landmark error was measured on the obliques.
+
+**Art review.** On a 0–3 scale, my provisional scores are composition 2, identity and connections 2, colour 2, volume 1 and detail 1. The three-spoke hub and warm clips read at a distance. In close-up the faceted guards, raised marks, shallow-looking grille and uniform directional highlights lose the reference's layered construction and machined finish. This misses the benchmark.
+
+Replay both versions from the repository root with the release CLI and `jq`. The original document uses its own digest. The reference workspace and camera settings stay fixed.
+
+```sh
+v=target/release/vre
+d=$(mktemp -d)
+w=references/cube/views.json
+git show 6155379:examples/cube/assembly.json > "$d/old.json"
+for model in "$d/old.json" examples/cube/assembly.json; do
+  name=$(basename "$model" .json)
+  "$v" call "$model" compare_views "$(jq '.detail="parts"' examples/cube/compare.json)" "$d/$name-fit.png" --views "$w" > "$d/$name-fit.json"
+  q=$(cat examples/cube/evaluate.json)
+  if [ "$name" = old ]; then
+    hash=$(jq -r '.data.document_sha256' "$d/old-fit.json")
+    q=$(jq --arg hash "$hash" '.document_sha256=$hash' examples/cube/evaluate.json)
+  fi
+  "$v" call "$model" evaluate_views "$q" "$d/$name-check.png" --views "$w" > "$d/$name-check.json"
+done
+```
 
 ## fit_views
 
@@ -53,7 +110,9 @@ Run `view_features` on each full construction window. On the front, `oval0` has 
 
 **Keep the authored radius.** Starting at 0.071875 m, a compromise would reduce RMS from 1.002 to 0.848 px while increasing front height error from 1.001 to 1.626 px. The solver rejects it. A different camera, highlights on a bevel or a noncircular cap could explain the discrepancy.
 
-**Recovery trial.** On a separate edit at 0.0671875 m the proposal reaches 0.072631836 m and lowers RMS from 4.038 to 0.834 px. Only `hub_cap` and `roof_hub_cap` change. This tests a controlled perturbation. These numbers measure four dimensions on two crops. The accuracy of the entire cube, especially its depth and corners, remains unscored.
+**Recovery trial.** On a separate edit at 0.0671875 m the proposal reaches 0.072631836 m and lowers RMS from 4.038 to 0.834 px. Only `hub_cap` and `roof_hub_cap` change. This tests a controlled perturbation. These numbers measure four dimensions on two crops. The [fixed-frame comparison](#fixed-frame-comparison) checks the complete model separately.
+
+In the six fixed views, the undersized and recovered caps gave these edge recalls, in sheet order. Front .235 → .242, rear .369 → .369, side A .281 → .281, side B .225 → .225, top .228 → .228 and base .202 → .202. Overall outline RMS stayed at 3.636 px. Fitting the caps alone cannot repair the profile. A separate 0.1 m radius bound failed range validation. Previewing a lift of the upper guards by 0.08 local metres left eight components and 88 floating meshes. The assembly check exposed this failure and the edit was discarded.
 
 ## Reproduce
 
@@ -87,4 +146,4 @@ cmp "$d/original.png" "$d/restored.png"
 "$v" inspect "$d/reopened.vre"
 ```
 
-At 0.05 mm tolerance, the authored version has 439 mesh parts in one connected component, 458 touching pairs, zero detected crossings and zero undetermined pairs. Each control also retains connectivity and passes those crossing checks at both endpoints tested separately. The two undo steps restore a byte-identical render. The indexed GLB reopens with 576 nodes and 43,844 triangles. Khronos validation reported zero warnings and zero errors. These checks cover geometric proximity and export integrity. Mechanical strength and printability remain untested.
+At 0.05 mm tolerance, the authored version has 445 mesh parts in one connected component, 464 touching pairs, zero detected crossings and zero undetermined pairs. Each control also retains connectivity and passes those crossing checks at both endpoints tested separately. Undo, redo and a return to the initial document restore a byte-identical render. The indexed GLB reopens with 582 nodes and 44,988 triangles. Khronos validation reported zero warnings and zero errors. These checks cover geometric proximity and export integrity. Mechanical strength and printability remain untested.

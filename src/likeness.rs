@@ -373,6 +373,26 @@ struct Measured {
     camera: Camera,
 }
 
+impl Measured {
+    fn row(&self, detail: Detail) -> Value {
+        let mut v = self.summary.clone();
+        let take = if detail == Detail::Full {
+            usize::MAX
+        } else {
+            3
+        };
+        v["silhouette"]["worst_runs"] = json!(self.runs.iter().take(take).collect::<Vec<_>>());
+        v["edges"]["missing_regions"] = json!(self.missing.iter().take(take).collect::<Vec<_>>());
+        v["edges"]["extra_regions"] = json!(self.extra.iter().take(take).collect::<Vec<_>>());
+        if detail != Detail::Summary {
+            // Render exactly this frame with `render`, or pick a pixel.
+            v["render_camera"] = json!(self.camera);
+            v["window_px"] = json!(self.window);
+        }
+        v
+    }
+}
+
 struct Inputs<'a> {
     scene: &'a Scene,
     names: &'a [String],
@@ -1051,22 +1071,7 @@ fn comparison(
         _ => None,
     };
     let full = request.detail == Detail::Full;
-    let views: Vec<Value> = measured
-        .iter()
-        .map(|m| {
-            let mut v = m.summary.clone();
-            let take = if full { usize::MAX } else { 3 };
-            v["silhouette"]["worst_runs"] = json!(m.runs.iter().take(take).collect::<Vec<_>>());
-            v["edges"]["missing_regions"] = json!(m.missing.iter().take(take).collect::<Vec<_>>());
-            v["edges"]["extra_regions"] = json!(m.extra.iter().take(take).collect::<Vec<_>>());
-            if request.detail != Detail::Summary {
-                // Render exactly this frame with `render`, or pick a pixel.
-                v["render_camera"] = json!(m.camera);
-                v["window_px"] = json!(m.window);
-            }
-            v
-        })
-        .collect();
+    let views: Vec<Value> = measured.iter().map(|m| m.row(request.detail)).collect();
     let (offset, limit) = match request.detail {
         Detail::Summary => (0, 12),
         Detail::Parts => (request.offset, request.limit),

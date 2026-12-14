@@ -1,0 +1,722 @@
+{
+  "protocol": "docs/decisions/0025-frozen-view-evaluation.md",
+  "frame": "examples/cube/compare.json",
+  "poses": "examples/cube/evaluate.json",
+  "workspace_sha256": "8096ba36cb6c9b40220d829f68c4c54d295d322c5af773fb4d0c8600b883765c",
+  "original": {
+    "commit": "6155379",
+    "document_sha256": "bf19adc8841dd57ca795f65110ceb75d6be0d1485c1ea2a9400d9e9a5d871c42",
+    "fit_score": {
+      "edge_f": 0.266,
+      "edge_precision": 0.312,
+      "edge_recall": 0.233,
+      "iou": 0.954,
+      "outline_rms_px": 4.156
+    },
+    "fit_views": {
+      "front": {
+        "iou": 0.954,
+        "outline_rms_px": 4.458,
+        "symmetric_mean_px": 3.81,
+        "symmetric_percent_diagonal": 0.802,
+        "touches_border": false,
+        "recall": 0.236,
+        "precision": 0.312,
+        "worst_run": {
+          "from_px": [
+            25.6,
+            425.8
+          ],
+          "length_px": 258.0,
+          "max_px": -9.837,
+          "mean_px": -5.032,
+          "part": "left_light",
+          "to_px": [
+            28.222,
+            181.556
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              254.625,
+              412.75
+            ],
+            [
+              303.75,
+              461.875
+            ]
+          ],
+          "part": "boot_0",
+          "points": 374,
+          "share": 0.893
+        }
+      },
+      "rear": {
+        "iou": 0.95,
+        "outline_rms_px": 4.699,
+        "symmetric_mean_px": 4.085,
+        "symmetric_percent_diagonal": 0.871,
+        "touches_border": false,
+        "recall": 0.369,
+        "precision": 0.45,
+        "worst_run": {
+          "from_px": [
+            706.571,
+            183.714
+          ],
+          "length_px": 254.0,
+          "max_px": -10.869,
+          "mean_px": -6.08,
+          "part": "left_light",
+          "to_px": [
+            709.083,
+            423.917
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              569.5,
+              167.125
+            ],
+            [
+              618.625,
+              216.25
+            ]
+          ],
+          "part": "aft_lintel_insert",
+          "points": 365,
+          "share": 0.892
+        }
+      },
+      "side_a": {
+        "iou": 0.946,
+        "outline_rms_px": 4.858,
+        "symmetric_mean_px": 6.638,
+        "symmetric_percent_diagonal": 1.465,
+        "touches_border": false,
+        "recall": 0.216,
+        "precision": 0.254,
+        "worst_run": {
+          "from_px": [
+            805.489,
+            147.489
+          ],
+          "length_px": 209.0,
+          "max_px": -10.722,
+          "mean_px": -6.315,
+          "part": "roof_hub_cap",
+          "to_px": [
+            999.51,
+            147.49
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              784.125,
+              216.25
+            ],
+            [
+              833.25,
+              265.375
+            ]
+          ],
+          "part": "left_shell",
+          "points": 395,
+          "share": 0.932
+        }
+      },
+      "side_b": {
+        "iou": 0.95,
+        "outline_rms_px": 4.63,
+        "symmetric_mean_px": 6.439,
+        "symmetric_percent_diagonal": 1.426,
+        "touches_border": false,
+        "recall": 0.229,
+        "precision": 0.259,
+        "worst_run": {
+          "from_px": [
+            1171.489,
+            147.489
+          ],
+          "length_px": 217.0,
+          "max_px": -11.846,
+          "mean_px": -6.504,
+          "part": "roof_hub_cap",
+          "to_px": [
+            1377.261,
+            147.739
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              1336.625,
+              216.25
+            ],
+            [
+              1385.75,
+              265.375
+            ]
+          ],
+          "part": "right_shell",
+          "points": 381,
+          "share": 0.932
+        }
+      },
+      "top": {
+        "iou": 0.961,
+        "outline_rms_px": 3.496,
+        "symmetric_mean_px": 5.14,
+        "symmetric_percent_diagonal": 1.18,
+        "touches_border": false,
+        "recall": 0.196,
+        "precision": 0.312,
+        "worst_run": {
+          "from_px": [
+            82.056,
+            625.056
+          ],
+          "length_px": 54.0,
+          "max_px": -9.954,
+          "mean_px": -5.38,
+          "part": "north_pad_2",
+          "to_px": [
+            133.563,
+            628.438
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              109.5,
+              675.5
+            ],
+            [
+              159.75,
+              725.75
+            ]
+          ],
+          "part": "cap_plate",
+          "points": 397,
+          "share": 0.9
+        }
+      },
+      "base": {
+        "iou": 0.963,
+        "outline_rms_px": 2.798,
+        "symmetric_mean_px": 4.719,
+        "symmetric_percent_diagonal": 1.116,
+        "touches_border": false,
+        "recall": 0.15,
+        "precision": 0.284,
+        "worst_run": {
+          "from_px": [
+            622.0,
+            927.0
+          ],
+          "length_px": 88.0,
+          "max_px": -6.038,
+          "mean_px": -3.602,
+          "part": "badge",
+          "to_px": [
+            541.0,
+            923.0
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              453.5,
+              826.25
+            ],
+            [
+              503.75,
+              876.5
+            ]
+          ],
+          "part": "pan",
+          "points": 388,
+          "share": 0.972
+        }
+      }
+    },
+    "holdout_views": {
+      "front_oblique": {
+        "iou": 0.914,
+        "outline_rms_px": 8.991,
+        "symmetric_mean_px": 9.192,
+        "symmetric_percent_diagonal": 1.845,
+        "touches_border": false,
+        "recall": 0.226,
+        "precision": 0.273,
+        "worst_run": {
+          "from_px": [
+            1028.75,
+            893.75
+          ],
+          "length_px": 196.0,
+          "max_px": -22.094,
+          "mean_px": -11.76,
+          "part": "starboard_sill_beam",
+          "to_px": [
+            909.471,
+            950.529
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              959.0,
+              769.0
+            ],
+            [
+              1011.0,
+              821.0
+            ]
+          ],
+          "part": "right_seat",
+          "points": 495,
+          "share": 0.811
+        }
+      },
+      "rear_oblique": {
+        "iou": 0.913,
+        "outline_rms_px": 8.83,
+        "symmetric_mean_px": 8.694,
+        "symmetric_percent_diagonal": 1.775,
+        "touches_border": false,
+        "recall": 0.256,
+        "precision": 0.309,
+        "worst_run": {
+          "from_px": [
+            1328.63,
+            607.333
+          ],
+          "length_px": 356.0,
+          "max_px": 17.0,
+          "mean_px": 8.591,
+          "part": "aft_post_rail",
+          "to_px": [
+            1422.0,
+            873.0
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              1131.0,
+              769.0
+            ],
+            [
+              1183.0,
+              821.0
+            ]
+          ],
+          "part": "right_shell",
+          "points": 570,
+          "share": 0.832
+        }
+      }
+    }
+  },
+  "candidate": {
+    "commit": "3203713",
+    "document_sha256": "942d6da8c6f589b9ae93628707581b7f0646ed814197f9b9a1318296e1f22f60",
+    "fit_score": {
+      "edge_f": 0.284,
+      "edge_precision": 0.317,
+      "edge_recall": 0.258,
+      "iou": 0.959,
+      "outline_rms_px": 3.637
+    },
+    "fit_views": {
+      "front": {
+        "iou": 0.958,
+        "outline_rms_px": 4.18,
+        "symmetric_mean_px": 3.291,
+        "symmetric_percent_diagonal": 0.692,
+        "touches_border": false,
+        "recall": 0.242,
+        "precision": 0.301,
+        "worst_run": {
+          "from_px": [
+            114.0,
+            480.0
+          ],
+          "length_px": 107.0,
+          "max_px": 12.527,
+          "mean_px": 6.125,
+          "part": "toe_3",
+          "to_px": [
+            32.846,
+            451.077
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              254.625,
+              412.75
+            ],
+            [
+              303.75,
+              461.875
+            ]
+          ],
+          "part": "boot_0",
+          "points": 378,
+          "share": 0.902
+        }
+      },
+      "rear": {
+        "iou": 0.96,
+        "outline_rms_px": 3.903,
+        "symmetric_mean_px": 3.191,
+        "symmetric_percent_diagonal": 0.681,
+        "touches_border": false,
+        "recall": 0.369,
+        "precision": 0.446,
+        "worst_run": {
+          "from_px": [
+            474.0,
+            479.0
+          ],
+          "length_px": 105.0,
+          "max_px": 11.697,
+          "mean_px": 4.762,
+          "part": "toe_1",
+          "to_px": [
+            397.0,
+            456.0
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              569.5,
+              167.125
+            ],
+            [
+              618.625,
+              216.25
+            ]
+          ],
+          "part": "aft_lintel_insert",
+          "points": 361,
+          "share": 0.883
+        }
+      },
+      "side_a": {
+        "iou": 0.96,
+        "outline_rms_px": 3.385,
+        "symmetric_mean_px": 5.562,
+        "symmetric_percent_diagonal": 1.228,
+        "touches_border": false,
+        "recall": 0.281,
+        "precision": 0.318,
+        "worst_run": {
+          "from_px": [
+            1050.0,
+            252.0
+          ],
+          "length_px": 121.0,
+          "max_px": 6.0,
+          "mean_px": 5.117,
+          "part": "port_post_rail",
+          "to_px": [
+            1051.0,
+            370.0
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              784.125,
+              216.25
+            ],
+            [
+              833.25,
+              265.375
+            ]
+          ],
+          "part": "left_shell",
+          "points": 395,
+          "share": 0.932
+        }
+      },
+      "side_b": {
+        "iou": 0.963,
+        "outline_rms_px": 3.206,
+        "symmetric_mean_px": 5.442,
+        "symmetric_percent_diagonal": 1.205,
+        "touches_border": false,
+        "recall": 0.225,
+        "precision": 0.258,
+        "worst_run": {
+          "from_px": [
+            1119.538,
+            369.462
+          ],
+          "length_px": 116.0,
+          "max_px": 5.0,
+          "mean_px": 4.325,
+          "part": "forward_post_rail",
+          "to_px": [
+            1120.533,
+            256.467
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              1336.625,
+              216.25
+            ],
+            [
+              1385.75,
+              265.375
+            ]
+          ],
+          "part": "right_shell",
+          "points": 378,
+          "share": 0.924
+        }
+      },
+      "top": {
+        "iou": 0.957,
+        "outline_rms_px": 3.837,
+        "symmetric_mean_px": 5.326,
+        "symmetric_percent_diagonal": 1.223,
+        "touches_border": false,
+        "recall": 0.229,
+        "precision": 0.329,
+        "worst_run": {
+          "from_px": [
+            276.8,
+            933.6
+          ],
+          "length_px": 51.0,
+          "max_px": -9.0,
+          "mean_px": -5.671,
+          "part": "north_pad_0",
+          "to_px": [
+            228.0,
+            931.0
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              159.75,
+              675.5
+            ],
+            [
+              210.0,
+              725.75
+            ]
+          ],
+          "part": "tongue_0",
+          "points": 380,
+          "share": 0.771
+        }
+      },
+      "base": {
+        "iou": 0.957,
+        "outline_rms_px": 3.309,
+        "symmetric_mean_px": 5.027,
+        "symmetric_percent_diagonal": 1.189,
+        "touches_border": false,
+        "recall": 0.202,
+        "precision": 0.248,
+        "worst_run": {
+          "from_px": [
+            667.0,
+            723.0
+          ],
+          "length_px": 106.0,
+          "max_px": 5.0,
+          "mean_px": 4.195,
+          "part": "starboard_sill_insert",
+          "to_px": [
+            667.5,
+            827.5
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              503.75,
+              625.25
+            ],
+            [
+              554.0,
+              675.5
+            ]
+          ],
+          "part": "forward_sill_beam",
+          "points": 332,
+          "share": 0.869
+        }
+      }
+    },
+    "holdout_views": {
+      "front_oblique": {
+        "iou": 0.912,
+        "outline_rms_px": 9.161,
+        "symmetric_mean_px": 9.01,
+        "symmetric_percent_diagonal": 1.809,
+        "touches_border": false,
+        "recall": 0.232,
+        "precision": 0.267,
+        "worst_run": {
+          "from_px": [
+            878.0,
+            946.0
+          ],
+          "length_px": 215.0,
+          "max_px": -20.303,
+          "mean_px": -9.251,
+          "part": "forward_sill_beam",
+          "to_px": [
+            741.25,
+            897.5
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              959.0,
+              769.0
+            ],
+            [
+              1011.0,
+              821.0
+            ]
+          ],
+          "part": "right_shell",
+          "points": 532,
+          "share": 0.872
+        }
+      },
+      "rear_oblique": {
+        "iou": 0.912,
+        "outline_rms_px": 9.136,
+        "symmetric_mean_px": 8.345,
+        "symmetric_percent_diagonal": 1.704,
+        "touches_border": false,
+        "recall": 0.263,
+        "precision": 0.309,
+        "worst_run": {
+          "from_px": [
+            1426.0,
+            724.0
+          ],
+          "length_px": 168.0,
+          "max_px": 19.0,
+          "mean_px": 11.002,
+          "part": "aft_post_rail",
+          "to_px": [
+            1422.0,
+            872.0
+          ]
+        },
+        "missing_region": {
+          "bounds_px": [
+            [
+              1131.0,
+              821.0
+            ],
+            [
+              1183.0,
+              873.0
+            ]
+          ],
+          "part": "right_shell",
+          "points": 517,
+          "share": 0.78
+        }
+      }
+    }
+  },
+  "hub_recovery": {
+    "small": {
+      "front": {
+        "iou": 0.958,
+        "outline_rms_px": 4.167,
+        "recall": 0.235,
+        "precision": 0.295
+      },
+      "rear": {
+        "iou": 0.961,
+        "outline_rms_px": 3.895,
+        "recall": 0.369,
+        "precision": 0.446
+      },
+      "side_a": {
+        "iou": 0.96,
+        "outline_rms_px": 3.395,
+        "recall": 0.281,
+        "precision": 0.319
+      },
+      "side_b": {
+        "iou": 0.962,
+        "outline_rms_px": 3.215,
+        "recall": 0.225,
+        "precision": 0.257
+      },
+      "top": {
+        "iou": 0.957,
+        "outline_rms_px": 3.837,
+        "recall": 0.228,
+        "precision": 0.33
+      },
+      "base": {
+        "iou": 0.957,
+        "outline_rms_px": 3.309,
+        "recall": 0.202,
+        "precision": 0.248
+      }
+    },
+    "refit": {
+      "front": {
+        "iou": 0.958,
+        "outline_rms_px": 4.18,
+        "recall": 0.242,
+        "precision": 0.301
+      },
+      "rear": {
+        "iou": 0.96,
+        "outline_rms_px": 3.903,
+        "recall": 0.369,
+        "precision": 0.446
+      },
+      "side_a": {
+        "iou": 0.96,
+        "outline_rms_px": 3.381,
+        "recall": 0.281,
+        "precision": 0.319
+      },
+      "side_b": {
+        "iou": 0.963,
+        "outline_rms_px": 3.205,
+        "recall": 0.225,
+        "precision": 0.258
+      },
+      "top": {
+        "iou": 0.957,
+        "outline_rms_px": 3.837,
+        "recall": 0.228,
+        "precision": 0.328
+      },
+      "base": {
+        "iou": 0.957,
+        "outline_rms_px": 3.309,
+        "recall": 0.202,
+        "precision": 0.248
+      }
+    }
+  }
+}
