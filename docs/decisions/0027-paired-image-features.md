@@ -1,4 +1,4 @@
-# ADR 0025 — Pair image features between a view and the model's render
+# ADR 0027 — Pair image features between a view and the model's render
 
 Accepted for the workshop prototype. Extends [ADR 0024](0024-compare-with-reference-views.md) for step 11 of the [roadmap](../roadmap.md#next-steps).
 
