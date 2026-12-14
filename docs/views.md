@@ -26,6 +26,8 @@ The workspace tools need a workspace chosen by the host. Elsewhere they fail wit
 | [`refine_camera`](#refine-one-camera) | Tests orientation, framing and lens hypotheses for a view using several known or triangulated points. | No |
 | [`visual_hull`](#reconstruct-a-visual-hull) | Estimates a shared volume from approved fit silhouettes and proposes an inferred surface. | No |
 | [`compare_views`](#compare-the-project-with-its-views) | Renders the project in each approved view's own pixels and measures outline, interior edges and part placement and size, with a sheet. Needs the project too. | No |
+| [`fit_ovals`](#fit-measured-ovals) | Remeasures construction-view ellipses and fits one control to their projected dimensions. | No |
+| [`compare_depth`](depth.md#agent-contract) | Compares a supplied local depth map to visible surfaces and reports discrepancies by part. | No |
 | [`evaluate_views`](#evaluate-frozen-holdouts) | Scores a frozen project on withheld views with fixed poses. Needs the project too. | No |
 | `views_edit` | Adds sources and puts or removes views at the workspace revision, all or none. | The workspace file |
 
@@ -227,6 +229,20 @@ The test then moves the best-measured part of each example 4 pixels right and 3 
 No round takes a moved part further from its place. Without the preview check, one round of the cube had pushed its carrier from 0.5 to 1.7 pixels.
 
 **Limits.** Cameras are parallel. The renderer's lighting differs from a reference's: shadows and highlights make edges that only one image shows. A repeated detail near a part can attract its alignment, which `ambiguous` flags only when the alternative fits almost as well. Moves are in world axes: convert them for a part under a rotated parent. Hidden surfaces and depth are not measured. The score measures image agreement, not artistic quality.
+
+## Fit measured ovals
+
+Use `fit_ovals` through MCP or CLI with a project and `--views` to fit one shared control to circles or ellipses identified by the agent. The [example](cube-assembly.md#experimental-oriented-variant) fits two caps at a fixed placement. The [schema](../src/fit/views/ovals.rs) is available at `vre://schema/fit_ovals`.
+
+1. Run `compare_views` over all eligible fit views with one scale per view. Copy `workspace_sha256` and `frame` (centre in metres within ±1,000 km, unit 0.001–1000 m). Keep this frame through revisions.
+2. Run default full-window `view_features`. Match an entire visible oval to a mesh. The measured `span_px` is the bounding width and height in image axes, accounting for rotation. IDs depend on detector settings and source bytes.
+3. Supply 2–8 targets across at least two complete construction views with approved silhouettes and camera hints. Each record has `view`, local `oval` such as `oval0`, and expanded mesh `part`. Use a feature and a mesh only once per view. Maximum window side 2048 px. Set `key`, `bounds`, optional `protect` and `guard_m` as for [fit_views](cube-assembly.md#fit_views).
+
+VRE verifies workspace and source hashes, redetects full-window ovals, fits parallel cameras and checks that the projected bounding centre stays within 8 px of the measured centre before and during the search. Check `inconsistent_views` before using a result. The report adds detector evidence, cameras, centre offsets and IDs such as `top.oval4` to the fit report. The agent remains responsible for semantic identity and occlusion. Stale workspaces, missing IDs, ineligible views, duplicate targets and mismatched centres fail explicitly. Invalid trials are skipped. Cancellation or an infeasible search leaves both files unchanged. Preview any returned edit separately. Only an applied edit needs undo.
+
+```sh
+target/release/vre call examples/cube/oriented.json fit_ovals examples/cube/ovals.json --views references/cube/oriented.json
+```
 
 ## Evaluate frozen holdouts
 

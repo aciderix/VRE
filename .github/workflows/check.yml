@@ -61,7 +61,7 @@ jobs:
       - name: Export the examples to GLB
         run: |
           mkdir -p out/glb/cube
-          for model in relic gate gate-v2 guardian automaton sanctuary plume portal cube/assembly; do
+          for model in relic gate gate-v2 guardian automaton sanctuary plume portal cube/assembly cube/oriented; do
             target/release/vre export "examples/$model.json" "out/glb/$model.glb"
             target/release/vre export "examples/$model.json" "out/glb/$model-indexed.glb" indexed
           done
@@ -69,6 +69,8 @@ jobs:
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/gltf" gltf-validator@2.0.0-dev.3.10
           node scripts/validate_gltf.mjs "$RUNNER_TEMP/gltf" out/glb/*.glb out/glb/cube/*.glb
+      - name: Check optional depth adapter without weights
+        run: python3 -B -m unittest discover -s scripts -p test_depth_anything.py
       - name: Check Codex usage alerts
         run: python3 -B -m unittest discover -s scripts -p test_codex_usage.py
       - name: Drive the MCP server with the Python SDK

@@ -147,3 +147,41 @@ cmp "$d/original.png" "$d/restored.png"
 ```
 
 At 0.05 mm tolerance, the authored version has 445 mesh parts in one connected component, 464 touching pairs, zero detected crossings and zero undetermined pairs. Each control also retains connectivity and passes those crossing checks at both endpoints tested separately. Undo, redo and a return to the initial document restore a byte-identical render. The indexed GLB reopens with 582 nodes and 44,988 triangles. Khronos validation reported zero warnings and zero errors. These checks cover geometric proximity and export integrity. Mechanical strength and printability remain untested.
+
+## Experimental oriented variant
+
+[Editable source](../examples/cube/oriented.json) · [Workspace revision 3](../references/cube/oriented.json) · [GLB](artwork/cube-oriented.glb) · [Front](artwork/cube-oriented-assembly-front.png) · [Rear](artwork/cube-oriented-assembly-back.png) · [Measurements](evidence/cube-oriented.json)
+
+![Oriented Aster trial](artwork/cube-oriented-assembly.png)
+
+This trial remains separate from the accepted assembly. Its geometry and camera assumptions were frozen in `2fcced3`, before scoring this variant at both previously seen oblique poses. The upper vents and the projecting front mechanism suggest side A at +90° and side B at −90°, placing the luminous recess toward the generator. The silhouettes alone cannot resolve the assignment. The new model also changes the shoulder profiles and thicknesses, opens the lower intake with internal ribs, recesses the side lights and moves the upper hub and hardware. These changes were evaluated together.
+
+The two [side A](../examples/cube/side_a.pose.json) and [side B](../examples/cube/side_b.pose.json) trials use assumed mesh landmarks and vertical fields of view of 12°, 24°, 36° and 55°. Both selected 24° on fitting marks and hit search limits. Check-mark RMS deteriorated from 5.68 to 7.03 px and 4.76 to 6.65 px respectively. Keep the parallel cameras pending better evidence.
+
+| View | Accepted RMS px | Trial RMS px | Trial IoU | Trial edge recall |
+|---|---:|---:|---:|---:|
+| Front | 4.180 | 4.030 | .957 | .279 |
+| Rear | 3.903 | 3.756 | .960 | .371 |
+| Side A | 3.385 | 2.924 | .964 | .279 |
+| Side B | 3.206 | 3.011 | .964 | .243 |
+| Top | 3.837 | 3.257 | .966 | .267 |
+| Base | 3.309 | 2.986 | .966 | .212 |
+
+[Six-view comparison](artwork/cube-oriented-fit.png). The same frame gives mean IoU .959 → .963, outline RMS 3.637 → 3.327 px and edge F .284 → .296. The 3 px proposal threshold still blocks local moves. [Oblique overlays](artwork/cube-oriented-check.png) show symmetric mean distance improving from 9.010 to 8.599 px and 8.345 to 8.062 px. Overlap fell from .912 on each to **.908 and .909**, both below .910. Keep the original assembly and thresholds. Fresh views are required for an independent test.
+
+The six controls retain their declared ranges. At 0.05 mm assembly tolerance the 477 meshes form one component with no detected crossings or undetermined pairs, also at each individual control endpoint. The 46,936-triangle indexed GLB reopened successfully. Both flat and indexed exports passed Khronos validation. Physical dimensions remain inferred.
+
+The [measured fit](views.md#fit-measured-ovals) suggests changing `hub_radius` from .071875 to .07235718 m. RMS drops from 3.928 to 3.648 px. A .076171875 m trial gets 2.049 px overall but makes the front height error 2.531 px instead of .150 px. The solver rejects it. Neither trial was applied. A separate [local depth comparison](depth.md) uses these same six fit crops and leaves the design untouched.
+
+```sh
+v=target/release/vre
+d=$(mktemp -d)
+p=examples/cube/oriented.json
+w=references/cube/oriented.json
+for t in side_a side_b; do
+  "$v" views "$w" refine_camera "examples/cube/$t.pose.json" > "$d/$t.json"
+done
+"$v" call "$p" compare_views examples/cube/compare.json "$d/fit.png" --views "$w" > "$d/fit.json"
+"$v" call "$p" fit_ovals examples/cube/ovals.json --views "$w" > "$d/ovals.json"
+"$v" call "$p" evaluate_views examples/cube/oriented.evaluate.json "$d/check.png" --views "$w" > "$d/check.json"
+```

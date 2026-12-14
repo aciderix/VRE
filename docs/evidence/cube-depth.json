@@ -1,0 +1,549 @@
+{
+  "project": "examples/cube/oriented.json",
+  "workspace": "references/cube/oriented.json",
+  "document_sha256": "0a4059dac0eec7837bfc6a384d52ba87e543b7f63c8f9b4eefc3198bc5b359ef",
+  "workspace_sha256": "1186d826587a9377c6d7ad0f1384567ed6726dfa96d1b8a0119997c9e830c921",
+  "source_sha256": "8598653e21088ff477c05460368b2e3a30c8c1b5c3e37e4b656e74326909036d",
+  "runs": [
+    {
+      "view": "front",
+      "estimator": "Depth Anything V2 Small q8 ONNX Runtime 1.23.2 CPU 518x560",
+      "weights_sha256": "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d",
+      "map_sha256": "91668e5b33e55b0fdbd7d0bd3e24b117cbe00d1a21e584c80b25f8e0dc4c16f6",
+      "overlap_px": 104515,
+      "spearman": 0.13335554,
+      "mean_abs_rank_delta": 0.30649334,
+      "local_order": [
+        {
+          "agree": 39186,
+          "agreement": 0.7775463,
+          "informative": 50397,
+          "offset_px": 8,
+          "pairs": 203320
+        },
+        {
+          "agree": 69857,
+          "agreement": 0.6798404,
+          "informative": 102755,
+          "offset_px": 24,
+          "pairs": 192591
+        }
+      ],
+      "regions": [
+        {
+          "mean_abs_rank_delta": 0.31728986,
+          "mean_rank_delta": 0.25422055,
+          "part": "rim_seat",
+          "pixels": 11100
+        },
+        {
+          "mean_abs_rank_delta": 0.25449026,
+          "mean_rank_delta": -0.16307853,
+          "part": "porcelain",
+          "pixels": 13527
+        },
+        {
+          "mean_abs_rank_delta": 0.47028527,
+          "mean_rank_delta": 0.47028527,
+          "part": "baseplate",
+          "pixels": 6920
+        }
+      ]
+    },
+    {
+      "view": "rear",
+      "estimator": "Depth Anything V2 Small q8 ONNX Runtime 1.23.2 CPU 518x574",
+      "weights_sha256": "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d",
+      "map_sha256": "24827bc4d91d4b9e0907c60a15e9dca3d5c56175d645fc48b3aa0069e807f15e",
+      "overlap_px": 102305,
+      "spearman": 0.16575058,
+      "mean_abs_rank_delta": 0.28870305,
+      "local_order": [
+        {
+          "agree": 35437,
+          "agreement": 0.670254,
+          "informative": 52871,
+          "offset_px": 8,
+          "pairs": 198920
+        },
+        {
+          "agree": 53347,
+          "agreement": 0.6260503,
+          "informative": 85212,
+          "offset_px": 24,
+          "pairs": 188298
+        }
+      ],
+      "regions": [
+        {
+          "mean_abs_rank_delta": 0.32357183,
+          "mean_rank_delta": 0.32256728,
+          "part": "frame",
+          "pixels": 14118
+        },
+        {
+          "mean_abs_rank_delta": 0.210503,
+          "mean_rank_delta": -0.1612546,
+          "part": "shell",
+          "pixels": 21511
+        },
+        {
+          "mean_abs_rank_delta": 0.4120571,
+          "mean_rank_delta": 0.4005001,
+          "part": "carrier",
+          "pixels": 7167
+        }
+      ]
+    },
+    {
+      "view": "side_a",
+      "estimator": "Depth Anything V2 Small q8 ONNX Runtime 1.23.2 CPU 518x588",
+      "weights_sha256": "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d",
+      "map_sha256": "13643c81063139fdaff4db311f06e74853ac372d5d7a9cbac6d5327a33566667",
+      "overlap_px": 96205,
+      "spearman": -0.020508163,
+      "mean_abs_rank_delta": 0.33572337,
+      "local_order": [
+        {
+          "agree": 18815,
+          "agreement": 0.46279672,
+          "informative": 40655,
+          "offset_px": 8,
+          "pairs": 186553
+        },
+        {
+          "agree": 38745,
+          "agreement": 0.49888623,
+          "informative": 77663,
+          "offset_px": 24,
+          "pairs": 175890
+        }
+      ],
+      "regions": [
+        {
+          "mean_abs_rank_delta": 0.2313261,
+          "mean_rank_delta": -0.19137147,
+          "part": "right_shell",
+          "pixels": 24010
+        },
+        {
+          "mean_abs_rank_delta": 0.558483,
+          "mean_rank_delta": 0.558483,
+          "part": "frame",
+          "pixels": 6546
+        },
+        {
+          "mean_abs_rank_delta": 0.5515831,
+          "mean_rank_delta": 0.5492937,
+          "part": "right_case",
+          "pixels": 3924
+        }
+      ]
+    },
+    {
+      "view": "side_b",
+      "estimator": "Depth Anything V2 Small q8 ONNX Runtime 1.23.2 CPU 518x588",
+      "weights_sha256": "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d",
+      "map_sha256": "ccf0b10d1c19e676ee56b10cd071b15b288d22bb54bd7af2041075578df1b90d",
+      "overlap_px": 95710,
+      "spearman": 0.00019485665,
+      "mean_abs_rank_delta": 0.33128053,
+      "local_order": [
+        {
+          "agree": 19436,
+          "agreement": 0.47568467,
+          "informative": 40859,
+          "offset_px": 8,
+          "pairs": 185639
+        },
+        {
+          "agree": 37926,
+          "agreement": 0.48714885,
+          "informative": 77853,
+          "offset_px": 24,
+          "pairs": 175053
+        }
+      ],
+      "regions": [
+        {
+          "mean_abs_rank_delta": 0.22223409,
+          "mean_rank_delta": -0.18072948,
+          "part": "left_shell",
+          "pixels": 23826
+        },
+        {
+          "mean_abs_rank_delta": 0.5443042,
+          "mean_rank_delta": 0.5443042,
+          "part": "frame",
+          "pixels": 6344
+        },
+        {
+          "mean_abs_rank_delta": 0.56463724,
+          "mean_rank_delta": 0.5603925,
+          "part": "left_case",
+          "pixels": 3902
+        }
+      ]
+    },
+    {
+      "view": "top",
+      "estimator": "Depth Anything V2 Small q8 ONNX Runtime 1.23.2 CPU 518x616",
+      "weights_sha256": "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d",
+      "map_sha256": "8e96f18768a62a91c8e4e915fd6a4ed844af186da410cb86af14b42af166e652",
+      "overlap_px": 88468,
+      "spearman": 0.22854637,
+      "mean_abs_rank_delta": 0.27394864,
+      "local_order": [
+        {
+          "agree": 28166,
+          "agreement": 0.6749904,
+          "informative": 41728,
+          "offset_px": 8,
+          "pairs": 171628
+        },
+        {
+          "agree": 62971,
+          "agreement": 0.67461216,
+          "informative": 93344,
+          "offset_px": 24,
+          "pairs": 161507
+        }
+      ],
+      "regions": [
+        {
+          "mean_abs_rank_delta": 0.31911197,
+          "mean_rank_delta": 0.28576782,
+          "part": "cap_plate",
+          "pixels": 12712
+        },
+        {
+          "mean_abs_rank_delta": 0.407915,
+          "mean_rank_delta": 0.40454066,
+          "part": "frame",
+          "pixels": 6641
+        },
+        {
+          "mean_abs_rank_delta": 0.8377347,
+          "mean_rank_delta": -0.8377347,
+          "part": "roof_hub_cap",
+          "pixels": 2225
+        }
+      ]
+    },
+    {
+      "view": "base",
+      "estimator": "Depth Anything V2 Small q8 ONNX Runtime 1.23.2 CPU 518x616",
+      "weights_sha256": "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d",
+      "map_sha256": "fd94c4a1e40562955e07be449afad93e6ae83071a9c9d4ca71b089c25307e1d2",
+      "overlap_px": 83225,
+      "spearman": 0.1525243,
+      "mean_abs_rank_delta": 0.3059969,
+      "local_order": [
+        {
+          "agree": 25086,
+          "agreement": 0.6381095,
+          "informative": 39313,
+          "offset_px": 8,
+          "pairs": 161321
+        },
+        {
+          "agree": 42341,
+          "agreement": 0.5698347,
+          "informative": 74304,
+          "offset_px": 24,
+          "pairs": 151480
+        }
+      ],
+      "regions": [
+        {
+          "mean_abs_rank_delta": 0.3243913,
+          "mean_rank_delta": 0.3243913,
+          "part": "hatch",
+          "pixels": 17091
+        },
+        {
+          "mean_abs_rank_delta": 0.305985,
+          "mean_rank_delta": 0.3058178,
+          "part": "frame",
+          "pixels": 5340
+        },
+        {
+          "mean_abs_rank_delta": 0.5273825,
+          "mean_rank_delta": -0.5273825,
+          "part": "starboard_sill_beam",
+          "pixels": 2996
+        }
+      ]
+    },
+    {
+      "view": "front",
+      "estimator": "Depth Anything V2 Small fp32 ONNX Runtime 1.23.2 CPU 518x560",
+      "weights_sha256": "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c",
+      "map_sha256": "3cf6a29ec7fe6d6363c18e5363347074c21c460b816651c4c42dd8ec05fc50cb",
+      "overlap_px": 104515,
+      "spearman": 0.14572074,
+      "mean_abs_rank_delta": 0.30466855,
+      "local_order": [
+        {
+          "agree": 38107,
+          "agreement": 0.7769328,
+          "informative": 49048,
+          "offset_px": 8,
+          "pairs": 203320
+        },
+        {
+          "agree": 69702,
+          "agreement": 0.68913627,
+          "informative": 101144,
+          "offset_px": 24,
+          "pairs": 192591
+        }
+      ],
+      "regions": [
+        {
+          "mean_abs_rank_delta": 0.29987964,
+          "mean_rank_delta": 0.24489112,
+          "part": "rim_seat",
+          "pixels": 11100
+        },
+        {
+          "mean_abs_rank_delta": 0.47697982,
+          "mean_rank_delta": 0.47697982,
+          "part": "baseplate",
+          "pixels": 6920
+        },
+        {
+          "mean_abs_rank_delta": 0.24397948,
+          "mean_rank_delta": -0.15939656,
+          "part": "porcelain",
+          "pixels": 13527
+        }
+      ]
+    },
+    {
+      "view": "rear",
+      "estimator": "Depth Anything V2 Small fp32 ONNX Runtime 1.23.2 CPU 518x574",
+      "weights_sha256": "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c",
+      "map_sha256": "a3391b568a52425c80671e0f58dc0db25ce18cd98f6c3ef3d33cb643e105da4d",
+      "overlap_px": 102305,
+      "spearman": 0.1636074,
+      "mean_abs_rank_delta": 0.28576005,
+      "local_order": [
+        {
+          "agree": 35145,
+          "agreement": 0.658368,
+          "informative": 53382,
+          "offset_px": 8,
+          "pairs": 198920
+        },
+        {
+          "agree": 54367,
+          "agreement": 0.6245348,
+          "informative": 87052,
+          "offset_px": 24,
+          "pairs": 188298
+        }
+      ],
+      "regions": [
+        {
+          "mean_abs_rank_delta": 0.20488712,
+          "mean_rank_delta": -0.15898883,
+          "part": "shell",
+          "pixels": 21511
+        },
+        {
+          "mean_abs_rank_delta": 0.30975762,
+          "mean_rank_delta": 0.30659428,
+          "part": "frame",
+          "pixels": 14118
+        },
+        {
+          "mean_abs_rank_delta": 0.4023665,
+          "mean_rank_delta": 0.39238825,
+          "part": "carrier",
+          "pixels": 7167
+        }
+      ]
+    },
+    {
+      "view": "side_a",
+      "estimator": "Depth Anything V2 Small fp32 ONNX Runtime 1.23.2 CPU 518x588",
+      "weights_sha256": "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c",
+      "map_sha256": "09b1310143f148acc369a9c9b64fa2dbbc2309b411927cf36d97b65ac4eced90",
+      "overlap_px": 96205,
+      "spearman": -0.03196727,
+      "mean_abs_rank_delta": 0.33899722,
+      "local_order": [
+        {
+          "agree": 18794,
+          "agreement": 0.46478385,
+          "informative": 40436,
+          "offset_px": 8,
+          "pairs": 186553
+        },
+        {
+          "agree": 38192,
+          "agreement": 0.48843247,
+          "informative": 78193,
+          "offset_px": 24,
+          "pairs": 175890
+        }
+      ],
+      "regions": [
+        {
+          "mean_abs_rank_delta": 0.23024055,
+          "mean_rank_delta": -0.19354738,
+          "part": "right_shell",
+          "pixels": 24010
+        },
+        {
+          "mean_abs_rank_delta": 0.5598175,
+          "mean_rank_delta": 0.5598175,
+          "part": "frame",
+          "pixels": 6546
+        },
+        {
+          "mean_abs_rank_delta": 0.548313,
+          "mean_rank_delta": 0.54650706,
+          "part": "right_case",
+          "pixels": 3924
+        }
+      ]
+    },
+    {
+      "view": "side_b",
+      "estimator": "Depth Anything V2 Small fp32 ONNX Runtime 1.23.2 CPU 518x588",
+      "weights_sha256": "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c",
+      "map_sha256": "603f9ef6f70f59a73c97827842ac514ec75ce38b25daee0eb5f4cf5d1a8479fb",
+      "overlap_px": 95710,
+      "spearman": -0.013762137,
+      "mean_abs_rank_delta": 0.33475006,
+      "local_order": [
+        {
+          "agree": 19326,
+          "agreement": 0.47836635,
+          "informative": 40400,
+          "offset_px": 8,
+          "pairs": 185639
+        },
+        {
+          "agree": 37224,
+          "agreement": 0.48246366,
+          "informative": 77154,
+          "offset_px": 24,
+          "pairs": 175053
+        }
+      ],
+      "regions": [
+        {
+          "mean_abs_rank_delta": 0.22609645,
+          "mean_rank_delta": -0.18765561,
+          "part": "left_shell",
+          "pixels": 23826
+        },
+        {
+          "mean_abs_rank_delta": 0.5412941,
+          "mean_rank_delta": 0.5412941,
+          "part": "frame",
+          "pixels": 6344
+        },
+        {
+          "mean_abs_rank_delta": 0.55923486,
+          "mean_rank_delta": 0.5542045,
+          "part": "left_case",
+          "pixels": 3902
+        }
+      ]
+    },
+    {
+      "view": "top",
+      "estimator": "Depth Anything V2 Small fp32 ONNX Runtime 1.23.2 CPU 518x616",
+      "weights_sha256": "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c",
+      "map_sha256": "9e814847d9cd60c278e590b3a5e18aca2c9b577fc8525cf7d8cc881a3ff6bcf1",
+      "overlap_px": 88468,
+      "spearman": 0.19363777,
+      "mean_abs_rank_delta": 0.28064024,
+      "local_order": [
+        {
+          "agree": 27006,
+          "agreement": 0.67192477,
+          "informative": 40192,
+          "offset_px": 8,
+          "pairs": 171628
+        },
+        {
+          "agree": 61311,
+          "agreement": 0.6683199,
+          "informative": 91739,
+          "offset_px": 24,
+          "pairs": 161507
+        }
+      ],
+      "regions": [
+        {
+          "mean_abs_rank_delta": 0.31779802,
+          "mean_rank_delta": 0.2906504,
+          "part": "cap_plate",
+          "pixels": 12712
+        },
+        {
+          "mean_abs_rank_delta": 0.42990252,
+          "mean_rank_delta": 0.42863742,
+          "part": "frame",
+          "pixels": 6641
+        },
+        {
+          "mean_abs_rank_delta": 0.8724206,
+          "mean_rank_delta": -0.8724206,
+          "part": "roof_hub_cap",
+          "pixels": 2225
+        }
+      ]
+    },
+    {
+      "view": "base",
+      "estimator": "Depth Anything V2 Small fp32 ONNX Runtime 1.23.2 CPU 518x616",
+      "weights_sha256": "afb6a5c28f3b6bf1618c6e43f02073ef9dfdc70e937502d51603e57b0a1df10c",
+      "map_sha256": "2440d077114a09eb1710d161ca48f68704b7e533d4ea33636185e92adeaaced4",
+      "overlap_px": 83225,
+      "spearman": 0.17184842,
+      "mean_abs_rank_delta": 0.29631114,
+      "local_order": [
+        {
+          "agree": 23339,
+          "agreement": 0.6233874,
+          "informative": 37439,
+          "offset_px": 8,
+          "pairs": 161321
+        },
+        {
+          "agree": 40518,
+          "agreement": 0.5587996,
+          "informative": 72509,
+          "offset_px": 24,
+          "pairs": 151480
+        }
+      ],
+      "regions": [
+        {
+          "mean_abs_rank_delta": 0.26637733,
+          "mean_rank_delta": 0.26637733,
+          "part": "hatch",
+          "pixels": 17091
+        },
+        {
+          "mean_abs_rank_delta": 0.304223,
+          "mean_rank_delta": 0.30314675,
+          "part": "frame",
+          "pixels": 5340
+        },
+        {
+          "mean_abs_rank_delta": 0.51270425,
+          "mean_rank_delta": -0.51270425,
+          "part": "starboard_sill_beam",
+          "pixels": 2996
+        }
+      ]
+    }
+  ]
+}

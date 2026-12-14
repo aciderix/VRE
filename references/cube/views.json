@@ -1,7 +1,7 @@
 {
   "format": "vre-views-1",
   "id": "mechanical_cube",
-  "revision": 3,
+  "revision": 2,
   "sources": [
     {
       "id": "sheet",
@@ -286,7 +286,7 @@
       "role": "fit",
       "orientation": "side with cyan inset at image left",
       "camera": {
-        "yaw_deg": 90.0,
+        "yaw_deg": -90.0,
         "pitch_deg": 0.0
       },
       "visibility": "complete",
@@ -301,7 +301,7 @@
         "lower_gold_slashes"
       ],
       "origin": "imported",
-      "note": "Inferred side assignment based on the visible front projection beside the cyan inset, upper vents and slotted lower guard. The two panels are near mirrors. Pitch zero remains a hypothesis. Window, marks and mask retained from revision 2.",
+      "note": "Window and landmarks read by hand on a 1280 × 960 display of the sheet, then scaled by 1.13125. Silhouette from view_mask with automatic settings (step 3), checked on its overlay. Camera: pitch 0 is a hypothesis; silhouettes do not determine the elevation of the face views. The yaw sign of the two sides is unconfirmed.",
       "silhouette": {
         "outer": [
           [
@@ -398,7 +398,7 @@
       "role": "fit",
       "orientation": "side with cyan inset at image right",
       "camera": {
-        "yaw_deg": -90.0,
+        "yaw_deg": 90.0,
         "pitch_deg": 0.0
       },
       "visibility": "complete",
@@ -413,7 +413,7 @@
         "lower_gold_slashes"
       ],
       "origin": "imported",
-      "note": "Inferred side assignment based on the visible front projection beside the cyan inset, upper vents and slotted lower guard. The two panels are near mirrors. Pitch zero remains a hypothesis. Window, marks and mask retained from revision 2.",
+      "note": "Window and landmarks read by hand on a 1280 × 960 display of the sheet, then scaled by 1.13125. Silhouette from view_mask with automatic settings (step 3), checked on its overlay. Camera: pitch 0 is a hypothesis; silhouettes do not determine the elevation of the face views. The yaw sign of the two sides is unconfirmed.",
       "silhouette": {
         "outer": [
           [
@@ -2036,241 +2036,6 @@
         }
       ],
       "revision": 2
-    },
-    {
-      "actor": "cli",
-      "at": 1797229058,
-      "changes": [
-        {
-          "id": "side_a",
-          "op": "put_view"
-        },
-        {
-          "id": "side_b",
-          "op": "put_view"
-        }
-      ],
-      "label": "Infer cooler handedness from the exposed hub and lower corner slots",
-      "replaced": [
-        {
-          "camera": {
-            "pitch_deg": 0.0,
-            "yaw_deg": -90.0
-          },
-          "features": [
-            "side_louvers",
-            "cyan_inset",
-            "upper_vents",
-            "lower_gold_slashes"
-          ],
-          "id": "side_a",
-          "landmarks": {
-            "cyan_inset_center": [822.419, 320.144],
-            "grille_center": [909.525, 322.406]
-          },
-          "note": "Window and landmarks read by hand on a 1280 × 960 display of the sheet, then scaled by 1.13125. Silhouette from view_mask with automatic settings (step 3), checked on its overlay. Camera: pitch 0 is a hypothesis; silhouettes do not determine the elevation of the face views. The yaw sign of the two sides is unconfirmed.",
-          "orientation": "side with cyan inset at image left",
-          "origin": "imported",
-          "role": "fit",
-          "silhouette": {
-            "outer": [
-              [
-                [828.0, 147.0],
-                [833.0, 150.0],
-                [844.0, 150.0],
-                [845.0, 148.0],
-                [891.0, 149.0],
-                [892.0, 147.0],
-                [919.0, 147.0],
-                [920.0, 149.0],
-                [935.0, 150.0],
-                [936.0, 148.0],
-                [971.0, 150.0],
-                [976.0, 147.0],
-                [1024.0, 148.0],
-                [1031.0, 152.0],
-                [1032.0, 154.0],
-                [1034.0, 154.0],
-                [1035.0, 156.0],
-                [1042.0, 156.0],
-                [1052.0, 167.0],
-                [1054.0, 167.0],
-                [1056.0, 171.0],
-                [1057.0, 214.0],
-                [1056.0, 245.0],
-                [1054.0, 245.0],
-                [1054.0, 248.0],
-                [1051.0, 249.0],
-                [1052.0, 251.0],
-                [1050.0, 252.0],
-                [1049.0, 265.0],
-                [1049.0, 351.0],
-                [1051.0, 357.0],
-                [1051.0, 377.0],
-                [1052.0, 379.0],
-                [1054.0, 379.0],
-                [1055.0, 382.0],
-                [1056.0, 427.0],
-                [1054.0, 447.0],
-                [1052.0, 448.0],
-                [1051.0, 453.0],
-                [1049.0, 453.0],
-                [1049.0, 456.0],
-                [1046.0, 457.0],
-                [1047.0, 459.0],
-                [1043.0, 461.0],
-                [1044.0, 463.0],
-                [1041.0, 465.0],
-                [1040.0, 469.0],
-                [1038.0, 469.0],
-                [1038.0, 472.0],
-                [1034.0, 473.0],
-                [1032.0, 477.0],
-                [1012.0, 482.0],
-                [978.0, 482.0],
-                [977.0, 480.0],
-                [830.0, 480.0],
-                [828.0, 482.0],
-                [803.0, 482.0],
-                [772.0, 478.0],
-                [772.0, 476.0],
-                [768.0, 474.0],
-                [767.0, 469.0],
-                [763.0, 467.0],
-                [764.0, 465.0],
-                [760.0, 464.0],
-                [759.0, 460.0],
-                [756.0, 457.0],
-                [754.0, 437.0],
-                [756.0, 394.0],
-                [756.0, 349.0],
-                [753.0, 345.0],
-                [753.0, 280.0],
-                [754.0, 273.0],
-                [756.0, 270.0],
-                [756.0, 259.0],
-                [754.0, 241.0],
-                [754.0, 193.0],
-                [752.0, 192.0],
-                [752.0, 169.0],
-                [761.0, 159.0],
-                [769.0, 158.0],
-                [775.0, 152.0],
-                [782.0, 148.0]
-              ]
-            ]
-          },
-          "source": "sheet",
-          "visibility": "complete",
-          "window_px": [735, 118, 1078, 511]
-        },
-        {
-          "camera": {
-            "pitch_deg": 0.0,
-            "yaw_deg": 90.0
-          },
-          "features": [
-            "side_louvers",
-            "cyan_inset",
-            "upper_vents",
-            "lower_gold_slashes"
-          ],
-          "id": "side_b",
-          "landmarks": {
-            "cyan_inset_center": [1347.319, 320.144],
-            "grille_center": [1255.688, 322.406]
-          },
-          "note": "Window and landmarks read by hand on a 1280 × 960 display of the sheet, then scaled by 1.13125. Silhouette from view_mask with automatic settings (step 3), checked on its overlay. Camera: pitch 0 is a hypothesis; silhouettes do not determine the elevation of the face views. The yaw sign of the two sides is unconfirmed.",
-          "orientation": "side with cyan inset at image right",
-          "origin": "imported",
-          "role": "fit",
-          "silhouette": {
-            "outer": [
-              [
-                [1194.0, 147.0],
-                [1207.0, 149.0],
-                [1232.0, 148.0],
-                [1234.0, 150.0],
-                [1250.0, 149.0],
-                [1251.0, 147.0],
-                [1279.0, 147.0],
-                [1283.0, 150.0],
-                [1333.0, 150.0],
-                [1335.0, 148.0],
-                [1344.0, 147.0],
-                [1389.0, 148.0],
-                [1401.0, 158.0],
-                [1407.0, 158.0],
-                [1417.0, 168.0],
-                [1417.0, 240.0],
-                [1415.0, 242.0],
-                [1416.0, 346.0],
-                [1414.0, 349.0],
-                [1417.0, 436.0],
-                [1414.0, 448.0],
-                [1414.0, 455.0],
-                [1411.0, 459.0],
-                [1409.0, 459.0],
-                [1410.0, 461.0],
-                [1407.0, 463.0],
-                [1407.0, 466.0],
-                [1403.0, 467.0],
-                [1403.0, 472.0],
-                [1402.0, 470.0],
-                [1400.0, 471.0],
-                [1401.0, 475.0],
-                [1398.0, 474.0],
-                [1396.0, 478.0],
-                [1368.0, 481.0],
-                [1341.0, 481.0],
-                [1341.0, 479.0],
-                [1194.0, 479.0],
-                [1193.0, 481.0],
-                [1189.0, 482.0],
-                [1163.0, 482.0],
-                [1140.0, 477.0],
-                [1138.0, 474.0],
-                [1132.0, 471.0],
-                [1131.0, 468.0],
-                [1129.0, 468.0],
-                [1127.0, 461.0],
-                [1125.0, 461.0],
-                [1124.0, 458.0],
-                [1121.0, 456.0],
-                [1122.0, 454.0],
-                [1120.0, 454.0],
-                [1120.0, 451.0],
-                [1118.0, 451.0],
-                [1117.0, 441.0],
-                [1115.0, 441.0],
-                [1115.0, 382.0],
-                [1118.0, 379.0],
-                [1118.0, 375.0],
-                [1120.0, 375.0],
-                [1119.0, 363.0],
-                [1121.0, 352.0],
-                [1121.0, 263.0],
-                [1120.0, 249.0],
-                [1118.0, 249.0],
-                [1114.0, 242.0],
-                [1115.0, 171.0],
-                [1117.0, 167.0],
-                [1119.0, 167.0],
-                [1129.0, 156.0],
-                [1138.0, 156.0],
-                [1140.0, 153.0],
-                [1142.0, 153.0],
-                [1144.0, 150.0],
-                [1148.0, 148.0]
-              ]
-            ]
-          },
-          "source": "sheet",
-          "visibility": "complete",
-          "window_px": [1091, 118, 1439, 511]
-        }
-      ],
-      "revision": 3
     }
   ]
 }

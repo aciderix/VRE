@@ -76,7 +76,7 @@ Proposed flow:
 
 A monocular depth model may provide relative depth. Metric-depth variants or external scale references are needed when physical dimensions matter. Even metric depth at visible pixels does not automatically reconstruct hidden surfaces or exact object boundaries.
 
-The native path accepts agent annotations and geometric image analysis. Later comparison experiments may use Depth Anything V2 or SAM 2 through optional adapters.
+The native path accepts agent annotations and geometric image analysis. An [optional local Depth Anything V2 Small adapter](depth.md) produces relative maps from construction views. The Rust `compare_depth` tool compares ordering with the visible mesh and reports discrepancies by part. The native benchmark remains independent of this experiment. Segmentation workers remain future work.
 
 ### One-image output policy
 

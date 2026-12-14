@@ -1,0 +1,442 @@
+{
+  "freeze": "examples/cube/oriented.evaluate.json",
+  "promoted": false,
+  "frame": {
+    "centre_m": [
+      0.0,
+      0.007249,
+      0.0
+    ],
+    "unit_m": 1.1024144
+  },
+  "score": {
+    "edge_f": 0.296,
+    "edge_precision": 0.32,
+    "edge_recall": 0.275,
+    "iou": 0.963,
+    "outline_rms_px": 3.327
+  },
+  "construction": [
+    {
+      "id": "front",
+      "silhouette": {
+        "excess_px": 2807.0,
+        "iou": 0.957,
+        "missing_px": 1888.0,
+        "outline_beyond_tolerance": 0.706,
+        "outline_max_px": 11.214,
+        "outline_rms_px": 4.03,
+        "runs": 28
+      },
+      "recall": 0.279,
+      "precision": 0.314
+    },
+    {
+      "id": "rear",
+      "silhouette": {
+        "excess_px": 2099.0,
+        "iou": 0.96,
+        "missing_px": 2122.0,
+        "outline_beyond_tolerance": 0.732,
+        "outline_max_px": 9.793,
+        "outline_rms_px": 3.756,
+        "runs": 25
+      },
+      "recall": 0.371,
+      "precision": 0.443
+    },
+    {
+      "id": "side_a",
+      "silhouette": {
+        "excess_px": 1641.0,
+        "iou": 0.964,
+        "missing_px": 1935.0,
+        "outline_beyond_tolerance": 0.554,
+        "outline_max_px": 9.242,
+        "outline_rms_px": 2.924,
+        "runs": 30
+      },
+      "recall": 0.279,
+      "precision": 0.311
+    },
+    {
+      "id": "side_b",
+      "silhouette": {
+        "excess_px": 1546.0,
+        "iou": 0.964,
+        "missing_px": 2003.0,
+        "outline_beyond_tolerance": 0.559,
+        "outline_max_px": 9.437,
+        "outline_rms_px": 3.011,
+        "runs": 29
+      },
+      "recall": 0.243,
+      "precision": 0.261
+    },
+    {
+      "id": "top",
+      "silhouette": {
+        "excess_px": 1508.0,
+        "iou": 0.966,
+        "missing_px": 1618.0,
+        "outline_beyond_tolerance": 0.424,
+        "outline_max_px": 11.108,
+        "outline_rms_px": 3.257,
+        "runs": 31
+      },
+      "recall": 0.267,
+      "precision": 0.362
+    },
+    {
+      "id": "base",
+      "silhouette": {
+        "excess_px": 1740.0,
+        "iou": 0.966,
+        "missing_px": 1233.0,
+        "outline_beyond_tolerance": 0.524,
+        "outline_max_px": 8.029,
+        "outline_rms_px": 2.986,
+        "runs": 31
+      },
+      "recall": 0.212,
+      "precision": 0.229
+    }
+  ],
+  "consistency": [
+    {
+      "id": "front_oblique",
+      "silhouette": {
+        "excess_px": 4427.0,
+        "iou": 0.908,
+        "missing_px": 5439.0,
+        "outline_beyond_tolerance": 0.906,
+        "outline_max_px": 20.303,
+        "outline_rms_px": 9.313,
+        "runs": 18,
+        "symmetric_mean_px": 8.599,
+        "symmetric_percent_diagonal": 1.726,
+        "touches_border": false,
+        "worst_runs": [
+          {
+            "from_px": [
+              1010.111,
+              909.444
+            ],
+            "length_px": 161.0,
+            "max_px": -20.303,
+            "mean_px": -11.819,
+            "part": "starboard_sill_beam",
+            "to_px": [
+              914.176,
+              950.824
+            ]
+          },
+          {
+            "from_px": [
+              722.0,
+              827.0
+            ],
+            "length_px": 126.0,
+            "max_px": 17.0,
+            "mean_px": 13.181,
+            "part": "port_post_rail",
+            "to_px": [
+              722.0,
+              721.0
+            ]
+          },
+          {
+            "from_px": [
+              829.0,
+              937.0
+            ],
+            "length_px": 146.0,
+            "max_px": -17.241,
+            "mean_px": -9.389,
+            "part": "forward_sill_return",
+            "to_px": [
+              739.0,
+              899.0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rear_oblique",
+      "silhouette": {
+        "excess_px": 6023.0,
+        "iou": 0.909,
+        "missing_px": 3570.0,
+        "outline_beyond_tolerance": 0.883,
+        "outline_max_px": 22.538,
+        "outline_rms_px": 9.266,
+        "runs": 20,
+        "symmetric_mean_px": 8.062,
+        "symmetric_percent_diagonal": 1.647,
+        "touches_border": false,
+        "worst_runs": [
+          {
+            "from_px": [
+              1426.0,
+              720.0
+            ],
+            "length_px": 124.0,
+            "max_px": 18.0,
+            "mean_px": 13.892,
+            "part": "aft_post_rail",
+            "to_px": [
+              1423.714,
+              827.143
+            ]
+          },
+          {
+            "from_px": [
+              1154.0,
+              622.0
+            ],
+            "length_px": 178.0,
+            "max_px": 14.086,
+            "mean_px": 9.119,
+            "part": "forward_lintel_beam",
+            "to_px": [
+              1305.0,
+              595.0
+            ]
+          },
+          {
+            "from_px": [
+              1233.571,
+              950.143
+            ],
+            "length_px": 156.0,
+            "max_px": -22.538,
+            "mean_px": -10.396,
+            "part": "starboard_sill_beam",
+            "to_px": [
+              1124.0,
+              897.0
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "fit_ovals": {
+    "conflict": {
+      "rms_px": 2.0488737,
+      "value": 0.076171875,
+      "worse": [
+        {
+          "axis": "height",
+          "error_before_px": 0.15049648,
+          "error_trial_px": 2.5306864,
+          "id": "front.oval0"
+        }
+      ]
+    },
+    "edit": {
+      "changes": [
+        {
+          "key": "hub_radius",
+          "op": "set",
+          "value": 0.07235718
+        }
+      ],
+      "label": "Fit hub_radius across views",
+      "revision": 0
+    },
+    "evaluations": 28,
+    "evidence": [
+      {
+        "camera": {
+          "exposure_ev": 0.0,
+          "ground_shadow": false,
+          "height": 393,
+          "key_light": [
+            -0.49,
+            0.68,
+            0.59
+          ],
+          "mode": "beauty",
+          "pitch": 0.0,
+          "span": 1.2596476,
+          "target": [
+            0.0016026051,
+            0.00404379,
+            0.0
+          ],
+          "transparent": true,
+          "width": 360,
+          "yaw": 0.0,
+          "zoom": 1.0
+        },
+        "center_px": [
+          192.4332,
+          312.07437
+        ],
+        "coverage": 1.0,
+        "id": "front.oval0",
+        "rms_px": 0.25879475,
+        "source": "sheet",
+        "source_sha256": "8598653e21088ff477c05460368b2e3a30c8c1b5c3e37e4b656e74326909036d",
+        "window_px": [
+          9,
+          118,
+          369,
+          511
+        ]
+      },
+      {
+        "camera": {
+          "exposure_ev": 0.0,
+          "ground_shadow": false,
+          "height": 402,
+          "key_light": [
+            -0.49,
+            0.68,
+            0.59
+          ],
+          "mode": "beauty",
+          "pitch": 90.0,
+          "span": 1.3572758,
+          "target": [
+            -0.0033763081,
+            0.007249,
+            -0.011817078
+          ],
+          "transparent": true,
+          "width": 339,
+          "yaw": 0.0,
+          "zoom": 1.0
+        },
+        "center_px": [
+          180.83234,
+          769.9359
+        ],
+        "coverage": 0.96581197,
+        "id": "top.oval4",
+        "rms_px": 0.301329,
+        "source": "sheet",
+        "source_sha256": "8598653e21088ff477c05460368b2e3a30c8c1b5c3e37e4b656e74326909036d",
+        "window_px": [
+          9,
+          575,
+          348,
+          977
+        ]
+      }
+    ],
+    "frame": {
+      "centre_m": [
+        0.0,
+        0.007249,
+        0.0
+      ],
+      "unit_m": 1.1024144
+    },
+    "from": 0.071875,
+    "guard_m": 0.00005,
+    "inconsistent_views": [],
+    "key": "hub_radius",
+    "observations": [
+      {
+        "after_px": [
+          45.14972,
+          45.14972
+        ],
+        "before_px": [
+          44.848846,
+          44.848846
+        ],
+        "center_offset_after_px": 0.5439776,
+        "center_offset_before_px": 0.5439776,
+        "id": "front.oval0",
+        "part": "hub_cap",
+        "target_px": [
+          46.73867,
+          44.999344
+        ]
+      },
+      {
+        "after_px": [
+          53.57715,
+          53.57715
+        ],
+        "before_px": [
+          53.220123,
+          53.220108
+        ],
+        "center_offset_after_px": 1.420803,
+        "center_offset_before_px": 1.420803,
+        "id": "top.oval4",
+        "part": "roof_hub_cap",
+        "target_px": [
+          58.61093,
+          58.61093
+        ]
+      }
+    ],
+    "rejected": {
+      "assembly": 0,
+      "invalid": 0,
+      "protected": 0,
+      "regression": 17
+    },
+    "revision": 0,
+    "rms_after_px": 3.647785,
+    "rms_before_px": 3.927973,
+    "to": 0.07235718,
+    "workspace_sha256": "1186d826587a9377c6d7ad0f1384567ed6726dfa96d1b8a0119997c9e830c921"
+  },
+  "side_poses": [
+    {
+      "view": "side_a",
+      "seed": {
+        "ambiguous": false,
+        "check_rms_px": 5.682168,
+        "fit_rms_px": 16.933239,
+        "fov_y_deg": null,
+        "pitch_deg": 0.0,
+        "yaw_deg": 90.0
+      },
+      "trial": {
+        "ambiguous": false,
+        "check_rms_px": 7.034692,
+        "fit_rms_px": 13.277575,
+        "fov_y_deg": 24.0,
+        "pitch_deg": -15.0,
+        "yaw_deg": 102.0
+      },
+      "warnings": [
+        "different lenses agree within 0.25 px on fitting marks",
+        "pose reached a search bound",
+        "check error increased against seed or parallel fit"
+      ]
+    },
+    {
+      "view": "side_b",
+      "seed": {
+        "ambiguous": false,
+        "check_rms_px": 4.761006,
+        "fit_rms_px": 16.291328,
+        "fov_y_deg": null,
+        "pitch_deg": 0.0,
+        "yaw_deg": -90.0
+      },
+      "trial": {
+        "ambiguous": false,
+        "check_rms_px": 6.6457686,
+        "fit_rms_px": 12.319908,
+        "fov_y_deg": 24.0,
+        "pitch_deg": -15.0,
+        "yaw_deg": -102.0
+      },
+      "warnings": [
+        "different lenses agree within 0.25 px on fitting marks",
+        "pose reached a search bound",
+        "check error increased against seed or parallel fit"
+      ]
+    }
+  ]
+}

@@ -6,6 +6,7 @@
 //! The comparison is read-only. It measures image agreement under camera
 //! hypotheses, not hidden geometry, materials or physical scale.
 mod align;
+pub mod depth;
 mod evaluate;
 pub(crate) use evaluate::digest;
 mod field;

@@ -301,7 +301,16 @@ fn compact(mut schema: Value, tool: &str) -> Value {
             )],
         );
     }
-    // Keep typed camera settings and range checks everywhere. Describe
+    if matches!(tool, "compare_depth" | "fit_views") {
+        point(
+            &mut schema,
+            &[(
+                "#/$defs/Camera",
+                "Fixed camera with target and span. See vre://schema/camera.",
+            )],
+        );
+    }
+    // Keep typed camera settings and range checks in the render tools. Describe
     // every camera property once, on render and in the full schema resource.
     if tool != "render"
         && let Some(camera) = schema.pointer_mut("/$defs/Camera")
@@ -630,6 +639,12 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "Fit one camera from model points or triangulated donors. Compare parallel and perspective, withholding check marks."
         ));
         list.push(tool!(
+            "compare_depth",
+            crate::likeness::depth::Request,
+            READ,
+            "Compare optional local relative depth to visible surface ranks in a fit view. Returns discrepancies by part and a sheet."
+        ));
+        list.push(tool!(
             "fit_ovals",
             crate::fit::views::ovals::Request,
             READ,
@@ -935,6 +950,19 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                 }),
                 "fit" => crate::fit::solve(doc, &decode(args)?)?,
                 "fit_views" => crate::fit::views::solve(&project, &decode(args)?, &host.control)?,
+                "compare_depth" => {
+                    let path = host.views.ok_or_else(|| {
+                        Error::precondition("start the host with --views FILE").with_target(name)
+                    })?;
+                    let (data, png) = crate::likeness::depth::compare(
+                        &project,
+                        path,
+                        &decode(args)?,
+                        &host.control,
+                    )?;
+                    images.push(png);
+                    data
+                }
                 "fit_ovals" => {
                     let path = host.views.ok_or_else(|| {
                         Error::precondition("start the host with --views FILE").with_target(name)

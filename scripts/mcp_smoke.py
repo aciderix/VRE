@@ -55,7 +55,7 @@ async def exercise(session, export):
             check(result.isError and expect_error in block.text, f"{name}: {block.text}")
             return
         check(not result.isError, f"{name}: {block.text}")
-        if name in {"render", "view_features", "compare_views", "evaluate_views"} or (name == "delivery" and "proof_camera" in args):
+        if name in {"render", "view_features", "compare_views", "evaluate_views", "compare_depth"} or (name == "delivery" and "proof_camera" in args):
             image = result.content[1]
             check(isinstance(image, ImageContent) and image.mimeType == "image/png", "missing PNG")
             data = base64.b64decode(image.data, validate=True)
@@ -111,7 +111,7 @@ async def exercise(session, export):
     check(await call("summary") == created, "fit_views changed the project")
 
     check("compare_views" in schemas and hints["compare_views"].readOnlyHint, "missing likeness contract")
-    likeness = await call("compare_views", {"views": ["front", "rear", "top"]})
+    likeness = await call("compare_views", {"detail": "parts", "views": ["front", "rear", "top"]})
     check(not likeness["preview"] and len(likeness["views"]) == 3 and
           0 <= likeness["score"]["iou"] <= 1, "unexpected likeness summary")
     check(await call("summary") == created, "compare_views changed the project")
@@ -120,6 +120,19 @@ async def exercise(session, export):
     check("fit_ovals" in schemas and hints["fit_ovals"].readOnlyHint, "missing measured fit contract")
     measured = json.loads((ROOT / "examples/cube/ovals.json").read_text(encoding="utf-8"))
     await call("fit_ovals", {**measured, "workspace_sha256": "0"*64}, expect_error="integrity")
+    check("compare_depth" in schemas and hints["compare_depth"].readOnlyHint, "missing depth contract")
+    sheet = json.loads((ROOT / "references/cube/views.json").read_text(encoding="utf-8"))
+    camera = next(row["render_camera"] for row in likeness["views"] if row["id"] == "front")
+    ramp = bytes(y * 255 // camera["height"] for y in range(camera["height"]) for _ in range(camera["width"]))
+    result = await call("compare_depth", {
+        "view": "front", "window_px": next(v["window_px"] for v in sheet["views"] if v["id"] == "front"),
+        "source_sha256": sheet["sources"][0]["sha256"], "workspace_sha256": likeness["workspace_sha256"],
+        "estimator": "synthetic ramp", "weights_sha256": "0"*64, "camera": camera,
+        "near_white_u8": base64.b64encode(ramp).decode(),
+    })
+    check(result["map_sha256"] == hashlib.sha256(ramp).hexdigest(), "wrong depth payload")
+    check(await call("summary") == created, "compare_depth changed the project")
+    measured["workspace_sha256"] = likeness["workspace_sha256"]
     measured["targets"][1]["view"] = "rear_oblique"
     await call("fit_ovals", measured, expect_error="precondition")
 
