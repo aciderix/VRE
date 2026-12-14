@@ -6,7 +6,9 @@
 //! The comparison is read-only. It measures image agreement under camera
 //! hypotheses, not hidden geometry, materials or physical scale.
 mod align;
+mod evaluate;
 mod field;
+pub use evaluate::{Evaluation, Pose, evaluate};
 mod propose;
 mod sheet;
 #[cfg(test)]
@@ -247,10 +249,14 @@ fn bounds(scene: &Scene) -> Result<[[f64; 3]; 2]> {
 
 /// Map relative box units to the world: least squares over the observed
 /// sides, so no single side absorbs every proportion error.
-fn frame(scene: &Scene, sides: [Option<f64>; 3], request: &Request) -> Result<(Placement, Value)> {
+fn frame(
+    scene: &Scene,
+    sides: [Option<f64>; 3],
+    pinned: Option<Placement>,
+) -> Result<(Placement, Value)> {
     let [lo, hi] = bounds(scene)?;
     let model: [f64; 3] = std::array::from_fn(|i| hi[i] - lo[i]);
-    let placement = match request.frame {
+    let placement = match pinned {
         Some(frame) => frame,
         None => {
             let (mut num, mut den) = (0., 0.);
@@ -651,10 +657,10 @@ fn measure(
         .take(12)
         .map(|(_, c, o)| (c, o))
         .collect();
-    let summary = json!({
+    let mut summary = json!({
         "id": view.id,
         "render_px": [w, h],
-        "render_scale": round(s),
+        "render_scale": s,
         "camera": {"yaw_deg": fitted.yaw_deg, "pitch_deg": fitted.pitch_deg, "px_per_m": round(fitted.scale / inputs.frame.unit_m)},
         "silhouette": {
             "iou": round(iou),
@@ -674,6 +680,19 @@ fn measure(
             "extra": surplus.len(),
         },
     });
+    if request.detail != Detail::Summary {
+        let d = field::symmetric(&reference_mask, &model_mask, w, h);
+        summary["silhouette"]["symmetric_mean_px"] =
+            json!(d.map(|(distance, _)| round(distance / s)));
+        summary["silhouette"]["symmetric_percent_diagonal"] =
+            json!(d.map(|(_, fraction)| round(fraction * 100.)));
+        summary["silhouette"]["touches_border"] = json!(
+            model_mask
+                .iter()
+                .enumerate()
+                .any(|(i, &on)| on && (i < w || i >= w * (h - 1) || i % w == 0 || i % w == w - 1))
+        );
+    }
     let runs = runs
         .into_iter()
         .map(|r| {
@@ -754,7 +773,7 @@ pub fn compare(
     request: &Request,
     control: &Control,
 ) -> Result<(Value, Vec<u8>)> {
-    let c = comparison(scene, workspace, rasters, request, control)?;
+    let c = comparison(scene, workspace, rasters, request, control, None)?;
     Ok((c.data, c.png))
 }
 
@@ -773,6 +792,7 @@ fn comparison(
     rasters: &BTreeMap<String, Raster>,
     request: &Request,
     control: &Control,
+    baseline: Option<&Scene>,
 ) -> Result<Comparison> {
     request.validate()?;
     control.check()?;
@@ -787,7 +807,11 @@ fn comparison(
         Err(Error::precondition("this view has no approved silhouette").with_target(&view.id))
     })?;
     let solution = cameras::solve(&observations, fit.tolerance)?;
-    let (placement, proportions) = frame(scene, solution.sides, request)?;
+    let pinned = match baseline {
+        Some(base) => Some(frame(base, solution.sides, None)?.0),
+        None => request.frame,
+    };
+    let (placement, proportions) = frame(scene, solution.sides, pinned)?;
     let names: Vec<String> = scene.parts.iter().map(|p| p.id.clone()).collect();
     let index = |id: &str| {
         scene
@@ -1072,8 +1096,8 @@ fn comparison(
     let data = json!({
         "workspace": workspace.id,
         "revision": workspace.revision,
-        "frame": {"centre_m": placement.centre_m.map(|v| round(v * 1000.) / 1000.), "unit_m": placement.unit_m,
-            "from": if request.frame.is_some() {"request"} else {"model bounds"}},
+        "frame": placement,
+        "frame_from": if request.frame.is_some() {"request"} else if baseline.is_some() {"baseline bounds"} else {"model bounds"},
         "proportions": proportions,
         "inconsistent_views": solution.inconsistent,
         "score": {
@@ -1129,9 +1153,25 @@ pub fn report(
         png,
         moves,
         metres_per_px,
-    } = comparison(&scene, workspace, rasters, request, control)?;
+    } = comparison(
+        &scene,
+        workspace,
+        rasters,
+        request,
+        control,
+        if request.preview.is_some() && request.frame.is_none() {
+            Some(project.scene()?)
+        } else {
+            None
+        }
+        .as_ref(),
+    )?;
     data["project_revision"] = json!(project.revision());
     data["preview"] = json!(request.preview.is_some());
+    if request.preview.is_none() {
+        data["document_sha256"] = json!(evaluate::digest(project.document())?);
+        data["workspace_sha256"] = json!(evaluate::digest(workspace)?);
+    }
     // Corrections apply to the current revision, once the outline is close:
     // until then part shifts mostly repeat the global error.
     let outline = data["score"]["outline_rms_px"]

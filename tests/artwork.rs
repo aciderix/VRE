@@ -986,7 +986,8 @@ fn the_cube_assembly_is_compared_with_its_construction_views() {
         tasks: None,
         views: Some(std::path::Path::new("references/cube/views.json")),
     };
-    let output = vre::tools::call(&host, "compare_views", json!({})).unwrap();
+    let fixed = read_json(Path::new("examples/cube/compare.json")).unwrap();
+    let output = vre::tools::call(&host, "compare_views", fixed).unwrap();
     let data = &output.data;
     assert!(output.images[0].starts_with(b"\x89PNG"));
     assert!(serde_json::to_vec(data).unwrap().len() < 16 * 1024);
@@ -994,8 +995,22 @@ fn the_cube_assembly_is_compared_with_its_construction_views() {
     let score = &data["score"];
     eprintln!("cube likeness {score}, proportions {}", data["proportions"]);
     let iou = score["iou"].as_f64().unwrap();
-    assert!((0.95..0.97).contains(&iou), "{score}");
-    assert!(score["outline_rms_px"].as_f64().unwrap() < 4.5, "{score}");
+    assert!(iou >= 0.958, "{score}");
+    assert!(score["outline_rms_px"].as_f64().unwrap() < 3.7, "{score}");
+    assert!(score["edge_f"].as_f64().unwrap() >= 0.28, "{score}");
+    assert_eq!(data["frame_from"], "request");
+    assert_eq!(data["views"][0]["id"], "front");
+    assert!(data["views"][0]["edges"]["recall"].as_f64().unwrap() >= 0.24);
+    let freeze: serde_json::Value = read_json(Path::new("examples/cube/evaluate.json")).unwrap();
+    for key in ["document_sha256", "workspace_sha256"] {
+        assert_eq!(data[key], freeze[key]);
+    }
+    let mut invalid = freeze.clone();
+    invalid["document_sha256"] = json!("0".repeat(64));
+    let err = vre::tools::call(&host, "evaluate_views", invalid)
+        .err()
+        .unwrap();
+    assert_eq!(err.target.as_deref(), Some("document_sha256"));
     // The case height control matches the sheet's proportions within 1.5%.
     for f in data["proportions"]["correct_by"].as_array().unwrap() {
         assert!(

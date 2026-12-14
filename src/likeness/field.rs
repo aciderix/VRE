@@ -239,3 +239,60 @@ pub(crate) fn fill(
     }
     inside
 }
+
+/// Average of the two directed means between four-connected inner boundary
+/// pixel centres, including holes. Return distance and fraction of the
+/// reference bounding box diagonal. An empty mask has no contour.
+pub(super) fn symmetric(
+    reference: &[bool],
+    model: &[bool],
+    w: usize,
+    h: usize,
+) -> Option<(f64, f64)> {
+    let boundary = |mask: &[bool]| -> Vec<bool> {
+        mask.iter()
+            .enumerate()
+            .map(|(i, &on)| {
+                on && (i < w
+                    || i >= w * (h - 1)
+                    || i % w == 0
+                    || i % w == w - 1
+                    || !mask[i - 1]
+                    || !mask[i + 1]
+                    || !mask[i - w]
+                    || !mask[i + w])
+            })
+            .collect()
+    };
+    let a = boundary(reference);
+    let b = boundary(model);
+    let mean = |from: &[bool], to: &[bool]| {
+        let (squared, _) = transform(to, w, h);
+        let mut count = 0;
+        let mut sum = 0.;
+        for (&site, d) in from.iter().zip(squared) {
+            if site {
+                count += 1;
+                sum += d.sqrt();
+            }
+        }
+        sum / f64::from(count)
+    };
+    if !a.contains(&true) || !b.contains(&true) {
+        return None;
+    }
+    let (mut l, mut t, mut r, mut bottom) = (w, h, 0, 0);
+    for (i, &site) in a.iter().enumerate() {
+        if site {
+            l = l.min(i % w);
+            r = r.max(i % w + 1);
+            t = t.min(i / w);
+            bottom = bottom.max(i / w + 1);
+        }
+    }
+    let distance = (mean(&a, &b) + mean(&b, &a)) / 2.;
+    Some((
+        distance,
+        distance / ((r - l) as f64).hypot((bottom - t) as f64),
+    ))
+}

@@ -309,6 +309,7 @@ fn compact(mut schema: Value, tool: &str) -> Value {
     {
         for prop in props.values_mut().filter_map(Value::as_object_mut) {
             prop.remove("description");
+            prop.remove("default");
         }
         camera["description"] = json!("See render or vre://schema/camera for units and defaults.");
     }
@@ -629,6 +630,12 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "Fit one camera from model points or triangulated donors. Compare parallel and perspective, withholding check marks."
         ));
         list.push(tool!(
+            "evaluate_views",
+            crate::likeness::Evaluation,
+            READ,
+            "Score frozen holdouts at supplied parallel poses without fitting. Copy hashes from compare_views."
+        ));
+        list.push(tool!(
             "compare_views",
             crate::likeness::Request,
             READ,
@@ -719,10 +726,13 @@ pub fn tidy(value: &mut Value) {
         }
         Value::Array(items) => items.iter_mut().for_each(tidy),
         Value::Object(map) => {
-            // Keep f64 thresholds and their measured evidence distinguishable
-            // even when a value misses its limit by less than one f32 ULP.
+            // Preserve replayable f64 camera parameters and keep thresholds
+            // distinguishable even when a value misses its limit by less than one f32 ULP.
             for (key, field) in map {
-                if key != "requirements" && key != "checks" {
+                if !matches!(
+                    key.as_str(),
+                    "requirements" | "checks" | "frame" | "render_scale" | "pose"
+                ) {
                     tidy(field);
                 }
             }
@@ -919,6 +929,15 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
                 }),
                 "fit" => crate::fit::solve(doc, &decode(args)?)?,
                 "fit_views" => crate::fit::views::solve(&project, &decode(args)?, &host.control)?,
+                "evaluate_views" => {
+                    let path = host.views.ok_or_else(|| {
+                        Error::precondition("start the host with --views FILE").with_target(name)
+                    })?;
+                    let (data, png) =
+                        crate::likeness::evaluate(&project, path, &decode(args)?, &host.control)?;
+                    images.push(png);
+                    data
+                }
                 "compare_views" => {
                     let path = host.views.ok_or_else(|| {
                         Error::precondition(

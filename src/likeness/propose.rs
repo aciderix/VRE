@@ -37,9 +37,9 @@ const MAX_NODE_BYTES: usize = 4096;
 /// Group confirmed moves by the declared node that should move, convert
 /// each into its parent's axes and check the edit against the project.
 ///
-/// A declared group moves as one when two or more of its confirmed parts,
-/// at least half of its measured parts, agree within `agree_m` on every axis
-/// they observe. Other confirmed parts move alone. Moves shorter than
+/// All expanded meshes in a group must independently support its move.
+/// Unknown or unselected neighbours veto it. Prefer the deepest group
+/// covering the same set. Other confirmed leaves can move alone. Moves shorter than
 /// `min_m` are not proposed. `budget` bounds the edit's size in bytes.
 pub(crate) fn propose(
     project: &Project,
@@ -56,29 +56,41 @@ pub(crate) fn propose(
         .iter()
         .map(|p| (p.id.as_str(), p.parent.as_deref()))
         .collect();
-    // Parts in place agree with their group; only significant moves move.
     let confirmed: Vec<&PartMove> = moves
         .iter()
         .filter(|m| m.confirmed && m.significant)
         .collect();
-    // Confirmed parts per declared ancestor, and every measured part there.
+    let by_index: HashMap<_, _> = confirmed.iter().map(|&m| (m.part, m)).collect();
+    // Count *all* geometry below a node, including the node's own mesh.
+    // A selected subset is evidence, never authority to drag its siblings.
     let mut members: BTreeMap<&str, Vec<&PartMove>> = BTreeMap::new();
-    let mut measured: BTreeMap<&str, usize> = BTreeMap::new();
-    for m in moves {
-        let mut at = parent
-            .get(scene.parts[m.part].id.as_str())
-            .copied()
-            .flatten();
+    let mut meshes: HashMap<&str, usize> = HashMap::new();
+    for (index, part) in scene
+        .parts
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.mesh.is_some())
+    {
+        let mut at = Some(part.id.as_str());
         while let Some(id) = at {
-            if declared.contains_key(id) {
-                *measured.entry(id).or_default() += 1;
-                if m.confirmed && m.significant {
-                    members.entry(id).or_default().push(m);
-                }
+            *meshes.entry(id).or_default() += 1;
+            if declared.contains_key(id)
+                && let Some(&m) = by_index.get(&index)
+            {
+                members.entry(id).or_default().push(m);
             }
             at = parent.get(id).copied().flatten();
         }
     }
+    let depth = |id: &str| {
+        let mut n = 0;
+        let mut at = parent.get(id).copied().flatten();
+        while let Some(ancestor) = at {
+            n += 1;
+            at = parent.get(ancestor).copied().flatten();
+        }
+        n
+    };
     let agree = |group: &[&PartMove]| -> Option<Move> {
         let mut out = [None; 3];
         for (axis, slot) in out.iter_mut().enumerate() {
@@ -94,14 +106,13 @@ pub(crate) fn propose(
         }
         Some(out)
     };
-    // A group moves as one only when most of its measured parts confirm it.
     let mut groups: Vec<(&str, Vec<&PartMove>, Move)> = members
         .into_iter()
-        .filter(|(id, g)| g.len() >= 2 && 2 * g.len() >= measured[id])
+        .filter(|(id, g)| g.len() >= 2 && g.len() == meshes[id])
         .filter_map(|(id, g)| agree(&g).map(|m| (id, g, m)))
         .collect();
     // The widest agreeing group wins over the groups inside it.
-    groups.sort_by_key(|(id, g, _)| (std::cmp::Reverse(g.len()), *id));
+    groups.sort_by_key(|(id, g, _)| std::cmp::Reverse((g.len(), depth(id))));
     let mut assigned = BTreeSet::new();
     let mut selected: Vec<Selected> = Vec::new();
     for (id, group, shift) in groups {
@@ -131,6 +142,7 @@ pub(crate) fn propose(
     let mut changes = Vec::new();
     let mut rows = Vec::new();
     let mut skipped: Vec<Value> = Vec::new();
+    let mut allowed = BTreeSet::new();
     let mut used = 0;
     let round = |v: f64| (v * 1e6).round() / 1e6;
     for Selected {
@@ -149,6 +161,10 @@ pub(crate) fn propose(
             |reason: String| skipped.push(json!({"node": id, "parts": names, "reason": reason}));
         if changes.len() >= MAX_MOVES {
             skip("beyond the first 8 moves: apply these, then compare again".into());
+            continue;
+        }
+        if parts.len() != meshes[id] {
+            skip("the move would also affect unconfirmed descendants".into());
             continue;
         }
         let Some(node) = declared.get(id) else {
@@ -199,6 +215,7 @@ pub(crate) fn propose(
             continue;
         }
         used += bytes;
+        allowed.extend(names.iter().copied());
         rows.push(json!({
             "node": id,
             "parts": names,
@@ -221,7 +238,21 @@ pub(crate) fn propose(
         changes,
     };
     match edit.preview(project) {
-        Ok(_) => {
+        Ok(preview) => {
+            // Expansion, expressions or future constraints can introduce
+            // dependencies outside the hierarchy. Check the actual result.
+            let by_id: HashMap<_, _> = preview.parts.iter().map(|p| (p.id.as_str(), p)).collect();
+            if by_id.len() != scene.parts.len()
+                || scene.parts.iter().any(|p| {
+                    let key = p.id.as_str();
+                    by_id
+                        .get(key)
+                        .is_none_or(|after| !allowed.contains(key) && *after != p)
+                })
+            {
+                return json!({"edit": null, "moves": [], "skipped": skipped, "skipped_count": skipped_count,
+                    "note": "compiled preview changes geometry outside the confirmed selection"});
+            }
             json!({"edit": edit, "moves": rows, "skipped": skipped, "skipped_count": skipped_count,
             "note": "Preview it with compare_views and keep it only if the score improves. Run assembly on the preview: a part moved alone can leave its neighbours."})
         }

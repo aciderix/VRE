@@ -1,0 +1,24 @@
+{
+  "document_sha256": "942d6da8c6f589b9ae93628707581b7f0646ed814197f9b9a1318296e1f22f60",
+  "workspace_sha256": "8096ba36cb6c9b40220d829f68c4c54d295d322c5af773fb4d0c8600b883765c",
+  "views": {
+    "front_oblique": {
+      "yaw_deg": 40,
+      "pitch_deg": 24,
+      "origin_px": [
+        888,
+        769
+      ],
+      "px_per_m": 250
+    },
+    "rear_oblique": {
+      "yaw_deg": 140,
+      "pitch_deg": 24,
+      "origin_px": [
+        1262.5,
+        769
+      ],
+      "px_per_m": 250
+    }
+  }
+}

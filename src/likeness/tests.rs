@@ -369,3 +369,130 @@ fn requests_are_checked_before_rendering() {
     let e = report(&project, &ws, &rasters, &request(json!({})), &cancelled).unwrap_err();
     assert_eq!(e.code, ErrorCode::Cancelled);
 }
+
+#[test]
+fn a_local_correction_never_moves_the_case_even_when_only_the_badge_is_measured() {
+    let (ws, rasters) = references(&model(TRUE).scene().unwrap());
+    for name in ["assembly", "root"] {
+        let mut doc = model(Probe {
+            badge: [0.13, 0.03, 0.25],
+            ..TRUE
+        })
+        .document()
+        .clone();
+        for n in &mut doc.parts {
+            if matches!(n.id.as_str(), "body" | "badge") {
+                n.parent = Some(name.into());
+            }
+        }
+        doc.parts
+            .push(serde_json::from_value(json!({"id":name,"name":"Enclosure"})).unwrap());
+        let project = Project::new(doc).unwrap();
+        let (data, _) = report(
+            &project,
+            &ws,
+            &rasters,
+            &request(json!({"parts":["disc","pin"]})),
+            &Control::new(),
+        )
+        .unwrap();
+        assert_eq!(data["proposal"]["moves"][0]["node"], "badge");
+        let edit: Edit = serde_json::from_value(data["proposal"]["edit"].clone()).unwrap();
+        assert_eq!(
+            edit.preview_diff(&project).unwrap().0["changed"],
+            json!(["disc", "pin"])
+        );
+    }
+}
+
+#[test]
+fn preview_freezes_the_original_bounds_and_frame_round_trips() {
+    let p = model(TRUE);
+    let (ws, rasters) = references(&p.scene().unwrap());
+    let run = |args| {
+        report(&p, &ws, &rasters, &request(args), &Control::new())
+            .unwrap()
+            .0
+    };
+    let original = run(json!({}));
+    let mut body = p.document().parts[0].clone();
+    body.position[0] = json!(0.08);
+    let edit = json!({"revision":p.revision(),"label":"Shift the enclosure","changes":[{"op":"put","part":body}]});
+    let preview = run(json!({"preview":edit}));
+    let pinned = run(json!({"preview":edit,"frame":original["frame"]}));
+    assert_eq!(preview["frame_from"], "baseline bounds");
+    assert_eq!(preview["frame"], original["frame"]);
+    assert_eq!(preview["score"], pinned["score"]);
+    assert!(number(&preview["score"]["iou"]) < number(&original["score"]["iou"]));
+}
+
+#[test]
+fn evaluation_freezes_document_evidence_and_pose_and_never_fits() {
+    let p = model(TRUE);
+    let (mut ws, rasters) = references(&p.scene().unwrap());
+    let freeze = |ws: &Workspace| Evaluation {
+        document_sha256: evaluate::digest(p.document()).unwrap(),
+        workspace_sha256: evaluate::digest(ws).unwrap(),
+        views: BTreeMap::from([(
+            "front".into(),
+            Pose {
+                yaw_deg: 0.,
+                pitch_deg: 0.,
+                origin_px: [80., 80.],
+                px_per_m: K,
+            },
+        )]),
+    };
+    assert_eq!(
+        freeze(&ws).cameras(&p, &ws).unwrap_err().code,
+        ErrorCode::Precondition
+    );
+    ws.views[0].role = Role::Holdout;
+    let mut ev = freeze(&ws);
+    let run = |ev: &Evaluation, ctl: &Control| {
+        evaluate::score(&p, &ws, ev, &ev.cameras(&p, &ws).unwrap(), &rasters, ctl)
+    };
+    let (data, png) = run(&ev, &Control::new()).unwrap();
+    let row = &data["views"][0];
+    assert!(data.get("proposal").is_none());
+    assert!(png.starts_with(b"\x89PNG"));
+    assert!(number(&row["silhouette"]["iou"]) > 0.97);
+    assert!(number(&row["silhouette"]["symmetric_mean_px"]) < 1.);
+    assert_eq!(row["silhouette"]["touches_border"], false);
+    let ctl = Control::new();
+    ctl.cancel();
+    assert_eq!(run(&ev, &ctl).unwrap_err().code, ErrorCode::Cancelled);
+    ev.views.get_mut("front").unwrap().origin_px[0] += 12.;
+    let offset = run(&ev, &Control::new()).unwrap().0;
+    assert!(number(&offset["views"][0]["silhouette"]["symmetric_mean_px"]) > 3.);
+    ev.views.get_mut("front").unwrap().px_per_m = 0.;
+    assert!(ev.cameras(&p, &ws).is_err());
+    let ev = freeze(&ws);
+    let other = model(Probe {
+        badge: [0.13, 0.03, 0.25],
+        ..TRUE
+    });
+    assert_eq!(
+        ev.cameras(&other, &ws).unwrap_err().target.as_deref(),
+        Some("document_sha256")
+    );
+    ws.views[0].silhouette = None;
+    assert_eq!(
+        ev.cameras(&p, &ws).unwrap_err().target.as_deref(),
+        Some("workspace_sha256")
+    );
+    assert_eq!(
+        freeze(&ws).cameras(&p, &ws).unwrap_err().code,
+        ErrorCode::Precondition
+    );
+}
+
+#[test]
+fn symmetric_contour_weights_each_direction_equally() {
+    let a = [true, false, false, false, false];
+    let b = [true, false, false, false, true];
+    assert_eq!(field::symmetric(&a, &a, 5, 1), Some((0., 0.)));
+    assert_eq!(field::symmetric(&a, &b, 5, 1).unwrap().0, 1.);
+    assert_eq!(field::symmetric(&b, &a, 5, 1).unwrap().0, 1.);
+    assert_eq!(field::symmetric(&a, &[false; 5], 5, 1), None);
+}
