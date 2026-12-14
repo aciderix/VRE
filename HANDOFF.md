@@ -33,6 +33,14 @@ Read [ADR 0030](docs/decisions/0030-check-face-stability.md), [ADR 0028](docs/de
 - [Evidence and trial status](docs/evidence/relic-stability.json) and [diagnostic overlay](docs/artwork/relic-check-rim.png) are committed. The example is assisted, with no change to the original, cameras, project files or accepted models.
 - Tests exercise analytic dials, a rotated cropped ellipse, a corrupted withheld point, cyclic angular shifts and the real full-resolution workspace. The added tool is available through the views CLI, shared tool API and MCP. No extra dependencies. The views catalog remains below 84 KiB.
 
+- **Turntable video test (Stone Guardian; nothing of it is committed).** The user supplied two AI-generated turntable videos (12 s, 1920×1080, 24 fps, 288 frames), of the Guardian and of the Sanctuary. Only the Guardian was tested, with scripts outside the repository.
+  - The rotation is not uniform: 1.1 to 2.0° per frame depending on the quarter turn. Each frame's angle came from the scroll of the base's hieroglyph band: phase correlation of a strip between frames, integrated, one turn (frames 28 to 284) normalised to 360°. A constant speed would have put the 90° profile at frame 100 instead of 111.
+  - 36 views every 10°, at frames 28, 39, 50, 59, 69, 78, 87, 95, 103, 111, 119, 126, 134, 142, 150, 158, 167, 175, 183, 191, 198, 205, 211, 217, 223, 229, 234, 239, 243, 248, 252, 257, 261, 266, 271, 277. One sheet; camera yaw = minus the object's turn, pitch 0; outlines from `view_mask` with `"holes": false`.
+  - A hull carved from 27 views predicts the 9 held-out views at IoU 0.85–0.93 (outline RMS 10–17 px), as well as its own fit views. The generated video behaves like one rigid object.
+  - `examples/guardian.json` against the views, one scale per call: IoU 0.74–0.85, outline RMS 13–27 px, worst at the rear three-quarters. The model is 4% too wide and 7% too shallow. The base falls short by 20–47 px. The skull overshoots by 22–43 px in profile and rear views. By eye, the video shows a double halo ring with about 24 inward rays, a sun emblem on the back of the head and a flat collar that wraps round to the back. The model has a single ring, a fin at the nape and a conical collar.
+  - Every view is reported inconsistent because the camera fit assumes a box, which does not suit a round bust.
+  - The user has not yet chosen what follows: a tool that turns a turntable video into calibrated views, then correcting the Guardian from them, or the Sanctuary video.
+
 ## Earlier work
 
 - Fixed ellipse refinement bias when support is identical, the angular location of flat peaks and weak spot acceptance. Height is null below 6° or without refinement. Added independent tilted dial controls to the release CI job.
