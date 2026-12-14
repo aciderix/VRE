@@ -112,6 +112,16 @@ Without rim marks, each trial fits the seed colour region at the requested toler
 - `height_repeatable` is separate. All trials need a supported centre, an inferred height, a repeatable plane and an absolute height span at most 0.03 R0. It still assumes concentricity and parallel projection. No metric depth follows from this test.
 - Invalid inputs and holdout requests fail before the sweep. A failed trial precondition stays in the report. Source integrity failures and cancellation stop the operation. For a failed plane, inspect the overlay, identify a consistent physical boundary and check it against another view before proposing edits. Avoid tuning thresholds on the example to get a pass.
 
+### A plane from concentric rings
+
+`measure_face` and `check_face` accept `"plane": "rings"`. The colour fit then only starts the search. The plane comes from luminance edges inside the subject whose normals point along the radius, between 0.45 and 0.97 of the face's own radius, the median distance of its outline in the start plane, so the band does not depend on which ring the seed picked; raised central parts and the outline itself stay out. Their rectified radii are binned per polarity. The tool keeps the axis ratio, minor-axis direction and centre whose bins are most concentrated, searching the axis ratio and direction within 15° and 30° of the colour fit. For each candidate the centre is where the rectified edge normals cross, by reweighted least squares. A local search of centre and shape then maximises the sharpness itself. Rings raised above the face keep their own centres and do not sharpen with it.
+
+- `plane.ring_search` gives the concentration at the start and at the end, the number of edge points and the strongest rings, with radius in R0, polarity and share.
+- R0 stays tied to the seeded ring without following the colour threshold: it is the strongest ring within 10% of the seed's radius in the final plane, or that radius itself.
+- In `check_face`, a trial passes when the search finds at least two rings that each hold 2% of the radial edges.
+
+This is a first version. Its validation on known geometry and on the relic is still in progress; see `HANDOFF.md`. Keep `colour`, the default, for results that must be compared with earlier reports.
+
 ## Shared contract for model comparisons
 
 Both model comparison tools are read-only and have no undo step. Use a host with `--views FILE`. Each returns a JSON report and one PNG via CLI or MCP. Full input schemas are at `vre://schema/compare_face` and `vre://schema/inspect_details`. Keep the request, view, revision, fixed camera and document, source and workspace hashes with the report. Repeat with the same pose after a candidate edit.

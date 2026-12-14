@@ -102,6 +102,19 @@ fn trial(
 ) -> Result<Trial> {
     let (plane, evidence, supported) = if let Some(hints) = rim {
         rim::trial(img, hints, fold, n)?
+    } else if q.plane == super::PlaneMethod::Rings {
+        let (fit, sharp) = super::fit_plane(img, points.seed, q, q.tolerance, control)?;
+        // A ring search needs radial edges on at least two circles.
+        let rings = sharp
+            .as_ref()
+            .map_or(0, |s| s.rings.iter().filter(|r| r.2 >= 0.02).count());
+        let ok = sharp.is_some() && rings >= 2;
+        (
+            fit.plane,
+            json!({"method":"rings","sharpness":sharp.as_ref().map(|s| round3(s.score)),
+                "start_sharpness":sharp.as_ref().map(|s| round3(s.start_score)),"rings":rings,"passed":ok}),
+            ok,
+        )
     } else {
         let fit = super::fit_colour(img, points.seed, q.tolerance, control)?;
         let spread = fit.spread.map(f64::to_degrees);

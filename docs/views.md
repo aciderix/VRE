@@ -157,6 +157,7 @@ Inspect `warnings` for ambiguity, search limits, missing or regressing checks an
 | `centres_px` | up to 4 points, source pixels | none | Points near the centres of raised or sunken round elements, such as a stone. Each is refined. |
 | `spot_px` | source pixels | none | A point on one small repeated spot, such as a cabochon. |
 | `max_px` | 128–1024 px | 768 | Sheet height. |
+| `plane` | `colour` or `rings` | `colour` | How the face's plane is found: the seed region's boundary ellipses, or the sharpest concentric luminance edges searched from that colour fit. See [the ring plane](metrology.md#a-plane-from-concentric-rings). |
 
 The tool fits the boundary ellipses of the seed's colour region by RANSAC, scored by support and angular coverage. It then rectifies the face by stretching the ellipse's minor axis. R0, the face's radius, is the ellipse's semi-major axis. Angles run clockwise from up in the rectified face. The result gives:
 

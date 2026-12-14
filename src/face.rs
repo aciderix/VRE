@@ -16,6 +16,7 @@ use vre_core::views::{Role, View};
 use vre_core::{Control, Error, Result};
 
 pub mod compare;
+mod rings;
 pub mod stability;
 #[cfg(test)]
 mod tests;
@@ -41,7 +42,19 @@ pub struct Request {
     #[serde(default = "max_px")]
     #[schemars(range(min = 128, max = 1024))]
     pub max_px: u32,
+    #[serde(default)]
+    pub plane: PlaneMethod,
 }
+
+/// Plane from the seed colour's edges, or refined by sharp concentric rings.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, serde::Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PlaneMethod {
+    #[default]
+    Colour,
+    Rings,
+}
+
 fn tolerance() -> f64 {
     16.
 }
@@ -1095,6 +1108,35 @@ fn fit_colour(img: &Image, seed: V, tolerance: f64, control: &Control) -> Result
     })
 }
 
+/// The face's plane by the requested method, with the colour fit that starts
+/// it and, for rings, the ring search's evidence.
+fn fit_plane(
+    img: &Image,
+    seed: V,
+    request: &Request,
+    tolerance: f64,
+    control: &Control,
+) -> Result<(ColourFit, Option<rings::Sharp>)> {
+    let mut colour = fit_colour(img, seed, tolerance, control)?;
+    if request.plane == PlaneMethod::Colour {
+        return Ok((colour, None));
+    }
+    control.step("sharpen the face's rings", 1, Some(5))?;
+    let sharp = rings::fit(img, colour.plane, seed, control)?;
+    if let Some(s) = &sharp {
+        colour.plane = s.plane;
+    }
+    Ok((colour, sharp))
+}
+
+/// What the ring search found, for the report.
+fn sharp_json(sharp: &rings::Sharp, r0: f64) -> Value {
+    json!({"sharpness": round3(sharp.score), "start_sharpness": round3(sharp.start_score),
+        "edge_points": sharp.points,
+        "rings": sharp.rings.iter().map(|&(r, p, share)| json!({"radius_r0": round3(r / r0),
+            "outside": if p > 0 {"brighter"} else {"darker"}, "share": round3(share)})).collect::<Vec<_>>()})
+}
+
 struct Measurements {
     ring_rows: Vec<Value>,
     repeats: Vec<Value>,
@@ -1207,13 +1249,14 @@ pub(crate) fn report(
     let img = Image::new(raster, view, control)?;
     let points = seeds(&img, request)?;
     let seed = points.seed;
+    let (fit, sharp) = fit_plane(&img, seed, request, request.tolerance, control)?;
     let ColourFit {
         plane,
         first,
         second,
         spread,
         colour,
-    } = fit_colour(&img, seed, request.tolerance, control)?;
+    } = fit;
     let Measurements {
         ring_rows,
         repeats,
@@ -1359,7 +1402,13 @@ pub(crate) fn report(
             "minor_axis_deg": round1(minor.y.atan2(minor.x).to_degrees().rem_euclid(180.)),
             "edges": std::iter::once(&first).chain(second.as_ref()).map(edge_json).collect::<Vec<_>>(),
             "seed_lab": colour.map(|c| round1(f64::from(c))),
-            "status": "observed: the boundary of the seed's colour region"},
+            "method": request.plane,
+            "ring_search": sharp.as_ref().map(|s| sharp_json(s, plane.r0)),
+            "status": match (request.plane, &sharp) {
+                (PlaneMethod::Colour, _) => "observed: the boundary of the seed's colour region",
+                (PlaneMethod::Rings, Some(_)) => "observed: the sharpest concentric luminance edges, started from the colour fit",
+                (PlaneMethod::Rings, None) => "colour fit kept: too few radial edges for the ring search",
+            }},
         "rings": ring_rows,
         "repeats": repeats,
         "centres": centres,
