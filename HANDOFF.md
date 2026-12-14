@@ -103,6 +103,84 @@ target/release/vre views WS measure_face '{"view":"oblique","seed_px":[394,381],
 - **Rectified face coordinates are relative to the ellipse's centre.** Raised elements shift along `minor` by height × tan(tilt).
 - **Measurement scripts stayed in the session's scratch space.** The prototype that validated these methods was Python with OpenCV; nothing of it is in the repository.
 
+## Proposals from a ChatGPT discussion (added at the user's request, 14 December 2026)
+
+The user discussed VRE with ChatGPT while Codex was paused and asked to record its proposals here. They are proposals, not decisions: confirm priorities with the user before changing the order above.
+
+Overall idea: VRE should become a tool of visual perception and metrology as much as a 3D tool. Better modelling tools do not fix an agent's imprecise reading of images. It rebuilds what it understands of the object, not what the image contains. The agent becomes an architect and supervisor; algorithms handle numerical precision.
+
+1. **Image analysis layers.** Decompose each image into complementary layers:
+   - silhouette;
+   - segmentation of components;
+   - depth and surface normals;
+   - edges and curvature;
+   - feature points;
+   - vectors: lines, arcs, ellipses, curves;
+   - symmetry and repeats;
+   - material regions;
+   - relief: engravings, hollows, bumps;
+   - confidence.
+
+   Some come from classical algorithms, others from AI models. Evaluate each layer's reliability separately.
+2. **Visual metrology.** On the cube, for example:
+   - a screw: apparent diameter, centre, outline, recess shape, orientation and cues of insertion depth;
+   - the central propeller: angles between blades, profiles, varying widths, curvature, joints and depth differences;
+   - an angle bracket: exact polygon, planes, chamfers, fillets and openings.
+
+   The agent queries VRE for coordinates, distances, angles, profiles and geometric constraints instead of estimating them by eye.
+3. **Specialised models to evaluate.** Check each one's licence and its accuracy on VRE's objects before integrating it. Keep the Rust core, with independent, replaceable inference modules run only when needed.
+
+   | Model | Use |
+   |---|---|
+   | Depth Anything V2 Small | depth |
+   | SAM 2.1 Tiny | segmentation |
+   | DSINE | surface normals |
+   | DeepLSD | precise line segments |
+   | Tiny RoMa | pixel correspondences between views |
+   | VGGT | multi-view cameras and geometry |
+   | OpenCV | measurements, contours, ellipses, patterns, transforms |
+   | nvdiffrast | geometric optimisation by differentiable rendering |
+
+4. **A digital microscope.** The agent should not only receive a whole image reduced for its vision model. Inspect hierarchically: object, component, detail, micro-detail. VRE scans every region at the original resolution and puts the regions with complex detail on a work list. A small engraving covering 0.1% of the image is then not ignored. Zooming creates no information that the original lacks.
+5. **A measured pipeline, not the agent's judgement of resemblance.**
+   1. HD references.
+   2. Contours, depth, normals, segmentation, curvature and correspondences.
+   3. A geometric and visual database of measurements, relations, constraints and uncertainties.
+   4. Parametric construction by the agent.
+   5. Numerical optimisation of the parameters.
+   6. Local and global error.
+   7. Refinement until convergence or the limit of the data.
+
+   Example: the agent decides a part is an ellipse; a solver finds the parameters that best match the observed contours.
+6. **Generated views stay hypotheses.** Detect when a detail disappears, changes shape, moves or changes size between views. Use four provenance levels:
+   - **observed**: measurable in the original;
+   - **corroborated**: consistent across several views;
+   - **inferred**: estimated by an algorithm or a model;
+   - **unknown**: impossible to determine from the references.
+7. **Measure real progress.** Build a corpus of known 3D models and generate their reference images automatically, without giving the models to the agent. Reconstruct them, then compare with the ground truth on:
+   - surfaces and volumes;
+   - component positions;
+   - curvature and fine details;
+   - editability.
+
+   This shows objectively whether a depth or segmentation model helps.
+8. **A dedicated phase.** Pause improving the five demonstration models and build a "VRE Visual Intelligence Engine": acquisition, extraction, measurement, structuring and validation of visual information. Keep VCL, the geometry engine, semantic relations, critique and correction as its foundations.
+
+Claude's assessment, also awaiting the user's choice:
+
+- **Records, not maps.** A map is still an image to interpret; the agent needs numbered records tied to parts, with uncertainty.
+- **Hardware and licences.**
+  - SAM 2.1 Tiny, DSINE and DeepLSD can run without a GPU.
+  - VGGT, about one billion parameters, and nvdiffrast need one.
+  - nvdiffrast's licence may restrict commercial use; check it.
+- **Every model must pass the corpus before it is trusted.** Depth Anything was weak on these images ([depth.md](docs/depth.md)). Three of the five generated sheets are inconsistent by tens of pixels.
+- **Suggested order:**
+  1. the corpus and its scoring;
+  2. the microscope;
+  3. finish `measure_face` and step 2 of ADR 0028;
+  4. solver fitting of primitives, extended to polygons and profiles;
+  5. segmentation, then normal adapters, each validated on the corpus.
+
 ## Earlier work, unchanged
 
 - [Five inferred reference sheets](references/generated/README.md) are construction hypotheses only. The [relic test](references/generated/README.md#test-on-the-relic) approved the relic's three outlines (workspace revision 1).
