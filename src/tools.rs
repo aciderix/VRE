@@ -627,6 +627,12 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "Trace masks, holes, outlines and symmetry in source pixels with an overlay PNG."
         ));
         list.push(tool!(
+            "measure_face",
+            crate::face::Request,
+            READ,
+            "Measure a round face from a point on one coloured ring: plane, rectified rings, rotational orders, refined centres with parallax heights and spot rings, with a sheet."
+        ));
+        list.push(tool!(
             "fit_cameras",
             crate::cameras::Fit,
             READ,
@@ -812,7 +818,7 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
             host.update_with(|project| crate::repair::run(project, &repair))?
         }
         "views" | "detect_views" | "view_image" | "view_mask" | "view_features"
-        | "refine_camera" | "fit_cameras" | "visual_hull" | "views_edit" => {
+        | "measure_face" | "refine_camera" | "fit_cameras" | "visual_hull" | "views_edit" => {
             let (data, pngs) =
                 crate::views::call_controlled(host.views, host.actor, name, args, &host.control)?;
             images.extend(pngs);
@@ -1061,13 +1067,14 @@ mod tests {
             views: false,
         });
         assert!(size(&mcp) < 72 * 1024, "{}", size(&mcp));
-        // Include the workspace tools in the larger budget.
+        // Include the workspace tools in the larger budget, raised from 80
+        // to 84 KiB for measure_face (ADR 0028).
         let tools = catalog_for(Features {
             export: true,
             tasks: true,
             views: true,
         });
-        assert!(size(&tools) < 80 * 1024, "{}", size(&tools));
+        assert!(size(&tools) < 84 * 1024, "{}", size(&tools));
         let names: std::collections::BTreeSet<_> = tools.iter().map(|t| t.name).collect();
         assert_eq!(names.len(), tools.len());
         for tool in &tools {

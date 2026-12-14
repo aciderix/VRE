@@ -21,6 +21,7 @@ The workspace tools need a workspace chosen by the host. Elsewhere they fail wit
 | `detect_views` | Proposes one window per object on a source, in reading order, each matched to the existing view it covers. | No |
 | `view_image` | Returns one view's crop as a PNG, reduced to `max_px` (64–2048, default 768), with landmarks marked and the transform to source pixels. | No |
 | `view_mask` | Measures one view's subject: a mask without backdrop or soft shadows, holes, outlines as polygons in source pixels, mirror axes and an overlay PNG. | No |
+| [`measure_face`](#measure-a-round-face) | Measures a round face from one point on a coloured ring: its plane, rings, rotational orders, refined centres with heights from parallax, and rings of spots, with a sheet. First version ([ADR 0028](decisions/0028-measured-detail-inventory.md)). | No |
 | [`view_features`](#measure-internal-features) | Locates strokes, ovals and regularly spaced edges in a view or region and overlays them on the source. | No |
 | `fit_cameras` | Fits parallel cameras and the subject's relative bounding box to views with yaw and pitch hypotheses, and optionally tests one cross-view point correspondence. | No |
 | [`refine_camera`](#refine-one-camera) | Tests orientation, framing and lens hypotheses for a view using several known or triangulated points. | No |
@@ -140,6 +141,35 @@ Each mark has a unique `name` (1–80 ASCII letters, digits, hyphens or undersco
 `seed` and `seed_camera` use the initial angles with parallel rays and optimized framing. `trials` lists parallel first, then each requested lens, with fitting and check RMS errors in source pixels. `selected` is the zero-based index of the lowest fitting RMS. The matching `camera` uses coordinates in `frame` (`model_m` or `relative_box_center`). Each returned landmark includes the 3D point, its observed and predicted source pixels, error and donor RMS where available. A missing check set gives null check RMS. Checks behind the camera plane are unevaluable.
 
 Inspect `warnings` for ambiguity, search limits, missing or regressing checks and donor inconsistencies. A target outside the fit set, excluded donor or ambiguous triangulation fails with `precondition`. Invalid pixel positions give `out_of_range`. A changed PNG fails with `integrity`. No lens is installed automatically. Keep the seed when independent evidence does not justify a change. [ADR 0022](decisions/0022-camera-refinement.md) records the assumptions.
+
+### Measure a round face
+
+`measure_face` measures a dial, bezel, rosette or wheel of one fit view. Agents use it to read counts, radii and spacing instead of estimating them by eye. It is the first tool of [ADR 0028](decisions/0028-measured-detail-inventory.md). It is a first version: the checks below are its only tests so far. Holdout views are refused. Nothing is stored.
+
+| Field | Unit, range | Default | Meaning |
+|---|---|---|---|
+| `view` | view ID | required | A fit view; its approved silhouette, if any, limits the subject. |
+| `seed_px` | source pixels | required | A point on a coloured ring of the face, such as an enamel band. |
+| `tolerance` | CIE76 colour difference, 2–60 | 16 | Largest difference from the seed's colour. |
+| `centres_px` | up to 4 points, source pixels | none | Points near the centres of raised or sunken round elements, such as a stone. Each is refined. |
+| `spot_px` | source pixels | none | A point on one small repeated spot, such as a cabochon. |
+| `max_px` | 128–1024 px | 768 | Sheet height. |
+
+The tool fits the boundary ellipses of the seed's colour region by RANSAC, scored by support and angular coverage. It then rectifies the face by stretching the ellipse's minor axis. R0, the face's radius, is the ellipse's semi-major axis. Angles run clockwise from up in the rectified face. The result gives:
+
+- `plane`: the centre, R0 in pixels, the tilt and the minor axis's direction. Each fitted edge reports RMS, coverage and support. `tilt_spread_deg` is the difference between two edges' tilts. Above 3° the better edge alone sets the plane.
+- `rings`: radial edge peaks around the face's centre and around each refined centre, visible on at least a third of the turn.
+- `repeats`: the rotational order of each annulus 0.06 R0 wide, from its angular power spectrum. Neighbouring annuli with the same order are merged. `strongest_order` differs from `order` when a harmonic of narrow shapes was strongest.
+- `centres`: each given point moved to where the face is most symmetric in its repeating annuli. `offset_r0` splits the move along the tilt and across it. `height_r0` is the offset along the tilt divided by tan(tilt), under a parallel camera. Its sign is the same for every element on one side of the face.
+- `spots`: for every centre, the order of a ring of spots of the spot's colour at its radius. Each ring lists the angles seen and the positions the spacing predicts but the image does not show. Rings that are strong, regular and complete come first.
+
+On the relic's original, with the seed on the enamel, the stone as centre and one cabochon as spot, the tilt is 26.3°. The two enamel edges differ by 4.8°. Around the refined stone the tool finds:
+
+- order 16 from 0.42 to 0.54 R0, the sunburst's spikes;
+- 8 cabochons at 0.295 R0, 7 seen and one predicted at 313°;
+- rings at 0.224 R0 (the stone) and from 0.283 to 0.349 R0 (the setting).
+
+On a render of the model under a known camera, the tilt is 27.1° against 27.4° expected. The model's sunburst was not found around its stone: the refined centre there needs checking. Errors use `precondition` with target `seed_px` or `spot_px` when a point gives no usable region, and `out_of_range` for points outside the window.
 
 ### Reconstruct a visual hull
 

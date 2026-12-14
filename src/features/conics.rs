@@ -50,7 +50,7 @@ fn solve<const N: usize>(samples: impl Iterator<Item = ([f64; N], f64)>) -> Opti
 }
 
 impl Oval {
-    fn fit(chain: &[V], circle: bool) -> Option<Self> {
+    pub(crate) fn fit(chain: &[V], circle: bool) -> Option<Self> {
         let mean = chain.iter().sum::<V>() / chain.len() as f64;
         let size = chain.iter().map(|p| p.distance(mean)).fold(0., f64::max);
         if size < 2. {

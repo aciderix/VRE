@@ -1001,6 +1001,17 @@ pub(crate) fn call_controlled(
             let (data, png) = mask(path, &decode(args)?)?;
             (data, vec![png])
         }
+        "measure_face" => {
+            let request: crate::face::Request = decode(args)?;
+            let workspace = load(path)?;
+            let view = workspace.view(&request.view)?;
+            control.check()?;
+            let raster = source_raster(path, workspace.source(&view.source)?)?;
+            let (mut data, png) = crate::face::report(&raster, view, &request, control)?;
+            data["workspace"] = json!(workspace.id);
+            data["revision"] = json!(workspace.revision);
+            (data, vec![png])
+        }
         "refine_camera" => {
             let req: crate::cameras::refine::Request = decode(args)?;
             let workspace = load(path)?;
