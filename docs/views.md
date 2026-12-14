@@ -179,6 +179,7 @@ Use `compare_views` to measure how closely the project resembles its references,
 | `search_px` | 2–32 source pixels | 8 | Largest part shift searched. |
 | `max_px` | 64–1024 | 1024 | Longest rendered side per view. Larger crops are reduced. |
 | `panel_px` | 96–512 | 256 | Longest side of each panel of the returned sheet. |
+| `match_features` | true or false | false | Also pair each view's lines, ovals and parallel runs with those of its render, as `features` in each view. |
 | `preview` | edit | none | Measure this revision-bound edit instead of the current revision. A stale revision fails with `stale_revision`. |
 | `detail` | `summary`, `parts`, `full` | `summary` | Every view with its 3 worst runs and regions and the 12 first parts; a page of parts with their views; or everything. |
 | `offset`, `limit` | index, 1–200 | 0, 12 | Page controls for `parts`. Follow `next_offset` until null. |
@@ -192,6 +193,26 @@ Each entry of `views` gives the render size and scale and its camera in pixels p
 - `edges`: edge points more than 1.5 pixels inside each outline, from the same detector as `view_features`. An edge agrees when an edge of the other image lies within `tolerance_px` with a direction within about 34°. `recall` is the share of reference edges that the model reproduces, `precision` the share of model edges the reference shows. `missing_regions` and `extra_regions` are tiles of about an eighth of the view, ranked by the edge points without a counterpart. Each has its `share` of the tile's edges and the part found there.
 
 `parts` ranks parts that two or more views confirm first, then the others, each by `impact_px2`: the shift times the edge length, which approximates the area that disagrees. A part's rendered edges belong to the nearer surface beside each edge. Their best shift within `search_px` is refined to a sixteenth of a pixel together with its size along each image axis, from 0.8 to 1.25. A view's result is reliable when the part shows at least 24 edge points, at least half of them then agree, no other shift 3 pixels away fits almost as well, and neither shift nor size reaches its limit. Reliable views combine by least squares into `move_m`, the world-axis move in metres that would bring the part onto the references, and `scale_by`, its size factor per world axis. An axis that no view constrains is null, and edges running along an image axis do not constrain it. `confirmed` means two or more views measure more image axes than the move has unknowns and still agree within `residual_px` of max(1.5, 2 × `tolerance_px`). `per_view` details each view's shift, size, agreement before and after and flags. `measured_parts`, `confirmed_parts` and `unreliable_parts` count the parts.
+
+With `match_features`, each view also gives `features`. The [`view_features`](#measure-internal-features) detector runs on the reference crop and on the model's render in the same pixels, with the same contrast. It then pairs what both images show:
+
+- **ovals:** near centres, with comparable sizes and the same shape. A rim and the outline of the rim with its shadow can lie a few pixels apart, so shape decides between them.
+- **lines:** parallel within 8°, at most `search_px` apart, and overlapping by half the shorter one.
+- **parallel runs:** the same direction, in neighbouring regions.
+
+Each pair gives:
+
+- the reference and model geometry in source pixels;
+- the model part that shows the feature, which is the nearer surface beside it;
+- `shift_px`, the reference minus the model;
+- `move_m`, that shift as a world move in the view's image plane, where depth stays unknown;
+- for ovals, `radius_ratio`; for lines, `angle_deg` and `length_ratio`; for runs, `pitch_ratio` and `count_difference`.
+
+Pairs are listed largest discrepancy first. `missing` lists reference features that the model lacks, and `extra` lists model features that the reference does not show, with their parts. `paired` and `reference_paired_share` count them.
+
+A summary keeps 3 pairs and 2 of each unpaired list per view: about 1–2 KB per view, so select two or three views. `parts` and `full` keep 16 and 64 pairs. Raise `search_px` when whole features are off by more than 8 pixels.
+
+In a calibrated test, a disc moved by (−3, +2) cm in the model returns a rim shift of (−3.86, −2.39) pixels against (−4.0, −2.67), or (−2.9, +1.8) cm in the image plane. On the cube's front with `search_px` 16, the octagonal frame's left edge pairs 8.2 pixels inside the reference's. Its vertical edges at x = 95 and 285 against 84 and 300 show that the frame is about 14% too narrow.
 
 `anchors` compares each bound landmark with the projected centre of its part in every view that marks it, says whether the part is visible there, and triangulates the landmark from two or more views into `target_m` and `move_m`.
 

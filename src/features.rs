@@ -10,6 +10,8 @@ use vre_core::{Control, Error, Result};
 mod conics;
 pub(crate) mod edges;
 mod strokes;
+pub(crate) use conics::Oval;
+pub(crate) use strokes::{Repeat, Stroke};
 #[cfg(test)]
 mod tests;
 
@@ -50,6 +52,31 @@ fn rounded(n: f64) -> f64 {
 }
 fn xy(v: V) -> [f64; 2] {
     v.to_array().map(rounded)
+}
+
+/// Straight strokes, ovals and regular parallel runs of one window, in the
+/// window's pixels, ordered as view_features orders them.
+pub(crate) struct Detected {
+    pub lines: Vec<Stroke>,
+    pub ovals: Vec<Oval>,
+    pub runs: Vec<Repeat>,
+}
+
+/// Detect with explicit thresholds. `min_px` bounds stroke length and oval
+/// major diameter.
+pub(crate) fn detect(
+    raster: &Raster,
+    window: [u32; 4],
+    contrast: u8,
+    min_px: f64,
+    control: &Control,
+) -> Result<Detected> {
+    let field = edges::Field::new(raster, window, contrast, control)?;
+    let chains = field.trace(control)?;
+    let ovals = conics::detect(&field, &chains, min_px, control)?;
+    let (lines, _) = strokes::fit(&chains, min_px, control)?;
+    let runs = strokes::repeats(&lines, control)?;
+    Ok(Detected { lines, ovals, runs })
 }
 
 /// Same full-window ordering and thresholds as a default view_features call.

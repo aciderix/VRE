@@ -10,6 +10,7 @@ pub mod depth;
 mod evaluate;
 pub(crate) use evaluate::digest;
 mod field;
+mod matching;
 pub use evaluate::{Evaluation, Pose, evaluate};
 mod propose;
 mod sheet;
@@ -76,6 +77,9 @@ pub struct Request {
     #[serde(default = "panel_px")]
     #[schemars(range(min = 96, max = 512))]
     pub panel_px: u32,
+    /// Also pair the lines, ovals and parallel runs of each view with its render.
+    #[serde(default)]
+    pub match_features: bool,
     /// Measure this revision-bound edit instead.
     #[serde(default)]
     pub preview: Option<Edit>,
@@ -388,6 +392,8 @@ struct Measured {
     panel_scale: f64,
     /// The renderer's camera for this view, to reproduce or pick the render.
     camera: Camera,
+    /// Paired image features, when requested.
+    features: Option<Value>,
 }
 
 impl Measured {
@@ -401,6 +407,9 @@ impl Measured {
         v["silhouette"]["worst_runs"] = json!(self.runs.iter().take(take).collect::<Vec<_>>());
         v["edges"]["missing_regions"] = json!(self.missing.iter().take(take).collect::<Vec<_>>());
         v["edges"]["extra_regions"] = json!(self.extra.iter().take(take).collect::<Vec<_>>());
+        if let Some(features) = &self.features {
+            v["features"] = features.clone();
+        }
         if detail != Detail::Summary {
             // Render exactly this frame with `render`, or pick a pixel.
             v["render_camera"] = json!(self.camera);
@@ -565,14 +574,42 @@ fn measure(
         (p.y.floor().clamp(0., (h - 1) as f64) as usize) * w
             + p.x.floor().clamp(0., (w - 1) as f64) as usize
     };
-    let owner_of = |e: &Edge| {
-        let a = pixel(e.p + e.normal * 1.2);
-        let b = pixel(e.p - e.normal * 1.2);
+    let owner_near = |p: V, normal: V| {
+        let a = pixel(p + normal * 1.2);
+        let b = pixel(p - normal * 1.2);
         if depths[a] >= depths[b] {
             owners[a]
         } else {
             owners[b]
         }
+    };
+    let owner_of = |e: &Edge| owner_near(e.p, e.normal);
+    // Lines, ovals and runs of both images, paired in the same pixels.
+    let mut feature_marks = Vec::new();
+    let features = if request.match_features {
+        control.check()?;
+        let min = (16. * s).max(8.);
+        let found =
+            crate::features::detect(&reference_raster, window, request.contrast, min, control)?;
+        let shown = crate::features::detect(&model_raster, window, request.contrast, min, control)?;
+        let frame_info = matching::Frame {
+            s,
+            origin,
+            fitted,
+            unit_m: inputs.frame.unit_m,
+            names: inputs.names,
+            search: request.search_px * s,
+        };
+        let limit = match request.detail {
+            Detail::Summary => (3, 2),
+            Detail::Parts => (16, 8),
+            Detail::Full => (64, 32),
+        };
+        let (data, marks) = matching::pair(&found, &shown, &frame_info, &owner_near, limit);
+        feature_marks = marks;
+        Some(data)
+    } else {
+        None
     };
     let mut dots = Vec::new();
     let mut lost = Vec::new();
@@ -762,11 +799,12 @@ fn measure(
             model_mask,
             dots,
             arrows,
-            marks: Vec::new(),
+            marks: feature_marks,
         }
         .shrink(request.panel_px as usize),
         panel_scale: (f64::from(request.panel_px) / w.max(h) as f64).min(1.),
         camera,
+        features,
     })
 }
 

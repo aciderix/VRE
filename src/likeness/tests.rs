@@ -496,3 +496,59 @@ fn symmetric_contour_weights_each_direction_equally() {
     assert_eq!(field::symmetric(&b, &a, 5, 1).unwrap().0, 1.);
     assert_eq!(field::symmetric(&a, &[false; 5], 5, 1), None);
 }
+
+#[test]
+fn features_pair_with_the_render_and_measure_a_moved_disc() {
+    let (ws, rasters) = references(&model(TRUE).scene().unwrap());
+    let args = json!({"match_features": true, "detail": "parts", "views": ["front", "top", "right", "rear"]});
+    // The rim: the circular oval of the disc, not its outline with the shadow.
+    let oval = |data: &Value| {
+        data["views"][0]["features"]["pairs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| {
+                let r = p["reference"]["radii_px"].as_array();
+                p["kind"] == "oval" && r.is_some_and(|r| (number(&r[0]) - number(&r[1])).abs() < 1.)
+            })
+            .cloned()
+            .unwrap_or_else(|| panic!("no rim pair: {:#}", data["views"][0]["features"]))
+    };
+    let (own, _) = report(
+        &model(TRUE),
+        &ws,
+        &rasters,
+        &request(args.clone()),
+        &Control::new(),
+    )
+    .unwrap();
+    let features = &own["views"][0]["features"];
+    eprintln!("own front features: {}", features["paired"]);
+    assert!(
+        number(&features["reference_paired_share"]) >= 0.7,
+        "{features}"
+    );
+    let rim = oval(&own);
+    let shift = rim["shift_px"].as_array().unwrap();
+    assert!(number(&shift[0]).hypot(number(&shift[1])) <= 1.0, "{rim}");
+    assert!((number(&rim["radius_ratio"]) - 1.).abs() <= 0.03, "{rim}");
+
+    // The badge moved 3 cm right and 2 cm down: the rim should come back
+    // 4 px left and 2.67 px up, that is (-0.03, 0.02) m in the image plane.
+    let moved = model(Probe {
+        badge: [0.13, 0.03, 0.25],
+        ..TRUE
+    });
+    let (data, _) = report(&moved, &ws, &rasters, &request(args), &Control::new()).unwrap();
+    let rim = oval(&data);
+    eprintln!("moved rim: {rim}");
+    assert_eq!(rim["part"], "disc");
+    let shift = rim["shift_px"].as_array().unwrap();
+    assert!((number(&shift[0]) + 0.03 * K).abs() <= 0.8, "{rim}");
+    assert!((number(&shift[1]) + 0.02 * K).abs() <= 0.8, "{rim}");
+    let m = rim["move_m"].as_array().unwrap();
+    assert!(
+        (number(&m[0]) + 0.03).abs() <= 0.006 && (number(&m[1]) - 0.02).abs() <= 0.006,
+        "{rim}"
+    );
+}

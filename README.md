@@ -140,6 +140,7 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [ADR 0022](docs/decisions/0022-camera-refinement.md) — refining a camera using known or triangulated points.
 - [ADR 0023](docs/decisions/0023-projected-part-dimensions.md) — fitting one shared control to measured part spans in several fixed views.
 - [ADR 0024](docs/decisions/0024-compare-with-reference-views.md) — comparing the project with its approved views in their own pixels: outline, edges, part moves and sizes.
+- [ADR 0025](docs/decisions/0025-paired-image-features.md) — pairing the lines, ovals and parallel runs of each view with the model's render, with targets per part.
 - [December 2026 audit](docs/audits/2026-12-12-audit.md) — independent verification of the prototype and the plan that followed, in French.
 
 ## Roadmap at a glance

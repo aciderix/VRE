@@ -1,7 +1,7 @@
 //! Approximate open contours and find regular parallel edge sequences.
 use super::{Control, Result, V};
 
-pub(super) struct Stroke {
+pub(crate) struct Stroke {
     pub a: V,
     pub b: V,
     pub control: V,
@@ -114,7 +114,7 @@ pub(super) fn fit(
     Ok((lines, curves))
 }
 
-pub(super) struct Repeat {
+pub(crate) struct Repeat {
     pub members: Vec<usize>,
     pub pitch: f64,
 }
