@@ -1,0 +1,88 @@
+# Image-first reconstruction from a turntable
+
+Do enough views from all around let an agent start from the images instead of drawing a model by eye? This test builds bases from the 27 `fit` views of the [Guardian turntable](../references/turntable/guardian/README.md) and judges each one on the 9 `holdout` views. Nothing about the held-out views enters a construction or a setting. The views are generated witnesses: the sides and back come from an AI video, and every surface below is inferred.
+
+![Two held-out views predicted from the fit views through each base](artwork/guardian-photogrammetry-predict.png)
+
+*The real image of a held-out view, then the same view predicted from the nearest fit views through the visual hull and through the photogrammetry base. A wrong surface blurs and doubles details: compare the halo's rays, the sun on the back of the head and the collar's pendants.*
+
+## Camera
+
+The views share a parallel camera with pitch 0 that turns about a vertical axis. View k sees the point (X, Y, Z), in pixels, at x = cx + X cos ψ − Z sin ψ and y = cy − Y, where ψ is its camera yaw. Opposite fit views mirror onto each other about cx = 236.0 px at IoU 0.921 over 9 pairs, with no vertical offset. Every score below uses this projection.
+
+`compare_views` is not used for the scores. Its box camera fit gives this round bust 340 to 375 px per metre, depending on the view set, against 402 measured. That fit renders every candidate too small.
+
+## Results on the held-out views
+
+**Silhouette** is the IoU of each base's outline with the held-out outline. **Detail** predicts each held-out image from the fit views within 30° through the base's front surface. Its score is the median 7 × 7 NCC between prediction and image, plus the mean absolute grey-level error. A surface in the wrong place mixes pixels from different parts of the object.
+
+| Base | Views used | Silhouette IoU | Detail NCC | Grey error |
+|---|---:|---:|---:|---:|
+| One image (y000): silhouette, thickness = width | 1 | 0.533 | – | – |
+| One image (y000): silhouette and depth map | 1 | 0.642 | – | – |
+| [Hand-made Guardian](../examples/guardian.json), placed by its silhouettes | original image | 0.657 | – | – |
+| Depth maps only | 27 | 0.795 | 0.244 | 26.8 |
+| Stereo, gaps filled with depth maps | 27 | 0.810 | 0.320 | 24.1 |
+| Visual hull | 27 | **0.924** | 0.275 | 26.6 |
+| Photogrammetry | 27 | 0.917 | 0.351 | 24.6 |
+| Photogrammetry, smoothed (σ 1.5 px) | 27 | 0.886 | **0.480** | **23.2** |
+
+![Held-out outlines: video in green, hand-made model in red, photogrammetry in cyan](artwork/guardian-photogrammetry-outlines.png)
+
+- **Views beat drawing by eye.** The hand-made Guardian reaches 0.657 under the same rigid placement. Its halo is too large and faces another direction: in profile it shows a wide ellipse where the video shows the disc edge-on. Its collar also overhangs. The bases built from the views reach 0.89–0.92.
+- **Photogrammetry places surfaces; the hull only bounds them.** Stereo matching along each row against the neighbouring fit views locates the visible surface. Voxels that three views see as empty in front of it are then carved from the hull. This raises detail agreement from 0.275 to 0.351 for a silhouette loss of 0.007. It is better in 7 of the 9 views; at 300° and 340° it is worse. Smoothing the result raises detail to 0.480 but erodes thin parts: silhouette 0.886.
+- **Depth maps do not give geometry.** Depth Anything V2 Small was run on every fit view and affine-aligned to the stereo depth where that is confident:
+  - median correlation 0.61 (0.33–0.68);
+  - median error 19 px, about 13% of the object's depth;
+  - 90th percentile error 56 px.
+
+  Used for carving, the maps cut through the silhouettes (0.795). Filling stereo gaps with them is worse than stereo alone. In the front view, the map puts the base's rim nearest when the face is.
+- **One image cannot recover the sides.** The front view alone, with its depth map, a round-object prior and a mirrored back, reaches 0.642. Profiles fall to 0.51–0.55. Without the map, a slab of the same width reaches 0.533.
+
+![Front view: image, confident stereo depth and aligned AI depth map](artwork/guardian-photogrammetry-depth.png)
+
+## Modelling on the base
+
+The base is a starting point for parts, not an asset. The script measures a round part directly from the silhouettes, as an orthographic blueprint.
+- For each row of the pedestal (446–490), the left and right extents in all 27 fit views give a diameter, which does not depend on centring.
+- Their difference gives the centre by least squares. The pedestal is round within a median diameter spread of 8.0 px between views. It sits (−6.3, −4.0) px off the turntable axis, the same at every height.
+- The radius runs from 111.0 to 124.8 px.
+
+The result is an editable `lathe` part with 47 profile points. It matches the held-out views at IoU 0.982 within its rows (0.976–0.993). The photogrammetry base reaches 0.963 there.
+
+![The photogrammetry base and the measured pedestal in VRE, from four directions](artwork/guardian-photogrammetry-base.png)
+
+The base is still rough: carving leaves pits, and smoothing erodes the halo's rim and the ears. Later parts should be measured the same way:
+- the collar as a profile;
+- the halo with [`measure_face`](views.md#measure-a-round-face) and [blueprint](blueprint.md) traces;
+- the face from the registered views.
+
+Each part should then be checked on the held-out views.
+
+## Replay
+
+Python 3 with numpy, opencv-python-headless, scipy, scikit-image, trimesh and fast-simplification (BSD, Apache-2.0 and MIT licences) runs the [script](../scripts/turntable_photogrammetry.py). These are needed only for this study. Depth maps are optional; see [depth](depth.md).
+
+```sh
+cargo build --release --locked --bin vre
+w=references/turntable/guardian/views.json
+target/release/vre views "$w" views '{}' > out/workspace.json
+python3 scripts/depth_anything.py --weights out/depth/q8.onnx --workspace "$w" --blueprint out/workspace.json --out out/maps1 y000 y010 y030 y040 y050 y070 y080 y090 y110 y120 y130 y150 y160 y170
+python3 scripts/depth_anything.py --weights out/depth/q8.onnx --workspace "$w" --blueprint out/workspace.json --out out/maps2 y190 y200 y210 y230 y240 y250 y270 y280 y290 y310 y320 y330 y350
+mkdir -p out/maps && cp out/maps1/* out/maps2/* out/maps/
+target/release/vre export examples/guardian.json out/guardian.glb
+python3 scripts/turntable_photogrammetry.py "$w" out/photogrammetry --depth out/maps --model out/guardian.glb
+target/release/vre new out/base.vre guardian_base "Guardian photogrammetry base"
+target/release/vre apply out/base.vre out/photogrammetry/base_edit.json
+target/release/vre apply out/base.vre out/photogrammetry/pedestal_edit.json
+```
+
+The full run takes about 15 minutes on four CPU cores. `report.json` holds every number above, view by view; the [committed copy](evidence/guardian-photogrammetry.json) is the run behind this page. The base keeps the Guardian example's height, 1.225 m, because the video has no metric scale.
+
+## Limits
+
+- The views are generated. Their agreement shows a consistent object, not a real one.
+- The camera has no perspective or pitch. The mirror test and the 1 px fit errors bound this only on silhouettes.
+- Stereo fails on dark, plain stone, and its 7 × 7 window mixes object and backdrop at edges. Edges are therefore not carved, which leaves thin overhangs uncorrected.
+- The free-space carving thresholds were chosen on the fit views. The smoothed variant was tried once on the held-out views and is reported as such.
+- The hand-made model's placement is a rigid fit to silhouettes from a VRE export. Its score measures shape, not materials.

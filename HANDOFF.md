@@ -10,6 +10,26 @@ The user clarified that a reconstruction should combine MCP modelling operators 
 
 [Joint registration](docs/joint-registration.md) now solves common camera settings for seven overlapping construction frames. The MCP replay uses nine manually marked landmarks and three separate checks. Check error fell from 7.18 to 1.98 px RMS. This experiment and the brow/iris transfer are measurement tests only. The previous branch tip 99fad70 passed CI. The current workspace suite passed 291 tests, with 25 ignored. Formatting, clippy, MCP replay, GLB re-import and external validation passed.
 
+## Dense image-first test (Claude, 14 December)
+
+Read [docs/turntable-photogrammetry.md](docs/turntable-photogrammetry.md). [scripts/turntable_photogrammetry.py](scripts/turntable_photogrammetry.py) builds every base from the 27 fit views and scores it on the 9 holdouts with the exact turntable projection. The axis is at column 236.0. `compare_views` is not used: its box camera fit misjudges this subject's scale by 7 to 15%.
+
+| Base | Held-out IoU | Detail NCC |
+|---|---:|---:|
+| Hand-made Guardian, rigidly placed | 0.657 | – |
+| One view plus depth map | 0.642 | – |
+| Hull | 0.924 | 0.275 |
+| Photogrammetry | 0.917 | 0.351 |
+| Photogrammetry, smoothed | 0.886 | 0.480 |
+| Relative depth alone | 0.795 | 0.244 |
+
+The base is plane-sweep stereo fused by free-space carving. Relative depth correlates at 0.61 with stereo and harms the result when used as geometry; keep it as a cue only. A pedestal lathe measured from the silhouettes reaches 0.982 in its rows. The script writes VCL edits for the base surface (inferred, about 140k triangles) and the pedestal. Apply them to a new project to model on them; they are not committed because they are regenerated in 15 minutes.
+
+Open:
+- The surface is rough. Smoothing erodes thin parts. Try a TSDF fusion of the stereo depths, or carving that keeps thin parts tested on fit views.
+- Measure the next parts the same way and check each on the holdouts: the collar profile, the halo with `measure_face` and blueprint traces.
+- Porting this to a Rust VRE tool is deferred until the user asks.
+
 ## Next steps
 
 Use all 27 fit views of the [turntable](references/turntable/guardian/README.md) with local relative fields. The nine holdouts are for frozen evaluation only. The generated images are imperfect witnesses. Use verified local depth maps under out/fusion/batch0 and batch1 if available. The next modelling target is a native high-level solid from fused evidence. Keep numeric uncertainty, source registration, measured constraints and explicit design decisions distinct. Continue [step 14](docs/roadmap.md#next-steps) with partial tracks around the orbit and image matching. Keep the local studies as regression tests.
