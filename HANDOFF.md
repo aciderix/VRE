@@ -1,23 +1,20 @@
-# Handoff · Mechanical Cube after the first frozen check
+# Handoff · Mechanical Cube and local depth
 
-Branch `work/vre-creative-workshop`. The construction candidate and predeclared poses are in `3203713`. This follow-up records the results. Fetch the branch and fast-forward before making changes. Leave `main` alone.
+Branch `work/vre-creative-workshop`. Latest implementation and evidence in `706f3ff`. Fetch and fast-forward before making changes. Leave `main` alone. The accepted cube was frozen at `3203713` and evaluated at `f4e76c3`. The trial was frozen at `2fcced3`. Its files were then moved to `oriented` paths to preserve the accepted assembly.
 
 ## Current state
 
-Start with the [worked example](docs/cube-assembly.md), [measurements](docs/evidence/cube-views.json), [agent contract](docs/views.md#evaluate-frozen-holdouts) and [roadmap steps 11–12](docs/roadmap.md#next-steps). The goal is faithful editable reconstruction with native CPU tools directed by a host agent, without a separate AI worker.
+- Keep [assembly](docs/cube-assembly.md) with workspace `references/cube/views.json` and `evaluate.json`. Both previously seen obliques score .912 IoU. Never use them for a blind claim. The hero duplicates one oblique.
+- [Experimental variant](docs/cube-assembly.md#experimental-oriented-variant) uses `examples/cube/oriented.json`, `references/cube/oriented.json` and `examples/cube/oriented.evaluate.json`. Revision 3 reverses both side yaw signs. At fixed placement all six fit outlines improve. Mean IoU .963, RMS 3.327 px, edge F .296. Oblique IoUs .908 and .909 fail .910. Preserve both freezes, roles, 3 px proposal threshold and the original tests. Side assignment is inferred. Perspective trials reach limits and harm check marks.
+- [fit_ovals](docs/views.md#fit-measured-ovals) fits measured dimensions in verified views. The [hub proposal](docs/evidence/cube-oriented.json) remains unapplied. Keep the six editable controls and one part per line. Recheck connectivity, intersections and exports through individual control endpoints.
+- The user wants autonomous agents using native tools and asked about the model on Depthue. [Optional depth adapter and replay](docs/depth.md) run Depth Anything V2 Small locally, CPU only, explicit download, no uploads. VRE CLI and MCP expose read-only `compare_depth`. Q8 and FP32 both disagree with lateral relief. No depth signals were used for building or scoring the native benchmark. Weights stay outside Git. See [measurements](docs/evidence/cube-depth.json).
 
-- `compare_views` previews keep the original frame. An unconfirmed mesh blocks a parent move. Use the fixed placement in `examples/cube/compare.json` across saved revisions.
-- Relative to `6155379`, mean construction IoU went from .954 to .959, outline RMS from 4.156 to 3.637 px, interior edge F from .266 to .284. Top and base outlines regressed. Never raise the 3 px proposal threshold to force a correction.
-- The cube has 445 mesh parts, one component and zero detected crossings and undetermined pairs at 0.05 mm, including individual control endpoints. GLB was reopened and validated. Recheck all of these after edits.
-- Both obliques have now been seen. The [consistency check](docs/cube-assembly.md#oblique-consistency-check) gave .912 IoU on both, a slight regression. Their fixed poses are hypotheses. Keep the roles unchanged. Do not reuse those views for an independent claim. The hero is a duplicate. Preserve the existing request and results with their commit before starting another trial.
+## Next work in order
 
-## Next work
-
-1. Resolve the side assignment from construction evidence. Test camera tilt and perspective on shared landmarks. The cooler's illuminated strip may be on the wrong side in depth. Use fresh views to verify the chosen interpretation.
-2. Measure the horizontal outlines of the guards and sills. Test the upper and lower profiles independently, with explicit per-view regression tolerances. The `right_shell` discrepancy also needs a new check under calibrated cameras. Cut real openings and model the recessed seams now represented by raised inserts.
-3. Link `fit_views` targets to measured features and pinned cameras in the workspace. Test guard detachment, infeasible radii and cancellation. Preserve the 6 editable controls. Keep the VCL layout of one part per line.
-4. Benchmark on new unseen views, with an independent evaluator, an offline replay and a second host agent. The original artistic benchmark remains open.
+1. Test the side assignment alone at unchanged geometry. Match grille edges, luminous recess and front projection in several construction views. Separate shoulder profile, sill and lens changes into independent trials. Check the right shell and remaining raised inserts.
+2. Benchmark depth on synthetic references with known recessed and raised parts. Vary highlights and camera tilt, test repeatability, compare with native edge and landmark measurements. Quantify false positives and coverage before using estimates in any edit. Avoid inferring metric depth or hidden surfaces.
+3. Extend measured fits to repeated edges, contact and clearance constraints. Require protected neighbours and regression checks across views. Seek new calibrated views and a separate evaluator for an independent test and a second host agent for offline replay. The full artistic target remains open.
 
 ## Verification
 
-Run the [replay commands](docs/cube-assembly.md#oblique-consistency-check) at the frozen revision. For new work run `cargo fmt --all --check`, `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings`, `cargo test --locked --workspace --all-features`, `cargo test --release --locked --test artwork -- --ignored` and the Python MCP smoke test from CI. Regenerate all three cube renders and the indexed GLB from the saved model, reopen it and use the Khronos validator. The ignored artwork tests check the saved hashes. Record a new freeze explicitly for any new candidate.
+Run the [accepted](docs/cube-assembly.md#oblique-consistency-check), [experimental](docs/cube-assembly.md#experimental-oriented-variant) and [optional depth](docs/depth.md#replay) commands separately. Follow [.github/workflows/check.yml](.github/workflows/check.yml). Locally passed 273 default Rust tests, 19 release artwork tests, 4 adapter boundary tests, MCP with 48 tools, formatting, Clippy, rustdoc, Rust 1.89 check and flat/indexed Khronos validation for the trial. Regenerate renders and reopen GLB after geometry changes. Record new candidate digests before each new evaluation.
