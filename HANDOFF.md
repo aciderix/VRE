@@ -24,19 +24,25 @@ Read `AGENTS.md`, then [references/turntable/guardian/README.md](references/turn
   - the model is 4% too wide and 7% too shallow, its base is too small and its skull overshoots in profile. The README has the per-view table.
 - `4c7f4c5` repaired CI. Since the relic correction, a review test had expected a hidden bezel. It now restores the earlier 21 mm stone, and three docs give the relic's new counts (95 nodes, 64,032 triangles).
 
-## Not started: correct the Guardian from the views
+## Direction set by the user: work from the images, not freehand
 
-1. Read `scripts/author/guardian.py`, which generates `examples/guardian.json` (301 parts). Correct it from the 27 fit views only, largest forms first:
-   - proportions (`compare_views` over 12 views proposes `correct_by` 0.963 in width and 1.079 in depth);
-   - base size, then skull depth in profile;
-   - the halo: a double ring with about 24 inward rays;
-   - the collar: flat, wrapping round to the back;
-   - the back of the head: a sun emblem and no fin at the nape.
+The user's words, translated: "We are doing things backwards. We draw a model freehand, then look for what matches the image. Use the images as the blueprint, as in orthographic modelling, through the MCP operations rather than triangle by triangle. Perhaps photogrammetry from one or several views, combined with depth maps, can be the working base."
 
-   Keep part IDs and semantic structure. Then regenerate the example.
-2. Measure every view with the README's all-fit copy. Report the held-out views separately, against the baseline table, and make a before/after image. Delete the copy afterwards.
-3. Keep the Guardian's tests and docs in sync. Guardian checks live in `tests/artwork.rs` (search for `guardian`). Update the counts in `docs/benchmarks.md` and `docs/editability.md` and the text of `docs/geometry.md`. Regenerate the gallery with `cargo run --release --locked --example gallery`. Record the provenance: the sides and back come from a generated witness.
-4. Report to the user in French: did the views make the model measurably better, where, and where not.
+The test already supports this. A hull built only from the video's images predicts the held-out views at IoU 0.85–0.93. The hand-made Guardian reaches 0.74–0.83 on them. Do not correct `scripts/author/guardian.py` by eye.
+
+Proposed order, not started. Confirm it with the user, then record the change of approach in an ADR.
+1. **Image-derived base.** Start from `visual_hull` on the 27 fit views. Refine it where silhouettes see nothing: between the halo and the head, under the collar, the eye sockets. Two refinements:
+   - photo-consistency carving across the calibrated views;
+   - per-view relative depth from the optional Depth Anything adapter ([docs/depth.md](docs/depth.md)), aligned to the hull's rendered depth with one scale and shift per view, then fused.
+
+   Label the result inferred, with uncertainty per region. Never label it observed.
+2. **Parts traced from the images and that base.** Lathe profiles come from silhouettes (base, collar), the halo from measured ellipses (`measure_face`), extrusions and sweeps from contours. Fit each part to the base surface. Keep named, editable parts: AGENTS.md says a hull or scan is not an editable asset. The agent chooses structure; the images give the dimensions.
+3. **Verify.** Compare with the held-out views, using the same view sets as the baseline in the README. Make a before/after image and report to the user in French.
+
+Limits to tell the user:
+- One image gives no photogrammetry, because there is no parallax. It gives only a relative depth guess, which has been weak on generated images.
+- The generated three-view sheets disagree with each other ([references/generated/README.md](references/generated/README.md)). The turntable is the first consistent multi-view source.
+- If the example changes, keep `tests/artwork.rs` (search for `guardian`) and the Guardian's counts in `docs/benchmarks.md` and `docs/editability.md` in sync. Regenerate the gallery.
 
 ## Pitfalls
 
