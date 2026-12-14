@@ -67,9 +67,54 @@ for t in 14 15 16 17 18; do
 done
 ```
 
-## Shared contract
+## check_face
 
-Both new tools are read-only and have no undo step. Use a host with `--views FILE`. Each returns a JSON report and one PNG via CLI or MCP. Full input schemas are at `vre://schema/compare_face` and `vre://schema/inspect_details`. Keep the request, view, revision, fixed camera and document, source and workspace hashes with the report. Repeat with the same pose after a candidate edit.
+Run this read-only operation before using a radial measurement as an edit target. It can invalidate a seemingly precise answer even when a single fit has a low error. It returns JSON and one PNG via `vre views`, `vre call` or MCP. It never writes to the project or workspace and needs no undo. Use a release build for these full-resolution checks.
+
+```sh
+cargo build --locked --release --bin vre
+mkdir -p out/relic
+for trial in check check-rim; do
+  target/release/vre views references/relic.views.json check_face \
+    "examples/metrology/$trial.json" "out/relic/$trial.png" > "out/relic/$trial.json"
+done
+```
+
+| [Colour sweep](../examples/metrology/check.json) | [Marked rim](../examples/metrology/check-rim.json) |
+|---|---|
+| ![Five fitted boundaries on the original](artwork/relic-check.png) | ![Five fitted rims with independent checks](artwork/relic-check-rim.png) |
+| Tilt 21.799–37.958° | Tilt 32.538–33.237° |
+| Maximum projected spread 57.318 px | Maximum projected spread 3.049 px |
+| Ray orders 16, 16, 16, 15, 16 | Ray order 16 in all folds |
+| Plane rejected | Plane rejected |
+
+The [two reports](evidence/relic-stability.json) use the same seeds and the same five tolerances. The second request includes 43 manually placed hints around the outer enamel edge. Six had no supported transition during their check. The largest detected radial discrepancy was 6.856 px. Rim fitting improved agreement across trials, but support still failed. The fitted radius also changed, so the same fraction of R0 can sample different pixels. The two methods even favour different spot orders, 8 and 13. Neither number is reliable evidence of the physical count. The predicted gaps remain unsuitable for placing stones.
+
+### Inputs
+
+The full schema is at `vre://schema/check_face`. All positions are absolute source pixels, right and down positive. Choose a construction view with a verified image. A silhouette, when present, limits the subject. Measurements use the native crop up to six million pixels.
+
+| Field | Contract |
+|---|---|
+| `measurement` | [measure_face request](views.md#measure-a-round-face), with the same seeds, nominal tolerance (16 by default) and optional centres. Here `max_px` bounds the preview's longest side only. |
+| `tolerances` | 3–7 ascending CIE76 thresholds within 2–60, separated by at least 0.5. Include the nominal value. |
+| `features` | 1–4 claims with distinct nonblank `id` strings up to 48 bytes, `kind` of `repeat`, `spots` or `ring`, a `centre` index (0 for face, 1–4 for supplied centres), and a half-open `band_r0` interval within [0,2]. Repeats must overlap the band. Other radii must lie inside it. Spots must include the supplied spot seed. |
+| `rim_px` | Optional 12–48 approximate marks on the same visible edge, at least 2 px apart and at least three per trial. Supply them in order around the rim, spanning its perimeter. |
+
+Without rim marks, each trial fits the seed colour region at the requested tolerance. Two boundaries must agree within 3° of tilt for that trial to pass. With marks, the plane uses geometry instead. The tolerance still controls spot-colour matching. The seed remains part of the shared request but does not choose the marked rim. Trial i withholds indices congruent to i modulo the number of trials. An ellipse fitted to the remaining hints supplies search normals. Each search samples up to 4 px in both directions in 0.5 px steps and selects the strongest two-pixel CIE76 contrast of at least 12. Only training edges enter the final fit.
+
+### Reading a result
+
+- Keep the request and its digest with the workspace revision, source and workspace hashes. Claim IDs are local to the request. Align `trials`, `observations` and `candidates` by tolerance index. A candidate count of zero means absent, more than one means ambiguous, and null means the trial failed. No alternative centre is substituted.
+- Each rim trial needs at least six training edges, 80% training support, seven of twelve angular sectors, all check marks supported, check RMS at most 2.5 px and each radial error at most 5 px. The preview draws each fitted ellipse and centre. Green crosses are within 2.5 px, amber within 5 px, red above 5 px and circled red unsupported.
+- `plane.repeatable` requires all trials to pass, a tilt span at most 3° and a maximum pairwise projection spread of 3 px or less over 72 common circle directions. A single supported trial cannot establish repeatability.
+- A feature additionally requires one hit per trial, consistent order and edge polarity where applicable, a radius span at most 0.015 R0, and a refined centre span at most 3 px for supplied centres. Phase and angular position shifts must stay within one tenth of a period. Spot positions and predicted gaps each use one-to-one circular matching. A changed count fails that check.
+- `height_repeatable` is separate. All trials need a supported centre, an inferred height, a repeatable plane and an absolute height span at most 0.03 R0. It still assumes concentricity and parallel projection. No metric depth follows from this test.
+- Invalid inputs and holdout requests fail before the sweep. A failed trial precondition stays in the report. Source integrity failures and cancellation stop the operation. For a failed plane, inspect the overlay, identify a consistent physical boundary and check it against another view before proposing edits. Avoid tuning thresholds on the example to get a pass.
+
+## Shared contract for model comparisons
+
+Both model comparison tools are read-only and have no undo step. Use a host with `--views FILE`. Each returns a JSON report and one PNG via CLI or MCP. Full input schemas are at `vre://schema/compare_face` and `vre://schema/inspect_details`. Keep the request, view, revision, fixed camera and document, source and workspace hashes with the report. Repeat with the same pose after a candidate edit.
 
 Use a `fit` view with an approved silhouette. The fixed camera requires `target` and `span` in metres, a colour mode (`beauty`, `shaded` or `clay`) and the exact window size, 1–2048 pixels per side. These tools refuse holdouts and do no automatic registration. A changed image fails integrity verification. A missing mask or incompatible camera fails a precondition. Invalid ranges identify the offending field. Use the existing camera and workspace contracts in [views](views.md).
 

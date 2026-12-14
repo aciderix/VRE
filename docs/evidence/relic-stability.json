@@ -1,0 +1,1029 @@
+{
+  "colour": {
+    "image": "docs/artwork/relic-check.png",
+    "method": "colour_sweep",
+    "note": "Repeatability under this test only. Heights assume concentricity and parallel projection. Missing spots remain predictions. Trial indices follow tolerances. Rim crosses: green within 2.5 px, amber within 5 px, red above or circled if unsupported.",
+    "plane": {
+      "issues": [
+        "weak_support",
+        "tilt",
+        "projection"
+      ],
+      "projection_span_px": 57.318,
+      "repeatable": false,
+      "tilt_deg": [
+        21.799,
+        37.958
+      ]
+    },
+    "records": [
+      {
+        "candidates": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "feature": {
+          "band_r0": [
+            0.42,
+            0.48
+          ],
+          "centre": 1,
+          "id": "rays",
+          "kind": "repeat"
+        },
+        "issues": [
+          "order",
+          "centre",
+          "plane"
+        ],
+        "matched": 5,
+        "observations": [
+          {
+            "from_r0": 0.42,
+            "order": 16,
+            "phase_deg": 21.3,
+            "to_r0": 0.54
+          },
+          {
+            "from_r0": 0.42,
+            "order": 16,
+            "phase_deg": 20.7,
+            "to_r0": 0.54
+          },
+          {
+            "from_r0": 0.42,
+            "order": 16,
+            "phase_deg": 21.8,
+            "to_r0": 0.54
+          },
+          {
+            "from_r0": 0.42,
+            "order": 15,
+            "phase_deg": 8.8,
+            "to_r0": 0.48
+          },
+          {
+            "from_r0": 0.42,
+            "order": 16,
+            "phase_deg": 21.0,
+            "to_r0": 0.54
+          }
+        ],
+        "repeatable": false,
+        "variation": {
+          "abs_height_r0": [
+            0.35,
+            0.734
+          ],
+          "centre_span_px": 8.828,
+          "height_repeatable": false
+        }
+      },
+      {
+        "candidates": [
+          1,
+          1,
+          1,
+          0,
+          1
+        ],
+        "feature": {
+          "band_r0": [
+            0.25,
+            0.41
+          ],
+          "centre": 1,
+          "id": "satellites",
+          "kind": "spots"
+        },
+        "issues": [
+          "incomplete_or_ambiguous",
+          "radius",
+          "angles_deg",
+          "missing_deg",
+          "centre",
+          "plane"
+        ],
+        "matched": 4,
+        "observations": [
+          {
+            "order": 8,
+            "phase_deg": 43.6,
+            "radius_r0": 0.314,
+            "seen": 7
+          },
+          {
+            "order": 8,
+            "phase_deg": 43.4,
+            "radius_r0": 0.302,
+            "seen": 7
+          },
+          {
+            "order": 8,
+            "phase_deg": 43.3,
+            "radius_r0": 0.295,
+            "seen": 7
+          },
+          null,
+          {
+            "order": 8,
+            "phase_deg": 43.9,
+            "radius_r0": 0.304,
+            "seen": 7
+          }
+        ],
+        "repeatable": false,
+        "variation": {
+          "abs_height_r0": [
+            0.35,
+            0.734
+          ],
+          "angles_deg_max_shift": 50.0,
+          "centre_span_px": 8.828,
+          "height_repeatable": false,
+          "missing_deg_max_shift": 135.5,
+          "phase_span_deg": 0.6,
+          "radius_r0": [
+            0.295,
+            0.314
+          ]
+        }
+      },
+      {
+        "candidates": [
+          1,
+          2,
+          1,
+          1,
+          1
+        ],
+        "feature": {
+          "band_r0": [
+            0.2,
+            0.26
+          ],
+          "centre": 1,
+          "id": "inner_edge",
+          "kind": "ring"
+        },
+        "issues": [
+          "incomplete_or_ambiguous",
+          "radius",
+          "polarity",
+          "centre",
+          "plane"
+        ],
+        "matched": 4,
+        "observations": [
+          {
+            "brighter": "inside",
+            "radius_r0": 0.204
+          },
+          null,
+          {
+            "brighter": "outside",
+            "radius_r0": 0.224
+          },
+          {
+            "brighter": "outside",
+            "radius_r0": 0.227
+          },
+          {
+            "brighter": "outside",
+            "radius_r0": 0.232
+          }
+        ],
+        "repeatable": false,
+        "variation": {
+          "abs_height_r0": [
+            0.35,
+            0.734
+          ],
+          "centre_span_px": 8.828,
+          "height_repeatable": false,
+          "radius_r0": [
+            0.204,
+            0.232
+          ]
+        }
+      },
+      {
+        "candidates": [
+          2,
+          2,
+          3,
+          3,
+          2
+        ],
+        "feature": {
+          "band_r0": [
+            0.28,
+            0.36
+          ],
+          "centre": 1,
+          "id": "setting",
+          "kind": "ring"
+        },
+        "issues": [
+          "incomplete_or_ambiguous",
+          "centre",
+          "plane"
+        ],
+        "matched": 0,
+        "observations": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "repeatable": false,
+        "variation": {
+          "abs_height_r0": [
+            0.35,
+            0.734
+          ],
+          "centre_span_px": 8.828,
+          "height_repeatable": false
+        }
+      }
+    ],
+    "request_sha256": "c4c9f485171a4178523f0fbfce25a6712268ffc4563259d422e26917f8cf5fbe",
+    "revision": 0,
+    "source": "original",
+    "source_sha256": "f0bef8e33ba0fdce060384c6fb56c18032270d9cb941c678afb5b4cb07fe9355",
+    "trials": [
+      {
+        "centre_px": [
+          645.263,
+          511.733
+        ],
+        "check": {
+          "edge_spread_deg": null,
+          "passed": false
+        },
+        "minor_axis_deg": 147.847,
+        "radius_px": 308.705,
+        "tilt_deg": 37.958,
+        "tolerance": 14.0
+      },
+      {
+        "centre_px": [
+          635.461,
+          526.729
+        ],
+        "check": {
+          "edge_spread_deg": 0.1,
+          "passed": true
+        },
+        "minor_axis_deg": 160.09,
+        "radius_px": 298.68,
+        "tilt_deg": 32.486,
+        "tolerance": 15.0
+      },
+      {
+        "centre_px": [
+          633.572,
+          518.854
+        ],
+        "check": {
+          "edge_spread_deg": 4.8,
+          "passed": false
+        },
+        "minor_axis_deg": 152.361,
+        "radius_px": 289.488,
+        "tilt_deg": 26.263,
+        "tolerance": 16.0
+      },
+      {
+        "centre_px": [
+          649.136,
+          497.675
+        ],
+        "check": {
+          "edge_spread_deg": null,
+          "passed": false
+        },
+        "minor_axis_deg": 118.505,
+        "radius_px": 283.75,
+        "tilt_deg": 21.799,
+        "tolerance": 17.0
+      },
+      {
+        "centre_px": [
+          621.586,
+          511.515
+        ],
+        "check": {
+          "edge_spread_deg": null,
+          "passed": false
+        },
+        "minor_axis_deg": 157.591,
+        "radius_px": 298.61,
+        "tilt_deg": 32.581,
+        "tolerance": 18.0
+      }
+    ],
+    "view": "oblique",
+    "window_px": [
+      0,
+      0,
+      1254,
+      1254
+    ],
+    "workspace": "relic_original",
+    "workspace_sha256": "c5865239c7ef6608dc8b987cfdb9bea60302749662e88d863e9ecf311281c70e"
+  },
+  "rim": {
+    "image": "docs/artwork/relic-check-rim.png",
+    "method": "rim_folds",
+    "note": "Repeatability under this test only. Heights assume concentricity and parallel projection. Missing spots remain predictions. Trial indices follow tolerances. Rim crosses: green within 2.5 px, amber within 5 px, red above or circled if unsupported.",
+    "plane": {
+      "issues": [
+        "weak_support",
+        "projection"
+      ],
+      "projection_span_px": 3.049,
+      "repeatable": false,
+      "tilt_deg": [
+        32.538,
+        33.237
+      ]
+    },
+    "records": [
+      {
+        "candidates": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "feature": {
+          "band_r0": [
+            0.42,
+            0.48
+          ],
+          "centre": 1,
+          "id": "rays",
+          "kind": "repeat"
+        },
+        "issues": [
+          "plane"
+        ],
+        "matched": 5,
+        "observations": [
+          {
+            "from_r0": 0.36,
+            "order": 16,
+            "phase_deg": 21.4,
+            "to_r0": 0.48
+          },
+          {
+            "from_r0": 0.36,
+            "order": 16,
+            "phase_deg": 21.0,
+            "to_r0": 0.48
+          },
+          {
+            "from_r0": 0.36,
+            "order": 16,
+            "phase_deg": 21.2,
+            "to_r0": 0.48
+          },
+          {
+            "from_r0": 0.36,
+            "order": 16,
+            "phase_deg": 21.2,
+            "to_r0": 0.48
+          },
+          {
+            "from_r0": 0.36,
+            "order": 16,
+            "phase_deg": 21.4,
+            "to_r0": 0.48
+          }
+        ],
+        "repeatable": false,
+        "variation": {
+          "abs_height_r0": [
+            0.506,
+            0.519
+          ],
+          "centre_span_px": 1.393,
+          "height_repeatable": false,
+          "phase_span_deg": 0.4
+        }
+      },
+      {
+        "candidates": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "feature": {
+          "band_r0": [
+            0.25,
+            0.41
+          ],
+          "centre": 1,
+          "id": "satellites",
+          "kind": "spots"
+        },
+        "issues": [
+          "angles_deg",
+          "missing_deg",
+          "plane"
+        ],
+        "matched": 5,
+        "observations": [
+          {
+            "order": 13,
+            "phase_deg": 26.8,
+            "radius_r0": 0.276,
+            "seen": 5
+          },
+          {
+            "order": 13,
+            "phase_deg": 27.5,
+            "radius_r0": 0.278,
+            "seen": 7
+          },
+          {
+            "order": 13,
+            "phase_deg": 26.8,
+            "radius_r0": 0.277,
+            "seen": 6
+          },
+          {
+            "order": 13,
+            "phase_deg": 27.0,
+            "radius_r0": 0.278,
+            "seen": 7
+          },
+          {
+            "order": 13,
+            "phase_deg": 26.7,
+            "radius_r0": 0.276,
+            "seen": 7
+          }
+        ],
+        "repeatable": false,
+        "variation": {
+          "abs_height_r0": [
+            0.506,
+            0.519
+          ],
+          "centre_span_px": 1.393,
+          "height_repeatable": false,
+          "phase_span_deg": 0.8,
+          "radius_r0": [
+            0.276,
+            0.278
+          ]
+        }
+      },
+      {
+        "candidates": [
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "feature": {
+          "band_r0": [
+            0.2,
+            0.26
+          ],
+          "centre": 1,
+          "id": "inner_edge",
+          "kind": "ring"
+        },
+        "issues": [
+          "incomplete_or_ambiguous",
+          "plane"
+        ],
+        "matched": 1,
+        "observations": [
+          null,
+          null,
+          null,
+          null,
+          {
+            "brighter": "inside",
+            "radius_r0": 0.238
+          }
+        ],
+        "repeatable": false,
+        "variation": {
+          "abs_height_r0": [
+            0.506,
+            0.519
+          ],
+          "centre_span_px": 1.393,
+          "height_repeatable": false,
+          "radius_r0": [
+            0.238,
+            0.238
+          ]
+        }
+      },
+      {
+        "candidates": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "feature": {
+          "band_r0": [
+            0.28,
+            0.36
+          ],
+          "centre": 1,
+          "id": "setting",
+          "kind": "ring"
+        },
+        "issues": [
+          "radius",
+          "polarity",
+          "plane"
+        ],
+        "matched": 5,
+        "observations": [
+          {
+            "brighter": "outside",
+            "radius_r0": 0.314
+          },
+          {
+            "brighter": "outside",
+            "radius_r0": 0.332
+          },
+          {
+            "brighter": "inside",
+            "radius_r0": 0.325
+          },
+          {
+            "brighter": "outside",
+            "radius_r0": 0.316
+          },
+          {
+            "brighter": "inside",
+            "radius_r0": 0.325
+          }
+        ],
+        "repeatable": false,
+        "variation": {
+          "abs_height_r0": [
+            0.506,
+            0.519
+          ],
+          "centre_span_px": 1.393,
+          "height_repeatable": false,
+          "radius_r0": [
+            0.314,
+            0.332
+          ]
+        }
+      }
+    ],
+    "request_sha256": "acf99a2754319a810a1a1dd4464b754db5ae2e5329f7e46ac253470ff794666a",
+    "revision": 0,
+    "source": "original",
+    "source_sha256": "f0bef8e33ba0fdce060384c6fb56c18032270d9cb941c678afb5b4cb07fe9355",
+    "trials": [
+      {
+        "centre_px": [
+          638.649,
+          516.666
+        ],
+        "check": {
+          "held_out": [
+            {
+              "edge_px": [
+                483.897,
+                238.331
+              ],
+              "error_px": 4.306,
+              "index": 0
+            },
+            {
+              "edge_px": [
+                696.161,
+                217.698
+              ],
+              "error_px": 0.497,
+              "index": 5
+            },
+            {
+              "edge_px": [
+                852.271,
+                348.204
+              ],
+              "error_px": 0.045,
+              "index": 10
+            },
+            {
+              "edge_px": null,
+              "error_px": null,
+              "index": 15
+            },
+            {
+              "edge_px": [
+                854.415,
+                717.28
+              ],
+              "error_px": 6.856,
+              "index": 20
+            },
+            {
+              "edge_px": [
+                616.567,
+                826.462
+              ],
+              "error_px": 1.357,
+              "index": 25
+            },
+            {
+              "edge_px": [
+                477.062,
+                745.821
+              ],
+              "error_px": 2.479,
+              "index": 30
+            },
+            {
+              "edge_px": [
+                374.451,
+                560.51
+              ],
+              "error_px": 0.663,
+              "index": 35
+            },
+            {
+              "edge_px": [
+                404.554,
+                343.835
+              ],
+              "error_px": 4.759,
+              "index": 40
+            }
+          ],
+          "passed": false,
+          "rms_px": 3.48,
+          "sectors": 11,
+          "training_edges": 29
+        },
+        "minor_axis_deg": 163.362,
+        "radius_px": 317.174,
+        "tilt_deg": 32.826,
+        "tolerance": 14.0
+      },
+      {
+        "centre_px": [
+          638.359,
+          515.632
+        ],
+        "check": {
+          "held_out": [
+            {
+              "edge_px": [
+                511.271,
+                220.393
+              ],
+              "error_px": 6.556,
+              "index": 1
+            },
+            {
+              "edge_px": [
+                722.216,
+                231.549
+              ],
+              "error_px": 3.351,
+              "index": 6
+            },
+            {
+              "edge_px": [
+                866.553,
+                379.224
+              ],
+              "error_px": 2.92,
+              "index": 11
+            },
+            {
+              "edge_px": [
+                907.933,
+                605.731
+              ],
+              "error_px": 5.492,
+              "index": 16
+            },
+            {
+              "edge_px": null,
+              "error_px": null,
+              "index": 21
+            },
+            {
+              "edge_px": [
+                588.574,
+                818.438
+              ],
+              "error_px": 1.429,
+              "index": 26
+            },
+            {
+              "edge_px": [
+                450.529,
+                720.711
+              ],
+              "error_px": 0.338,
+              "index": 31
+            },
+            {
+              "edge_px": [
+                365.525,
+                533.419
+              ],
+              "error_px": 5.965,
+              "index": 36
+            },
+            {
+              "edge_px": [
+                418.077,
+                315.391
+              ],
+              "error_px": 1.103,
+              "index": 41
+            }
+          ],
+          "passed": false,
+          "rms_px": 4.06,
+          "sectors": 12,
+          "training_edges": 29
+        },
+        "minor_axis_deg": 164.794,
+        "radius_px": 316.159,
+        "tilt_deg": 32.753,
+        "tolerance": 15.0
+      },
+      {
+        "centre_px": [
+          638.024,
+          515.596
+        ],
+        "check": {
+          "held_out": [
+            {
+              "edge_px": [
+                541.228,
+                212.622
+              ],
+              "error_px": 2.0,
+              "index": 2
+            },
+            {
+              "edge_px": [
+                750.324,
+                244.879
+              ],
+              "error_px": 0.973,
+              "index": 7
+            },
+            {
+              "edge_px": [
+                879.603,
+                409.547
+              ],
+              "error_px": 3.438,
+              "index": 12
+            },
+            {
+              "edge_px": [
+                899.843,
+                637.109
+              ],
+              "error_px": 4.134,
+              "index": 17
+            },
+            {
+              "edge_px": null,
+              "error_px": null,
+              "index": 22
+            },
+            {
+              "edge_px": [
+                556.992,
+                806.288
+              ],
+              "error_px": 1.663,
+              "index": 27
+            },
+            {
+              "edge_px": [
+                406.582,
+                650.22
+              ],
+              "error_px": 1.217,
+              "index": 32
+            },
+            {
+              "edge_px": [
+                374.51,
+                422.901
+              ],
+              "error_px": 0.897,
+              "index": 37
+            },
+            {
+              "edge_px": [
+                433.769,
+                292.639
+              ],
+              "error_px": 1.447,
+              "index": 42
+            }
+          ],
+          "passed": false,
+          "rms_px": 2.264,
+          "sectors": 12,
+          "training_edges": 29
+        },
+        "minor_axis_deg": 164.306,
+        "radius_px": 316.141,
+        "tilt_deg": 32.538,
+        "tolerance": 16.0
+      },
+      {
+        "centre_px": [
+          638.143,
+          515.861
+        ],
+        "check": {
+          "held_out": [
+            {
+              "edge_px": [
+                568.52,
+                206.547
+              ],
+              "error_px": 0.679,
+              "index": 3
+            },
+            {
+              "edge_px": [
+                778.248,
+                265.437
+              ],
+              "error_px": 0.889,
+              "index": 8
+            },
+            {
+              "edge_px": [
+                894.356,
+                438.008
+              ],
+              "error_px": 1.522,
+              "index": 13
+            },
+            {
+              "edge_px": null,
+              "error_px": null,
+              "index": 18
+            },
+            {
+              "edge_px": null,
+              "error_px": null,
+              "index": 23
+            },
+            {
+              "edge_px": [
+                526.977,
+                790.718
+              ],
+              "error_px": 2.302,
+              "index": 28
+            },
+            {
+              "edge_px": [
+                392.729,
+                620.553
+              ],
+              "error_px": 0.011,
+              "index": 33
+            },
+            {
+              "edge_px": [
+                381.922,
+                397.553
+              ],
+              "error_px": 2.554,
+              "index": 38
+            }
+          ],
+          "passed": false,
+          "rms_px": 1.602,
+          "sectors": 12,
+          "training_edges": 31
+        },
+        "minor_axis_deg": 163.828,
+        "radius_px": 316.616,
+        "tilt_deg": 32.761,
+        "tolerance": 17.0
+      },
+      {
+        "centre_px": [
+          638.282,
+          516.675
+        ],
+        "check": {
+          "held_out": [
+            {
+              "edge_px": [
+                595.891,
+                204.504
+              ],
+              "error_px": 1.398,
+              "index": 4
+            },
+            {
+              "edge_px": [
+                803.752,
+                285.216
+              ],
+              "error_px": 1.909,
+              "index": 9
+            },
+            {
+              "edge_px": [
+                902.451,
+                470.508
+              ],
+              "error_px": 1.754,
+              "index": 14
+            },
+            {
+              "edge_px": null,
+              "error_px": null,
+              "index": 19
+            },
+            {
+              "edge_px": [
+                733.162,
+                813.473
+              ],
+              "error_px": 6.298,
+              "index": 24
+            },
+            {
+              "edge_px": [
+                500.825,
+                767.619
+              ],
+              "error_px": 2.344,
+              "index": 29
+            },
+            {
+              "edge_px": [
+                381.402,
+                589.307
+              ],
+              "error_px": 1.023,
+              "index": 34
+            },
+            {
+              "edge_px": [
+                391.398,
+                371.545
+              ],
+              "error_px": 3.649,
+              "index": 39
+            }
+          ],
+          "passed": false,
+          "rms_px": 3.121,
+          "sectors": 11,
+          "training_edges": 30
+        },
+        "minor_axis_deg": 163.709,
+        "radius_px": 317.936,
+        "tilt_deg": 33.237,
+        "tolerance": 18.0
+      }
+    ],
+    "view": "oblique",
+    "window_px": [
+      0,
+      0,
+      1254,
+      1254
+    ],
+    "workspace": "relic_original",
+    "workspace_sha256": "c5865239c7ef6608dc8b987cfdb9bea60302749662e88d863e9ecf311281c70e"
+  }
+}

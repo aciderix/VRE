@@ -1001,6 +1001,21 @@ pub(crate) fn call_controlled(
             let (data, png) = mask(path, &decode(args)?)?;
             (data, vec![png])
         }
+        "check_face" => {
+            let request: crate::face::stability::Check = decode(args)?;
+            let workspace = load(path)?;
+            let view = workspace.view(&request.measurement.view)?;
+            request.validate(view)?;
+            control.check()?;
+            let src = workspace.source(&view.source)?;
+            let raster = source_raster(path, src)?;
+            let (mut data, png) = crate::face::stability::report(&raster, view, &request, control)?;
+            data["source_sha256"] = json!(src.sha256);
+            data["workspace_sha256"] = json!(crate::likeness::digest(&workspace)?);
+            data["workspace"] = json!(workspace.id);
+            data["revision"] = json!(workspace.revision);
+            (data, vec![png])
+        }
         "measure_face" => {
             let request: crate::face::Request = decode(args)?;
             let workspace = load(path)?;

@@ -313,7 +313,7 @@ fn compact(mut schema: Value, tool: &str) -> Value {
             )],
         );
     }
-    if tool == "compare_face" {
+    if matches!(tool, "compare_face" | "check_face") {
         point(
             &mut schema,
             &[(
@@ -639,6 +639,12 @@ pub fn catalog_for(features: Features) -> Vec<Tool> {
             "Trace masks, holes, outlines and symmetry in source pixels with an overlay PNG."
         ));
         list.push(tool!(
+            "check_face",
+            crate::face::stability::Check,
+            READ,
+            "Check radial measurements across colour tolerances or held-out rim marks in one fit view. Review unstable claims before editing."
+        ));
+        list.push(tool!(
             "measure_face",
             crate::face::Request,
             READ,
@@ -841,7 +847,7 @@ fn dispatch(host: &Host, name: &str, args: Value) -> Result<Output> {
             let repair: crate::repair::Repair = decode(args)?;
             host.update_with(|project| crate::repair::run(project, &repair))?
         }
-        "views" | "detect_views" | "view_image" | "view_mask" | "view_features"
+        "views" | "detect_views" | "view_image" | "view_mask" | "view_features" | "check_face"
         | "measure_face" | "refine_camera" | "fit_cameras" | "visual_hull" | "views_edit" => {
             let (data, pngs) =
                 crate::views::call_controlled(host.views, host.actor, name, args, &host.control)?;

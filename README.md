@@ -143,7 +143,7 @@ The Rust core, replaceable inference boundary and initial VCL approach are recor
 - [ADR 0025](docs/decisions/0025-frozen-view-evaluation.md) — fixed framing for previews and held-out views scored under fixed poses.
 - [ADR 0026](docs/decisions/0026-relative-depth.md) — relative depth from an optional local estimator, compared read-only with the visible surfaces.
 - [ADR 0027](docs/decisions/0027-paired-image-features.md) — pairing the lines, ovals and parallel runs of each view with the model's render, with targets per part.
-- [Measure details against the original](docs/metrology.md) — compare radial features, inspect pixel-level differences and query model geometry ([ADR 0029](docs/decisions/0029-measurement-controls.md)).
+- [Measure details against the original](docs/metrology.md) — [test radial measurements](docs/metrology.md#check_face), compare features, inspect pixel-level differences and query model geometry ([ADR 0029](docs/decisions/0029-measurement-controls.md)).
 - [ADR 0028](docs/decisions/0028-measured-detail-inventory.md) — building details from measured records: the original decides, code before models, five steps from one face to hidden sides.
 - [December 2026 audit](docs/audits/2026-12-12-audit.md) — independent verification of the prototype and the plan that followed, in French.
 

@@ -185,3 +185,92 @@ fn uniform_colour_is_not_a_ring_of_spots() {
     .unwrap();
     assert_eq!(result, json!([]));
 }
+
+fn stability_gauge() -> (Raster, View, stability::Check) {
+    let (r, v, q) = gauge(30., 0.22, 16, 8);
+    // Marks on the inner enamel boundary. The first is displaced outward
+    // and the rest alternate inward and outward by two pixels.
+    let marks: Vec<_> = (0..24)
+        .map(|i| {
+            let t = TAU * f64::from(i) / 24.;
+            let radius = if i % 2 == 0 { 138. } else { 134. };
+            [
+                200. + radius * 30f64.to_radians().cos() * t.cos(),
+                200. + radius * t.sin(),
+            ]
+        })
+        .collect();
+    let check = serde_json::from_value(json!({
+        "measurement":q,"tolerances":[14.,16.,18.],"rim_px":marks,
+        "features":[{"id":"teeth","centre":1,"kind":"repeat","band_r0":[0.6,0.68]},
+        {"id":"studs","centre":1,"kind":"spots","band_r0":[0.32,0.4]}]
+    }))
+    .unwrap();
+    (r, v, check)
+}
+
+#[test]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "full analytic corpus runs in the release artwork job"
+)]
+fn held_out_rim_predicts_known_plane_and_repeats() {
+    let (r, v, q) = stability_gauge();
+    let (data, _) = stability::report(&r, &v, &q, &Control::new()).unwrap();
+    assert_eq!(data["plane"]["repeatable"], true, "{data}");
+    for trial in data["trials"].as_array().unwrap() {
+        assert!((trial["radius_px"].as_f64().unwrap() - 136.).abs() < 1.);
+        assert!((trial["tilt_deg"].as_f64().unwrap() - 30.).abs() < 1.);
+        assert!(trial["check"]["rms_px"].as_f64().unwrap() < 1.);
+    }
+    for (record, order) in data["records"].as_array().unwrap().iter().zip([16, 8]) {
+        assert_eq!(record["repeatable"], true, "{record}");
+        assert_eq!(record["observations"][0]["order"], order);
+        assert_eq!(record["variation"]["height_repeatable"], true);
+        for h in record["variation"]["abs_height_r0"].as_array().unwrap() {
+            assert!((h.as_f64().unwrap() - 0.22 / 0.85).abs() < 0.03);
+        }
+    }
+}
+
+#[test]
+fn check_face_refuses_unsafe_or_uninformative_requests() {
+    let (mut r, mut v, mut q) = stability_gauge();
+    for invalid in [
+        vec![14., 16.],
+        vec![14., 16., 16.],
+        vec![12., 13., 14.],
+        vec![14., 16., 65.],
+    ] {
+        q.tolerances = invalid;
+        assert_eq!(
+            q.validate(&v).unwrap_err().target.as_deref(),
+            Some("tolerances")
+        );
+    }
+    q.tolerances = vec![14., 16., 18.];
+    q.features[1].id = "teeth".to_owned();
+    assert!(q.validate(&v).is_err());
+    q.features[1].id = "studs".to_owned();
+    q.rim_px.as_mut().unwrap()[1] = [450., 450.];
+    assert!(q.validate(&v).is_err());
+    q.rim_px = None;
+    v.role = Role::Holdout;
+    assert_eq!(
+        q.validate(&v).unwrap_err().code,
+        vre_core::ErrorCode::Precondition
+    );
+    v.role = Role::Fit;
+    let c = Control::new();
+    c.cancel();
+    assert_eq!(
+        stability::report(&r, &v, &q, &c).unwrap_err().code,
+        vre_core::ErrorCode::Cancelled
+    );
+    r.rgba.fill([0, 0, 0, 0]);
+    let (data, _) = stability::report(&r, &v, &q, &Control::new()).unwrap();
+    assert_eq!(data["plane"]["repeatable"], false);
+    assert!(data["plane"]["tilt_deg"].is_null());
+    assert_eq!(data["records"][0]["matched"], 0);
+    assert_eq!(data["records"][0]["repeatable"], false);
+}

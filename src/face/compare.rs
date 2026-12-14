@@ -42,6 +42,46 @@ pub struct Link {
     pub render_r0: [f64; 2],
 }
 
+impl Kind {
+    pub(super) fn select<'a>(
+        &self,
+        data: &'a Value,
+        index: usize,
+        [lo, hi]: [f64; 2],
+    ) -> Vec<&'a Value> {
+        let name = if index == 0 {
+            "face".to_owned()
+        } else {
+            format!("centre {index}")
+        };
+        let key = match self {
+            Kind::Ring => "rings",
+            Kind::Repeat => "repeats",
+            Kind::Spots => "spots",
+        };
+        data[key]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|row| {
+                if row["around"] != name {
+                    return false;
+                }
+                match self {
+                    Kind::Repeat => {
+                        row["from_r0"].as_f64().is_some_and(|x| x < hi)
+                            && row["to_r0"].as_f64().is_some_and(|x| x > lo)
+                    }
+                    Kind::Spots | Kind::Ring => {
+                        row["radius_r0"].as_f64().is_some_and(|r| lo <= r && r < hi)
+                            && (!matches!(self, Kind::Spots) || row["includes_the_spot"] == true)
+                    }
+                }
+            })
+            .collect()
+    }
+}
+
 impl Link {
     fn check(&self, q: &FaceComparison) -> Result<()> {
         if self.id.trim().is_empty()
@@ -65,42 +105,9 @@ impl Link {
         Ok(())
     }
 
-    fn select<'a>(&self, data: &'a Value, index: usize, [lo, hi]: [f64; 2]) -> Vec<&'a Value> {
-        let name = if index == 0 {
-            "face".to_owned()
-        } else {
-            format!("centre {index}")
-        };
-        let key = match self.kind {
-            Kind::Ring => "rings",
-            Kind::Repeat => "repeats",
-            Kind::Spots => "spots",
-        };
-        data[key]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|row| {
-                if row["around"] != name {
-                    return false;
-                }
-                match self.kind {
-                    Kind::Repeat => {
-                        row["from_r0"].as_f64().is_some_and(|x| x < hi)
-                            && row["to_r0"].as_f64().is_some_and(|x| x > lo)
-                    }
-                    Kind::Spots | Kind::Ring => {
-                        row["radius_r0"].as_f64().is_some_and(|r| lo <= r && r < hi)
-                            && (!matches!(self.kind, Kind::Spots)
-                                || row["includes_the_spot"] == true)
-                    }
-                }
-            })
-            .collect()
-    }
     fn comparison(&self, a: &Value, b: &Value, origin: [u32; 2]) -> Value {
-        let left = self.select(a, self.centres[0], self.reference_r0);
-        let right = self.select(b, self.centres[1], self.render_r0);
+        let left = self.kind.select(a, self.centres[0], self.reference_r0);
+        let right = self.kind.select(b, self.centres[1], self.render_r0);
         let status = match (left.len(), right.len()) {
             (1, 1) => "paired",
             (0, 0) => "undetected",

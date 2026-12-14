@@ -145,6 +145,7 @@ pub fn schemas() -> Value {
             "compare_face",
             schemars::schema_for!(face::compare::FaceComparison),
         ),
+        ("check_face", schemars::schema_for!(face::stability::Check)),
         ("measure_face", schemars::schema_for!(face::Request)),
         ("visual_hull", schemars::schema_for!(hull::Request)),
         (

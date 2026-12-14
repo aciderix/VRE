@@ -1,0 +1,15 @@
+{
+  "measurement": {
+    "view": "oblique",
+    "seed_px": [394,381],
+    "centres_px": [[723,490]],
+    "spot_px": [673,548]
+  },
+  "tolerances": [14,15,16,17,18],
+  "features": [
+    {"id":"rays","centre":1,"kind":"repeat","band_r0":[0.42,0.48]},
+    {"id":"satellites","centre":1,"kind":"spots","band_r0":[0.25,0.41]},
+    {"id":"inner_edge","centre":1,"kind":"ring","band_r0":[0.2,0.26]},
+    {"id":"setting","centre":1,"kind":"ring","band_r0":[0.28,0.36]}
+  ]
+}

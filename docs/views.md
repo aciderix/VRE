@@ -22,6 +22,7 @@ The workspace tools need a workspace chosen by the host. Elsewhere they fail wit
 | `view_image` | Returns one view's crop as a PNG, reduced to `max_px` (64–2048, default 768), with landmarks marked and the transform to source pixels. | No |
 | `view_mask` | Measures one view's subject: a mask without backdrop or soft shadows, holes, outlines as polygons in source pixels, mirror axes and an overlay PNG. | No |
 | [`measure_face`](#measure-a-round-face) | Measures a round face from one point on a coloured ring: its plane, rings, rotational orders, refined centres with heights from parallax, and rings of spots, with a sheet. | No |
+| [`check_face`](metrology.md#check_face) | Test the same radial claims under several thresholds or on withheld rim marks. Returns a diagnostic overlay. | No |
 | [`compare_face`](metrology.md#compare_face) | Pair named rings, patterns and spot families across an original and its fixed render. | No |
 | [`inspect_details`](metrology.md#inspect_details) | Find local appearance and outline discrepancies, inspect the mesh under a probe and measure a part. | No |
 | [`view_features`](#measure-internal-features) | Locates strokes, ovals and regularly spaced edges in a view or region and overlays them on the source. | No |

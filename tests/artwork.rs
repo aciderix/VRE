@@ -1605,3 +1605,45 @@ fn relic_indexed_islands_are_separate_from_visible_repetitions() {
         assert!(probe["normal"].is_array() && probe["world_m"].is_array());
     }
 }
+
+#[test]
+#[ignore = "ten full-resolution measurements, run in release"]
+fn relic_rechecks_colour_sensitivity_and_withheld_rim_marks() {
+    let colour = relic_measure("check_face", "examples/metrology/check.json", None);
+    assert_eq!(colour["plane"]["repeatable"], false);
+    assert!(colour["plane"]["projection_span_px"].as_f64().unwrap() > 40.);
+    let rays = &colour["records"][0];
+    assert_eq!(rays["observations"][3]["order"], 15);
+    assert_eq!(rays["repeatable"], false);
+    let stones = &colour["records"][1];
+    assert_eq!(stones["matched"], 4);
+    assert_eq!(stones["candidates"][3], 0);
+    assert!(stones["observations"][3].is_null());
+
+    let rim = relic_measure("check_face", "examples/metrology/check-rim.json", None);
+    assert_eq!(rim["source_sha256"], colour["source_sha256"]);
+    assert_ne!(rim["request_sha256"], colour["request_sha256"]);
+    assert_eq!(rim["plane"]["repeatable"], false);
+    assert!(rim["plane"]["projection_span_px"].as_f64().unwrap() < 5.);
+    let mut witnesses = std::collections::BTreeSet::new();
+    let mut unsupported = 0;
+    for (fold, trial) in rim["trials"].as_array().unwrap().iter().enumerate() {
+        for mark in trial["check"]["held_out"].as_array().unwrap() {
+            let i = mark["index"].as_u64().unwrap() as usize;
+            assert_eq!(fold, i % 5);
+            assert!(witnesses.insert(i));
+            unsupported += usize::from(mark["edge_px"].is_null());
+        }
+    }
+    assert_eq!(witnesses.len(), 43);
+    assert!(unsupported > 0);
+    let rays = &rim["records"][0];
+    assert!(
+        rays["observations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|v| v["order"] == 16)
+    );
+    assert_eq!(rays["repeatable"], false);
+}

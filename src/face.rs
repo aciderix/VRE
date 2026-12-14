@@ -16,11 +16,12 @@ use vre_core::views::{Role, View};
 use vre_core::{Control, Error, Result};
 
 pub mod compare;
+pub mod stability;
 #[cfg(test)]
 mod tests;
 
 /// Arguments of `measure_face`.
-#[derive(Debug, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Deserialize, serde::Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Request {
     pub view: String,
@@ -919,13 +920,7 @@ fn cross(out: &mut [u8], w: u32, h: u32, p: V, size: f64, colour: [u8; 4]) {
     );
 }
 
-/// Measure one circular face of a view.
-pub(crate) fn report(
-    raster: &Raster,
-    view: &View,
-    request: &Request,
-    control: &Control,
-) -> Result<(Value, Vec<u8>)> {
+fn validate(view: &View, request: &Request) -> Result<()> {
     if view.role != Role::Fit {
         return Err(Error::precondition("measure a construction view only").with_target(&view.id));
     }
@@ -938,8 +933,16 @@ pub(crate) fn report(
     if request.centres_px.len() > 4 {
         return Err(Error::range("give at most 4 centres").with_target("centres_px"));
     }
-    control.step("read the view", 0, Some(5))?;
-    let img = Image::new(raster, view, control)?;
+    Ok(())
+}
+
+struct Seeds {
+    seed: V,
+    centres: Vec<V>,
+    spot: Option<V>,
+}
+
+fn seeds(img: &Image, request: &Request) -> Result<Seeds> {
     let local = |p: [f64; 2], target: &str| -> Result<V> {
         let v = V::from(p) - img.origin;
         if img.contains(v) {
@@ -956,13 +959,29 @@ pub(crate) fn report(
         .collect::<Result<_>>()?;
     let spot = request.spot_px.map(|p| local(p, "spot_px")).transpose()?;
 
+    Ok(Seeds {
+        seed,
+        centres: centres_local,
+        spot,
+    })
+}
+
+struct ColourFit {
+    plane: Plane,
+    first: Fitted,
+    second: Option<Fitted>,
+    spread: Option<f64>,
+    colour: [f32; 3],
+}
+
+fn fit_colour(img: &Image, seed: V, tolerance: f64, control: &Control) -> Result<ColourFit> {
     // 1. The seed's colour region and its boundary.
     let colour = img.colour_at(seed, 2).ok_or_else(|| {
         Error::precondition("the seed lies outside the subject").with_target("seed_px")
     })?;
     let (w, h) = (img.w, img.h);
     let region: Vec<bool> = (0..w * h)
-        .map(|i| img.inside[i] && difference(img.lab[i], colour) < request.tolerance)
+        .map(|i| img.inside[i] && difference(img.lab[i], colour) < tolerance)
         .collect();
     let at = |x: i64, y: i64| {
         x >= 0
@@ -1067,17 +1086,37 @@ pub(crate) fn report(
             };
         }
     }
-    let tilt = plane.tilt();
-    let edge_json = |f: &Fitted| {
-        json!({"centre_px": [round1(f.e.c.x + img.origin.x), round1(f.e.c.y + img.origin.y)],
-            "axes_px": [round1(f.e.a), round1(f.e.b)], "major_axis_deg": round1(f.e.phi.to_degrees().rem_euclid(180.)),
-            "rms_px": round3(f.rms), "coverage": round3(f.coverage), "support": round3(f.support)})
-    };
+    Ok(ColourFit {
+        plane,
+        first,
+        second,
+        spread,
+        colour,
+    })
+}
 
+struct Measurements {
+    ring_rows: Vec<Value>,
+    repeats: Vec<Value>,
+    centres: Vec<Value>,
+    spots_json: Option<Value>,
+    named: Vec<(String, V)>,
+}
+
+fn measure(
+    img: &Image,
+    plane: Plane,
+    request: &Request,
+    points: &Seeds,
+    control: &Control,
+) -> Result<Measurements> {
+    let tilt = plane.tilt();
+    let centres_local = &points.centres;
+    let spot = points.spot;
     // 3. Rings, orders and refined centres in the rectified face.
     control.step("measure rings and repeats", 2, Some(5))?;
     let tables = Tables::new();
-    let mut ring_rows = rings(&img, &plane, V::ZERO, "face", control)?;
+    let mut ring_rows = rings(img, &plane, V::ZERO, "face", control)?;
     let mut named: Vec<(String, V)> = vec![("face".into(), V::ZERO)];
     let repeats_json = |bands: &[Band], around: &str| -> Vec<Value> {
         let mut out: Vec<Value> = Vec::new();
@@ -1115,7 +1154,7 @@ pub(crate) fn report(
         out.truncate(6);
         out
     };
-    let face_bands = orders(&img, &plane, &tables, V::ZERO, control)?;
+    let face_bands = orders(img, &plane, &tables, V::ZERO, control)?;
     let mut repeats = repeats_json(&face_bands, "face");
     control.step("refine the centres", 3, Some(5))?;
     let minor = plane.minor();
@@ -1124,10 +1163,10 @@ pub(crate) fn report(
     for (i, &p) in centres_local.iter().enumerate() {
         let name = format!("centre {}", i + 1);
         let start = plane.rectified(p);
-        let (refined, targets) = refine(&img, &plane, &tables, start, control)?;
-        let bands = orders(&img, &plane, &tables, refined, control)?;
+        let (refined, targets) = refine(img, &plane, &tables, start, control)?;
+        let bands = orders(img, &plane, &tables, refined, control)?;
         repeats.extend(repeats_json(&bands, &name));
-        ring_rows.extend(rings(&img, &plane, refined, &name, control)?);
+        ring_rows.extend(rings(img, &plane, refined, &name, control)?);
         let offset = refined / plane.r0;
         let height = (!targets.is_empty() && tilt >= 6f64.to_radians())
             .then(|| offset.dot(minor) / tilt.tan());
@@ -1144,8 +1183,52 @@ pub(crate) fn report(
     // 4. Spots.
     control.step("group spots", 4, Some(5))?;
     let spots_json = spot
-        .map(|s| spots(&img, &plane, &tables, s, request.tolerance, &named))
+        .map(|s| spots(img, &plane, &tables, s, request.tolerance, &named))
         .transpose()?;
+
+    Ok(Measurements {
+        ring_rows,
+        repeats,
+        centres,
+        spots_json,
+        named,
+    })
+}
+
+/// Measure one circular face of a view.
+pub(crate) fn report(
+    raster: &Raster,
+    view: &View,
+    request: &Request,
+    control: &Control,
+) -> Result<(Value, Vec<u8>)> {
+    validate(view, request)?;
+    control.step("read the view", 0, Some(5))?;
+    let img = Image::new(raster, view, control)?;
+    let points = seeds(&img, request)?;
+    let seed = points.seed;
+    let ColourFit {
+        plane,
+        first,
+        second,
+        spread,
+        colour,
+    } = fit_colour(&img, seed, request.tolerance, control)?;
+    let Measurements {
+        ring_rows,
+        repeats,
+        centres,
+        spots_json,
+        named,
+    } = measure(&img, plane, request, &points, control)?;
+    let minor = plane.minor();
+    let w = img.w;
+    let tilt = plane.tilt();
+    let edge_json = |f: &Fitted| {
+        json!({"centre_px": [round1(f.e.c.x + img.origin.x), round1(f.e.c.y + img.origin.y)],
+            "axes_px": [round1(f.e.a), round1(f.e.b)], "major_axis_deg": round1(f.e.phi.to_degrees().rem_euclid(180.)),
+            "rms_px": round3(f.rms), "coverage": round3(f.coverage), "support": round3(f.support)})
+    };
 
     // 5. The sheet: the view with its fitted edges, then the rectified face.
     let height = request.max_px;
