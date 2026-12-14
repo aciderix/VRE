@@ -15,6 +15,7 @@ use vre_core::views::{Role, Source, SourceKind, View, ViewChange, Workspace};
 use vre_core::{Error, ErrorCode, Result};
 
 pub mod blueprint;
+mod registration;
 
 /// Decoded pixels of one source.
 pub struct Raster {
@@ -1047,6 +1048,7 @@ pub(crate) fn call_controlled(
                 Vec::new(),
             )
         }
+        "register_views" => registration::draw(path, &decode(args)?, control)?,
         "blueprint" => {
             let (data, png) = blueprint::draw(path, &decode(args)?, control)?;
             (data, vec![png])

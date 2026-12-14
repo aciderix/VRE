@@ -4,7 +4,7 @@
 
 VRE is a 3D workshop designed for AI agents and human artists. An agent should be able to work from a brief or visual references, build an object from named parts, inspect the result from several angles, correct a flaw and deliver a usable asset. The artist directs the work and can review or revise individual decisions.
 
-[Draw a 3D detail directly on registered reference images](docs/blueprint.md) with the CLI or MCP, starting from an empty project path.
+[Register multiple views](docs/joint-registration.md) and [draw a 3D detail directly on reference images](docs/blueprint.md) with the CLI or MCP, starting from an empty project path.
 
 **Status — working Rust prototype.** The current focus is on editable form and local critique (M2–M3). See [what works and what remains](docs/roadmap.md#implementation-status), [the next steps](docs/roadmap.md#next-steps) and the [quickstart](docs/quickstart.md).
 

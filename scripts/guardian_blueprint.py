@@ -12,13 +12,13 @@ WORKSPACE = ROOT / "references/turntable/guardian/views.json"
 EXAMPLE = ROOT / "examples/blueprint"
 
 
-def draw(binary, out, stem, request):
+def draw(binary, out, stem, request, tool="blueprint"):
     # The MCP host takes a path, but no project is opened or created.
     message = dict(
         jsonrpc="2.0",
         id=1,
         method="tools/call",
-        params=dict(name="blueprint", arguments=request),
+        params=dict(name=tool, arguments=request),
     )
     reply = subprocess.run(
         [binary, "mcp", out / "unused.vre", "--views", WORKSPACE],

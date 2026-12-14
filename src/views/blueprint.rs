@@ -3,7 +3,10 @@
 //! along a local normal. Depth fields never set a metric coordinate.
 use super::{Detail, Page, Raster, Role, encode, line, load, source_raster};
 use crate::{
-    cameras::{Fitted, track},
+    cameras::{
+        Fitted,
+        bundle::{Camera, intersect},
+    },
     likeness::{depth, digest},
 };
 use glam::{DVec2 as V, DVec3 as P};
@@ -18,7 +21,19 @@ use vre_core::{Control, Document, Error, Result, views::Workspace};
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+pub struct Pose {
+    pub view: String,
+    pub workspace_sha256: String,
+    pub yaw_deg: f64,
+    pub pitch_deg: f64,
+    pub inverse_m: f64,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Drawing {
+    /// Optional camera solution from register_views.
+    pub pose: Option<Pose>,
     /// Construction view with an orthographic yaw and pitch.
     pub view: String,
     /// Projection of the common world origin in full source pixels.
@@ -133,6 +148,7 @@ impl Request {
             );
         }
         let mut ids = BTreeSet::new();
+        let digest = digest(ws)?;
         for d in &self.drawings {
             let v = ws.view(&d.view)?;
             if v.role != Role::Fit || v.camera.is_none() || !ids.insert(&d.view) {
@@ -145,6 +161,20 @@ impl Request {
                 || d.origin_px.iter().any(|x| !(-1e7..=1e7).contains(x))
             {
                 return Err(Error::range("invalid scale or origin").with_target(&d.view));
+            }
+            if let Some(p) = &d.pose {
+                if p.workspace_sha256 != digest || p.view != d.view {
+                    return Err(Error::integrity(
+                        "registered pose has different view or workspace",
+                    )
+                    .with_target(&d.view));
+                }
+                if !(-200.0..=200.).contains(&p.yaw_deg)
+                    || !(-90.0..=90.).contains(&p.pitch_deg)
+                    || !(0.0..=1000.).contains(&p.inverse_m)
+                {
+                    return Err(Error::range("invalid registered camera").with_target(&d.view));
+                }
             }
             if d.depth.as_ref().is_some_and(|map| map.view != d.view) {
                 return Err(Error::integrity("depth belongs to another view").with_target(&d.view));
@@ -175,7 +205,7 @@ struct Sample {
     near: Option<u8>,
 }
 struct DrawingResult {
-    camera: Fitted,
+    camera: Camera,
     samples: Vec<Sample>,
     depth_info: Value,
 }
@@ -265,12 +295,15 @@ fn measure(ws: &Workspace, d: &Drawing, image: &Raster, req: &Request) -> Result
         .camera
         .as_ref()
         .ok_or_else(|| Error::precondition("missing camera").with_target(&d.view))?;
-    let camera = Fitted {
-        id: d.view.clone(),
-        yaw_deg: hint.yaw_deg,
-        pitch_deg: hint.pitch_deg,
-        scale: d.px_per_m,
-        centre_px: d.origin_px,
+    let camera = Camera {
+        inverse_m: d.pose.as_ref().map_or(0., |p| p.inverse_m),
+        base: Fitted {
+            id: d.view.clone(),
+            yaw_deg: d.pose.as_ref().map_or(hint.yaw_deg, |p| p.yaw_deg),
+            pitch_deg: d.pose.as_ref().map_or(hint.pitch_deg, |p| p.pitch_deg),
+            scale: d.px_per_m,
+            centre_px: d.origin_px,
+        },
     };
     let map = d
         .depth
@@ -323,12 +356,6 @@ fn measure(ws: &Workspace, d: &Drawing, image: &Raster, req: &Request) -> Result
     })
 }
 
-fn on_plane(c: &Fitted, p: V, depth: f64) -> [f64; 3] {
-    let (a, b) = c.axes();
-    let delta = (p - V::from(c.centre_px)) / c.scale;
-    (P::from(a) * delta.x - P::from(b) * delta.y + P::from(c.eye()) * depth).to_array()
-}
-
 fn document(req: &Request, pts: &[[f64; 3]], w: usize, hash: &str) -> Result<Value> {
     let shape = if let Some(r) = req.radius_m {
         json!({"kind":"sweep","path":pts,"subdivisions":1,"segments":12,"radius":r})
@@ -343,6 +370,8 @@ fn document(req: &Request, pts: &[[f64; 3]], w: usize, hash: &str) -> Result<Val
     };
     let placement = if req.plane_m.is_some() {
         "assumed plane"
+    } else if req.drawings.iter().any(|d| d.pose.is_some()) {
+        "registered triangulation"
     } else {
         "parallel triangulation"
     };
@@ -402,7 +431,7 @@ impl Panel {
         };
         line(&mut self.rgba, TILE as u32, TILE as u32, pos(a), pos(b), c);
     }
-    fn show(&mut self, s: &DrawingResult, pts: &[[f64; 3]], w: usize, tol: f64) {
+    fn show(&mut self, s: &DrawingResult, pts: &[[f64; 3]], w: usize, tol: f64) -> Result<()> {
         for (i, sample) in s.samples.iter().enumerate() {
             let a = sample.p;
             if i % w != 0 {
@@ -412,7 +441,7 @@ impl Panel {
                 self.mark(s.samples[i - w].p, a, [98, 176, 220, 255]);
             }
             if let Some(p) = pts.get(i) {
-                let b = V::from(s.camera.project(*p));
+                let b = s.camera.project(P::from(*p))?;
                 let color = if a.distance(b) > tol {
                     [255, 50, 73, 255]
                 } else {
@@ -424,6 +453,7 @@ impl Panel {
                 }
             }
         }
+        Ok(())
     }
 }
 
@@ -458,9 +488,11 @@ pub(super) fn draw(path: &Path, req: &Request, control: &Control) -> Result<(Val
         }
     }
     let cameras: Vec<_> = measurements.values().map(|m| m.camera.clone()).collect();
+    let bases: Vec<_> = cameras.iter().map(|c| c.base.clone()).collect();
     let mut samples = Vec::new();
     let mut pts = Vec::new();
-    let mut separation = None;
+    let mut separation: Option<f64> = None;
+    let registered = req.drawings.iter().any(|d| d.pose.is_some());
     let mut rejected = 0;
     let mut worst = 0_f64;
     let mut sum = 0.;
@@ -469,17 +501,30 @@ pub(super) fn draw(path: &Path, req: &Request, control: &Control) -> Result<(Val
         if i % 32 == 0 {
             control.check()?;
         }
-        let marks = measurements
+        let marks: Vec<_> = measurements
             .values()
-            .map(|s| (s.camera.id.clone(), s.samples[i].p.to_array()))
+            .map(|s| s.samples[i].p.to_array())
             .collect();
-        let point = if cameras.len() > 1 {
-            let (p, angle) = track::from_cameras(&cameras, &marks)?;
-            separation = Some(angle);
+        let mut noise = None;
+        let point = if cameras.len() > 1 && !registered {
+            let observations = bases
+                .iter()
+                .zip(&marks)
+                .map(|(c, m)| (c.id.clone(), *m))
+                .collect();
+            let (p, a) = crate::cameras::track::from_cameras(&bases, &observations)?;
+            separation = Some(a);
             Some(p)
+        } else if cameras.len() > 1 {
+            let (p, angle, sensitivity) = intersect(&cameras, &marks, None)?;
+            noise = Some(sensitivity);
+            separation = Some(separation.unwrap_or(0.).max(angle));
+            Some(p.to_array())
         } else {
-            req.plane_m
-                .map(|z| on_plane(&cameras[0], measurements[&0].samples[i].p, z))
+            req.plane_m.map(|z| {
+                let (a, b) = cameras[0].ray(measurements[&0].samples[i].p);
+                (a + b * z).to_array()
+            })
         };
         if let Some(p) = point {
             pts.push(p);
@@ -488,7 +533,11 @@ pub(super) fn draw(path: &Path, req: &Request, control: &Control) -> Result<(Val
         let mut observations = Vec::new();
         for (&j, s) in &measurements {
             let a = &s.samples[i];
-            let projected = point.map(|p| s.camera.project(p));
+            let projected = point
+                .map(|p| s.camera.project(P::from(p)))
+                .transpose()?
+                .map(|p| p.to_array());
+            let (origin, dir) = s.camera.ray(a.p);
             let error = projected.map(|p| a.p.distance(V::from(p)));
             if let Some(e) = error {
                 max_err = max_err.max(e);
@@ -496,8 +545,8 @@ pub(super) fn draw(path: &Path, req: &Request, control: &Control) -> Result<(Val
             }
             weak += usize::from(a.contrast < 12.);
             observations.push(
-                json!({"view":s.camera.id,"seed_px":req.drawings[j].rows_px[if req.ribbon.is_some(){0}else{i/w}][i%w],
-                "ray_origin_m":on_plane(&s.camera,a.p,0.),"ray_direction":s.camera.eye(),
+                json!({"view":s.camera.base.id,"seed_px":req.drawings[j].rows_px[if req.ribbon.is_some(){0}else{i/w}][i%w],
+                "ray_origin_m":origin.to_array(),"ray_direction":dir.normalize().to_array(),
                 "mark_px":a.p.to_array(),"rgba":a.rgba,"contrast":a.contrast,"near_u8":a.near,
                 "projected_px":projected,"error_px":error}),
             );
@@ -505,13 +554,16 @@ pub(super) fn draw(path: &Path, req: &Request, control: &Control) -> Result<(Val
         worst = worst.max(max_err);
         let conflict = max_err > req.tolerance_px;
         rejected += usize::from(conflict);
-        samples.push(
-            json!({"at":[i/w,i%w],"point_m":point,"observations":observations,"conflict":conflict}),
-        );
+        let mut sample =
+            json!({"at":[i/w,i%w],"point_m":point,"observations":observations,"conflict":conflict});
+        if let Some(s) = noise {
+            sample["noise_m_per_px"] = json!(s);
+        }
+        samples.push(sample);
     }
     let mut pixels = Vec::new();
     for (&j, panel) in &mut panels {
-        panel.show(&measurements[&j], &pts, w, req.tolerance_px);
+        panel.show(&measurements[&j], &pts, w, req.tolerance_px)?;
     }
     for y in 0..TILE {
         for panel in panels.values() {
@@ -539,7 +591,7 @@ pub(super) fn draw(path: &Path, req: &Request, control: &Control) -> Result<(Val
         "status":status,"depth":kind,"rows":h,"columns":w,"max_separation_deg":separation,"tolerance_px":req.tolerance_px,
         "conflicts":rejected,"weak_contrast_marks":weak,
         "max_error_px":separation.map(|_|worst),"rms_px":separation.map(|_|(sum/(h*w*cameras.len()) as f64).sqrt()),
-        "overlay_views":cameras.iter().take(4).map(|c|&c.id).collect::<Vec<_>>(),
+        "overlay_views":cameras.iter().take(4).map(|c|&c.base.id).collect::<Vec<_>>(),
         "note":"Cyan rows are image marks. Crosses are projections, red outside tolerance. Common origin, scale, correspondences and camera hints are assumptions. Near-white bytes indicate relative depth within one crop. Colour includes illumination. Full detail returns a proposed document for candidates."});
     if status == "candidate" {
         match document(req, &pts, w, &hash) {
@@ -552,8 +604,21 @@ pub(super) fn draw(path: &Path, req: &Request, control: &Control) -> Result<(Val
         }
     }
     if req.detail == Detail::Full {
-        report["registration"]=json!(measurements.values().map(|m|json!({"view":m.camera.id,"yaw_deg":m.camera.yaw_deg,
-            "pitch_deg":m.camera.pitch_deg,"origin_px":m.camera.centre_px,"px_per_m":m.camera.scale,"relative_depth":m.depth_info})).collect::<Vec<_>>());
+        report["registration"] = json!(
+            measurements
+                .values()
+                .map(|m| {
+                    let camera = &m.camera.base;
+                    let mut item = json!({"view":camera.id,"yaw_deg":camera.yaw_deg,
+                "pitch_deg":camera.pitch_deg,"origin_px":camera.centre_px,
+                "px_per_m":camera.scale,"relative_depth":m.depth_info});
+                    if registered {
+                        item["inverse_m"] = json!(m.camera.inverse_m);
+                    }
+                    item
+                })
+                .collect::<Vec<_>>()
+        );
         report["samples"] = json!(samples);
     } else if req.detail == Detail::Parts {
         report["samples"] = Page {

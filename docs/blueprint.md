@@ -1,5 +1,7 @@
 # Drawing on registered views
 
+For a common frame across parts, [register the views together](joint-registration.md) before drawing. The original local study below uses a pupil as its own origin.
+
 Start with the images. Pick the part, its support, common landmarks and which edges must agree. Draw on every usable view. Check the image overlays and conflicts before adopting any geometry. A separate render comparison can then test the assembled model.
 
 ![Three source crops with cyan measured rows and gold reprojections](artwork/guardian-blueprint.png)
