@@ -348,7 +348,22 @@ fn editable_assembly_from_cached_project() {
         );
     }
     assert!(feature(&lines, "unknown").is_err());
+    // Replicate a constant, flat prediction for the synthetic oblique views.
+    for view in doc["views"].as_array().unwrap().iter().skip(1) {
+        let d = parent.join(view["id"].as_str().unwrap());
+        fs::copy(frame.join("neural.png"), d.join("neural.png")).unwrap();
+        fs::write(d.join("alignment.json"),json!({"frame":view["frame"],"raw_min":0,"raw_max":1,"fit":{"scale":0.4,"usable":true}}).to_string()).unwrap();
+    }
+    let profiles = tmp.join("profiles");
+    use vre::components::volume::interpret;
+    let summary = interpret(&parent, &newer, &lines, &profiles, &cancel).unwrap();
+    assert_eq!(summary["candidates"], result["candidates"]);
+    assert_eq!(summary["raised"], 0);
+    assert_eq!(summary["grooves"], 0);
+    assert!(interpret(&parent, &newer, &profiles, &tmp.join("again"), &cancel).is_err());
+    assert!(!tmp.join("again").exists());
     fs::write(lines.join("features.json"), b"[] ").unwrap();
+    assert!(interpret(&parent, &newer, &lines, &tmp.join("tampered"), &cancel).is_err());
     assert!(
         feature(&lines, "ridge-0001")
             .unwrap_err()
@@ -398,6 +413,18 @@ fn editable_assembly_from_cached_project() {
         seat["applied"]
     );
     fs::remove_dir_all(&output).unwrap();
+    plan.strokes[0].lift_px = -0.5;
+    let cut = run(&plan).unwrap();
+    assert!(cut["art"]["ornaments"]["engraved"].as_u64().unwrap() > 0);
+    assert!(
+        point(&output, 0, 80, 80).unwrap()["art"]["scene_lift_px"]
+            .as_f64()
+            .unwrap()
+            < -0.1
+    );
+    fs::remove_dir_all(&output).unwrap();
+    plan.strokes[0].lift_px = -0.7;
+    assert!(run(&plan).is_err());
     plan.strokes[0].lift_px = 100.;
     assert!(run(&plan).is_err());
     assert!(!output.exists());

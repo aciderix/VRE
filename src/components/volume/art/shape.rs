@@ -129,6 +129,49 @@ pub(super) fn commit(m: &mut Mesh, delta: &mut [f32], v: &View) -> Result<()> {
     Err(Error::Invalid("unstable displacement".into()))
 }
 
+// Keep cuts shallow relative to the first exit surface around the vertex.
+// If any of the four neighbouring rays lacks a back face, abstain.
+fn cut_limit(v: &View, exits: &[f32], p: Vec3) -> f32 {
+    let q = v.cam.project(p) - rays::OFFSET;
+    if q.x < 0. || q.y < 0. || q.x >= (v.w - 1) as f32 || q.y >= (v.h - 1) as f32 {
+        return 0.;
+    }
+    let i = q.y as usize * v.w + q.x as usize;
+    let mut limit = 0.6f32;
+    for j in [i, i + 1, i + v.w, i + v.w + 1] {
+        let width = (exits[j] - v.cam.depth(p)) * v.cam.scale;
+        if !width.is_finite() || width < 0.5 {
+            return 0.;
+        }
+        limit = limit.min(width * 0.2);
+    }
+    limit
+}
+
+fn guard_cuts(m: &Mesh, delta: &mut [f32], v: &View) -> usize {
+    if !delta.iter().any(|&d| d < 0.) {
+        return 0;
+    }
+    let mut exits = vec![f32::INFINITY; v.w * v.h];
+    render::raster_offset(v, m, rays::OFFSET, |i, z, f, _| {
+        let [a, b, c] = m.t[f].map(|j| m.p[j]);
+        if (b - a).cross(c - a).dot(v.cam.eye) < 0. {
+            exits[i] = exits[i].min(z);
+        }
+    });
+    let mut limited = 0;
+    for (d, &p) in delta.iter_mut().zip(&m.p) {
+        if *d < 0. {
+            let bound = cut_limit(v, &exits, p);
+            if *d < -bound {
+                *d = -bound;
+                limited += 1;
+            }
+        }
+    }
+    limited
+}
+
 impl Brush<'_> {
     pub fn apply(
         &self,
@@ -275,7 +318,9 @@ impl Brush<'_> {
         for (d, a) in delta.iter_mut().zip(fade) {
             *d *= a;
         }
+        let limited = guard_cuts(m, &mut delta, v);
         commit(m, &mut delta, v)?;
+        let engraved = delta.iter().filter(|&&d| d < -0.05).count();
         let raised = delta.iter().filter(|&&d| d > 0.05).count();
         let topo = m.topology();
         require(
@@ -283,7 +328,7 @@ impl Brush<'_> {
             "invalid sculpt topology",
         )?;
         Ok(
-            json!({"sharp_locked_for_smoothing":sharp,"smoothed":smoothed,"smooth_samples":num,"roughness_px_before":before,"roughness_px_after":after,"new_vertices":m.p.len()-base,"raised":raised,"topology":topo}),
+            json!({"sharp_locked_for_smoothing":sharp,"smoothed":smoothed,"smooth_samples":num,"roughness_px_before":before,"roughness_px_after":after,"new_vertices":m.p.len()-base,"raised":raised,"engraved":engraved,"cut_limited":limited,"topology":topo}),
         )
     }
 }
@@ -291,6 +336,30 @@ impl Brush<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shallow_cuts_require_four_valid_exits() {
+        let cam = Camera::new(32, 32, 0., &Settings::default());
+        let v = View {
+            frame: 0,
+            time: 0.,
+            yaw: 0.,
+            w: 32,
+            h: 32,
+            cam,
+            rgb: vec![],
+            grey: vec![],
+            sdf: vec![],
+            z: vec![],
+        };
+        let p = Vec3::ZERO;
+        let mut exits = vec![cam.depth(p) + 1. / 32.; 1024];
+        assert!((cut_limit(&v, &exits, p) - 0.2).abs() < 1e-5);
+        let q = v.cam.project(p) - rays::OFFSET;
+        exits[q.y as usize * 32 + q.x as usize] = f32::INFINITY;
+        assert_eq!(cut_limit(&v, &exits, p), 0.);
+        exits.fill(cam.depth(p) - 0.01);
+        assert_eq!(cut_limit(&v, &exits, p), 0.);
+    }
     #[test]
     fn all_edge_splits_preserve_area_and_winding() {
         let p = [

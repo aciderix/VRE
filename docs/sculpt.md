@@ -30,7 +30,8 @@ La CLI accepte `vre sculpt PROJECT ASSEMBLY STUDY NEW_DIR`. Le JSON de l'étude 
 | id | Identifiant unique stable du geste, de 1 à 64 caractères alphanumériques ASCII, tiret ou souligné |
 | points | De 2 à 128 couples [x,y] dans la vue décodée, origine au centre du pixel supérieur gauche. Longueur polygonale de 3 à 5 500 pixels |
 | radius_px | Rayon du profil de 1,2 à 16 pixels |
-| lift_px | Hauteur de 0,1 à 4 pixels, inférieure ou égale au rayon |
+| lift_px | Hauteur de 0,1 à 4 pixels, inférieure ou égale au rayon. Depuis 0.10, [gravure](interpret.md) de −0,6 à −0,1 pixel |
+| dark | Depuis 0.10, contraste sombre si true. Facultatif, false par défaut |
 | search_px | Recherche de part et d'autre du tracé de 0 à 5 pixels. Zéro maintient la ligne initiale |
 
 Modifier une copie de l'étude pour faire varier un geste en conservant son identifiant. Le calcul recrée une branche complète. Le répertoire est publié par renommage après validation. Ctrl+C annule aux points de contrôle. Les dossiers d'entrée sont en lecture seule. Pour annuler, reprendre l'étude ou la branche précédente. Les sorties de deux variantes peuvent être comparées via relief.png, leurs cartes delta.png et les contrôles de silhouette.

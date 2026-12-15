@@ -3,6 +3,8 @@ use super::*;
 use art::lines::sample;
 mod detect;
 mod evidence;
+mod interpret;
+pub use interpret::interpret;
 
 fn key(i: usize) -> String {
     format!("ridge-{:04}", i + 1)
@@ -78,6 +80,54 @@ fn mark(v: &View, p: Vec2, r: f32, mut set: impl FnMut(usize)) {
     }
 }
 
+struct Space {
+    busy: Vec<bool>,
+    work: usize,
+}
+impl Space {
+    fn new(v: &View, study: &Study) -> Result<Self> {
+        let mut busy = vec![false; v.w * v.h];
+        let mut work = 0usize;
+        for s in &study.strokes {
+            let path = s.sample();
+            work += path.len() * (2 * (s.radius_px + 4.).ceil() as usize + 1).pow(2);
+            require(work <= 90_000_000, "stroke budget exceeded")?;
+            for p in path {
+                mark(v, p, s.radius_px + s.search_px + 1., |i| busy[i] = true);
+            }
+        }
+        Ok(Self { busy, work })
+    }
+    fn offer(
+        &mut self,
+        v: &View,
+        parts: &[u8],
+        owner: u8,
+        proposed: &mut Study,
+        s: Stroke,
+    ) -> &'static str {
+        let path = s.sample();
+        let cost = path.len() * (2 * (s.radius_px + 4.).ceil() as usize + 1).pow(2);
+        if proposed.strokes.len() >= 96 || self.work + cost > 90_000_000 {
+            "budget"
+        } else if proposed.strokes.iter().any(|q| q.id == s.id) {
+            "id_conflict"
+        } else if path
+            .iter()
+            .any(|&p| v.index(p).is_none_or(|i| self.busy[i] || parts[i] != owner))
+        {
+            "protected"
+        } else {
+            for p in path {
+                mark(v, p, s.radius_px + 1., |i| self.busy[i] = true);
+            }
+            self.work += cost;
+            proposed.strokes.push(s);
+            "proposed"
+        }
+    }
+}
+
 fn accept(sign: f32, matched: usize, bump: (usize, usize, f32), n: usize) -> &'static str {
     if sign < 0. {
         "dark"
@@ -133,16 +183,7 @@ pub fn trace(
                 }
             })
             .collect();
-        let mut busy = vec![false; parts.len()];
-        let mut work = 0usize;
-        for s in &study.strokes {
-            let path = s.sample();
-            work += path.len() * (2 * (s.radius_px + 4.).ceil() as usize + 1).pow(2);
-            require(work <= 90_000_000, "stroke budget exceeded")?;
-            for p in path {
-                mark(v, p, s.radius_px + s.search_px + 1., |i| busy[i] = true);
-            }
-        }
+        let mut space = Space::new(v, study)?;
         let mut lines = detect::chains(v, &parts, cancel)?;
         lines.retain(|c| {
             c.points.iter().all(|&p| {
@@ -192,26 +233,9 @@ pub fn trace(
                 radius_px: c.radius,
                 lift_px: (0.18 * c.radius).min(0.85),
                 search_px: 0.5,
+                dark: false,
             };
-            let path = s.sample();
-            let cost = path.len() * (2 * (c.radius + 4.).ceil() as usize + 1).pow(2);
-            let status = if proposed.strokes.len() >= 96 || work + cost > 90_000_000 {
-                "budget"
-            } else if proposed.strokes.iter().any(|q| q.id == s.id) {
-                "id_conflict"
-            } else if path
-                .iter()
-                .any(|&p| v.index(p).is_none_or(|i| busy[i] || parts[i] != c.part))
-            {
-                "protected"
-            } else {
-                for p in path {
-                    mark(v, p, c.radius + 1., |i| busy[i] = true);
-                }
-                work += cost;
-                proposed.strokes.push(s);
-                "proposed"
-            };
+            let status = space.offer(v, &parts, c.part, &mut proposed, s);
             records[j]["decision"] = json!(status);
         }
         proposed.validate(&recipe, size)?;
@@ -272,15 +296,19 @@ pub fn trace(
 
 const FILES: [&str; 3] = ["features.json", "study.json", "preview.png"];
 
-pub fn feature(dir: &Path, id: &str) -> Result<Value> {
+fn checked(dir: &Path) -> Result<Value> {
     let path = dir.join("trace.json");
     require(
-        valid_id(id) && path.metadata()?.len() < 2_000_000,
+        path.metadata()?.len() < 2_000_000,
         "bad feature ID or large manifest",
     )?;
     let manifest: Value = serde_json::from_slice(&fs::read(path)?)?;
     require(
-        manifest["schema_version"] == 1 && manifest["summary"]["operation"] == "trace.v1",
+        manifest["schema_version"] == 1
+            && matches!(
+                manifest["summary"]["operation"].as_str(),
+                Some("trace.v1" | "interpret.v1")
+            ),
         "invalid trace",
     )?;
     for name in FILES {
@@ -290,6 +318,11 @@ pub fn feature(dir: &Path, id: &str) -> Result<Value> {
             "trace data hash mismatch",
         )?;
     }
+    Ok(manifest)
+}
+pub fn feature(dir: &Path, id: &str) -> Result<Value> {
+    require(valid_id(id), "bad feature id")?;
+    let manifest = checked(dir)?;
     let all: Vec<Value> = serde_json::from_slice(&fs::read(dir.join("features.json"))?)?;
     let found = all
         .into_iter()

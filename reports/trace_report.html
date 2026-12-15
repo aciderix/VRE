@@ -40,6 +40,8 @@ const data=/*DATA*/[];
 const el=id=>document.getElementById(id);
 let item,images,lines,sel,sourceBox,serial=0;
 const fmt=(x,n=2)=>x.toLocaleString('fr-FR',{maximumFractionDigits:n,minimumFractionDigits:n});
+let interpretation=null;
+/*INTERPRET*/
 const status={proposed:'Ajouté à la sculpture',protected:'Zone protégée ou déjà guidée',dark:'Ligne sombre à examiner',weak_depth:'Profondeur insuffisamment étayée',weak_views:'Trop peu de vues concordantes',budget:'Limite de calcul atteinte',id_conflict:'Identifiant déjà attribué'};
 const btn=(text,action)=>{const b=document.createElement('button');b.textContent=text;b.onclick=action;return b};
 function load(i){
@@ -49,12 +51,13 @@ function load(i){
  const s=item.summary;
  el('info').textContent=s.candidates+' tracés détectés    ·    '+s.eligible+' avec indices de relief et de contraste multivue    ·    '+s.proposed+' ajoutés aux '+s.existing+' guides initiaux';
  el('filter').value='added';el('zoom').checked=true;
+ if(interpretation)interpretation.init(s);
  const pics=item.images.map(x=>{const im=new Image();im.src=x;return im});
  Promise.all(pics.map(p=>p.decode())).then(()=>{if(serialNow!==serial)return;images=pics;filter(item.focus);document.body.dataset.loaded=item.name});
 }
 function filter(id){
  const type=el('filter').value;
- lines=item.lines.filter(s=>type==='all'||(type==='added'&&s.decision==='proposed')||(type==='rest'&&s.decision!=='proposed')||(type==='sym'&&s.peers.length));
+ lines=item.lines.filter(s=>type===s.class||type==='all'||(type==='added'&&s.decision==='proposed')||(type==='rest'&&s.decision!=='proposed')||(type==='sym'&&s.peers.length));
  if(!lines.length){el('filter').value='all';lines=item.lines}
  el('identifier').replaceChildren(...lines.map(s=>new Option(s.id.slice(6)+' · '+s.part,s.id)));
  select(id);
@@ -66,10 +69,11 @@ function select(id){
  el('reason').textContent=status[sel.decision];
  el('part').textContent=sel.part+'   /   '+sel.id;
  el('note').textContent=m?m.raised_pixels+' pixels du tracé dépassent +0,1 px de relief entre les deux versions.':'Ce tracé reste disponible pour examen. Il ne fait pas partie des ajouts.';
- const values=[['Vues concordantes',sel.matched+' / '+sel.views.length],['Score sur 1',fmt(sel.score)],['Relief médian estimé',fmt(sel.depth.median_px)+' px'],['Ajout moyen sur la zone',m&&m.mean_px!==null?fmt(m.mean_px,3)+' px':'—']];
+ const values=interpretation?interpretation.review(sel):[['Vues concordantes',sel.matched+' / '+sel.views.length],['Score sur 1',fmt(sel.score)],['Relief médian estimé',fmt(sel.depth.median_px)+' px'],['Ajout moyen sur la zone',m&&m.mean_px!==null?fmt(m.mean_px,3)+' px':'—']];
  el('metrics').replaceChildren(...values.map(([k,v])=>{const a=document.createElement('div'),b=document.createElement('div'),c=document.createElement('span');b.textContent=v;b.className='val';c.textContent=k;c.className='label';a.append(b,c);return a}));
- el('frames').replaceChildren(...sel.views.map(v=>{const n=document.createElement('span');n.className=v.matched?'ok':'';n.textContent='N° '+v.frame+' · '+v.aligned+'/'+v.tested;n.title='Points de contrôle alignés sur le total testé';return n}));
+ if(!interpretation)el('frames').replaceChildren(...sel.views.map(v=>{const n=document.createElement('span');n.className=v.matched?'ok':'';n.textContent='N° '+v.frame+' · '+v.aligned+'/'+v.tested;n.title='Points de contrôle alignés sur le total testé';return n}));
  el('peers').replaceChildren(...sel.peers.map(v=>btn((v.transform==='mirror_x'?'Miroir':'Demi-tour')+' · '+v.id.slice(6),()=>{el('filter').value='all';filter(v.id)})));
+ if(interpretation)interpretation.profiles(sel);
  source();draw()
 }
 function source(){
@@ -86,7 +90,7 @@ function source(){
   const active=f===sel;ctx.beginPath();
   f.pixels.forEach(([x,y])=>ctx.lineTo(dx+x*scale,dy+y*scale));
   ctx.strokeStyle='#071d28aa';ctx.lineWidth=active?11:5;ctx.stroke();
-  ctx.strokeStyle=active?'#ffcb31':f.decision==='proposed'?'#52ffc7':f.polarity==='dark'?'#6fc4ff':'#ffaf58';ctx.lineWidth=active?6:2.5;ctx.stroke();
+  ctx.strokeStyle=active?'#ffcb31':interpretation?interpretation.color(f.class):f.decision==='proposed'?'#52ffc7':f.polarity==='dark'?'#6fc4ff':'#ffaf58';ctx.lineWidth=active?6:2.5;ctx.stroke();
  }
 }
 function draw(){
@@ -115,7 +119,7 @@ function slide(e){const rect=el('model').getBoundingClientRect();el('change').va
 el('model').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);slide(e)};
 el('model').onpointermove=e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))slide(e)};
 el('identifier').onchange=e=>select(e.target.value);
-el('filter').onchange=()=>filter();el('show').onchange=source;el('change').oninput=draw;el('zoom').onchange=draw;
+el('filter').onchange=()=>filter();el('show').onchange=()=>{source();if(interpretation)interpretation.profiles(sel)};el('change').oninput=draw;el('zoom').onchange=draw;
 for(const [id,d] of [['prev',-1],['next',1]])el(id).onclick=()=>select(lines[(lines.indexOf(sel)+d+lines.length)%lines.length].id);
 data.forEach((v,i)=>el('tabs').append(btn(v.name,()=>load(i))));load(0)
 </script></body></html>

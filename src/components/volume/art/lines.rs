@@ -8,6 +8,8 @@ pub struct Stroke {
     pub points: Vec<[f32; 2]>,
     pub radius_px: f32,
     pub lift_px: f32,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dark: bool,
     pub search_px: f32,
 }
 impl Stroke {
@@ -17,7 +19,7 @@ impl Stroke {
                 && (2..=128).contains(&self.points.len())
                 && (1.2..=16.).contains(&self.radius_px)
                 && (0.0..=5.).contains(&self.search_px)
-                && (0.1..=4.).contains(&self.lift_px)
+                && ((0.1..=4.).contains(&self.lift_px) || (-0.6..=-0.1).contains(&self.lift_px))
                 && self.lift_px <= self.radius_px
                 && self
                     .points
@@ -69,7 +71,7 @@ pub(in crate::components::volume) fn sample<F: Fn(usize) -> f32>(
     let val = row(i) * (1. - a.y) + row(i + v.w) * a.y;
     val.is_finite().then_some(val)
 }
-fn contrast(v: &View, q: Vec2, n: Vec2) -> f32 {
+fn contrast(v: &View, q: Vec2, n: Vec2, dark: bool) -> f32 {
     let grey = |p| {
         sample(v, p, |i| {
             let c = &v.rgb[3 * i..3 * i + 3];
@@ -77,7 +79,8 @@ fn contrast(v: &View, q: Vec2, n: Vec2) -> f32 {
         })
     };
     if let (Some(a), Some(b), Some(c)) = (grey(q - n), grey(q), grey(q + n)) {
-        b - 0.5 * (a + c) - 0.18 * (a - c).abs()
+        let sign = if dark { -1. } else { 1. };
+        sign * (b - 0.5 * (a + c)) - 0.18 * (a - c).abs()
     } else {
         0.
     }
@@ -97,11 +100,11 @@ fn track(v: &View, s: &Stroke) -> Vec<Point> {
             .normalize_or_zero()
             .perp();
         let mut shift = 0.;
-        let mut best = contrast(v, p, n * s.radius_px).max(0.);
+        let mut best = contrast(v, p, n * s.radius_px, s.dark).max(0.);
         let steps = (s.search_px * 2.) as i32;
         for k in -steps..=steps {
             let d = k as f32 * 0.5;
-            let score = contrast(v, p + n * d, n * s.radius_px) - 3. * d * d;
+            let score = contrast(v, p + n * d, n * s.radius_px, s.dark) - 3. * d * d;
             if score > best {
                 best = score;
                 shift = d;
@@ -128,7 +131,7 @@ fn track(v: &View, s: &Stroke) -> Vec<Point> {
             Point {
                 p,
                 normal,
-                support: contrast(v, p, normal),
+                support: contrast(v, p, normal, s.dark),
             }
         })
         .collect()
@@ -170,7 +173,7 @@ impl Guides {
                             continue;
                         }
                         let h = amplitude * (1. - q).powi(2);
-                        if h > lift[k] {
+                        if h.abs() > lift[k].abs() {
                             lift[k] = h;
                             ids[k] = (index + 1) as u8;
                         }
@@ -198,6 +201,7 @@ impl Guides {
         let mut supported = 0;
         let mut total = 0;
         let mut raised = 0;
+        let mut recessed = 0;
         let mut pixels = [0u8; 3].repeat(v.w * v.h);
         let mut probe = vec![0u8; v.w * v.h * 2];
         for i in 0..self.ids.len() {
@@ -238,6 +242,7 @@ impl Guides {
                 if delta > 0.1 {
                     raised += 1;
                 }
+                recessed += usize::from(delta < -0.1);
                 sum += delta;
                 n += 1;
                 if j % 3 == 0 || j + 1 == line.len() {
@@ -258,7 +263,7 @@ impl Guides {
             )?;
         }
         Ok(
-            json!({"count":records.len(),"samples":total,"positive_contrast":supported,"raised_over_tenth_px":raised}),
+            json!({"count":records.len(),"samples":total,"positive_contrast":supported,"raised_over_tenth_px":raised,"recessed_over_tenth_px":recessed}),
         )
     }
 }
@@ -288,6 +293,7 @@ mod tests {
             points: vec![[13., 4.], [13., 14.], [13., 27.]],
             radius_px: 2.,
             lift_px: 0.6,
+            dark: false,
             search_px: 2.,
         };
         assert!(track(&v, &s).iter().all(|q| (q.p.x - 15.).abs() < 0.01));

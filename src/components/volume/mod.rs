@@ -7,7 +7,7 @@ mod trace;
 pub use art::{Stroke, Study};
 pub use overlap::{overlap, piece};
 pub(crate) use rays::{inspect, query};
-pub use trace::{feature, trace};
+pub use trace::{feature, interpret, trace};
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]

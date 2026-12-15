@@ -17,6 +17,7 @@ Périmètre de la branche [feature/photogrammetry-sculpt](https://github.com/aci
 | [0.7](sculpt.md) | Recalage de courbes, sculpture géométrique, lissage local, protection des ouvertures, mesure des contacts et intersections sur trois axes | Les 126 guides et les hauteurs sont des choix artistiques. Le contrôle par échantillonnage peut manquer des défauts fins |
 | [0.8](seats.md) | Correction limitée des faces d'appui, avec comparaison par insert et retour à la géométrie précédente en cas de rejet | Le jeu peut augmenter. Les intersections latérales et les pièces sans assise appariée demandent un autre traitement |
 | [0.9](trace.md) | Détection de lignes claires et sombres, réexamen sous plusieurs angles, recherche de symétries, export de gestes et consultation par identifiant | Les segments observés ne renseignent pas directement sur la matière ou la hauteur réelle du relief |
+| [0.10](interpret.md) | Profils signés par angle, distinction entre saillie, creux et contraste, gravure limitée par l’épaisseur | Une couleur ou un reflet reste une hypothèse. Les prédictions sont corrélées |
 
 Les commandes et la bibliothèque Rust partagent le même calcul. Les résultats d'une opération longue sont publiés dans un nouveau dossier. Les manifestes enregistrent les entrées, les paramètres et des empreintes. Les rapports Python, les contrôles Blender et les comparateurs HTML servent à l'inspection. L'inférence neuronale requiert son propre adaptateur. Les calculs ont été testés sur CPU.
 
@@ -33,6 +34,10 @@ Une vidéo générée peut changer de forme, de texture ou d'éclairage pendant 
 Les 1 347 segments extraits restent identiques quand on retire les guides de sculpture. Avec les 126 guides manuels de la version 0.8, 70 lignes supplémentaires sont sélectionnées et sculptées. Dans un second essai, le moteur a pu recalculer les quatre objets avec 196 gestes automatiques seuls, répartis différemment. Les contours de pièces et les paramètres de rotation restent ceux des études préparées en amont.
 
 La variante avec les guides initiaux contient 5 898 470 triangles. L'accord moyen des silhouettes passe de 87,7293 % à 87,7289 %. Le maillage de 69 des 70 zones ajoutées avance de plus de 0,1 pixel de référence à au moins un endroit. Ce test prouve que le geste a modifié la géométrie visible. Il ne prouve pas qu'une nervure physique existait dans la vidéo. Les 54 paires présentant des chevauchements restent à examiner.
+
+## Avancée de la version 0.10
+
+La variante 0.10 réexamine les mêmes tracés à partir des profondeurs prédites sous plusieurs angles. Elle conserve les 126 guides de départ et ajoute 11 saillies et 6 gravures après contrôle des zones protégées. Les 17 gestes remplacent la sélection automatique de 0.9. La distinction entre peinture et reflet reste à valider sur des rendus de référence passés par le modèle neuronal.
 
 ## Trajectoire proposée et critères de passage
 
