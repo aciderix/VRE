@@ -350,6 +350,28 @@ fn editable_assembly_from_cached_project() {
     assert!(inspect(&output).is_err());
     assert!(overlap(&output, &tmp.join("broken"), &cancel).is_err());
     fs::remove_dir_all(&output).unwrap();
+    // Legacy settings remain optional. Enabling the post-sculpt pass must
+    // preserve both the support geometry and the semantic node identities.
+    assert!(art["art"]["contact"]["parts"][0].get("seat").is_none());
+    plan.seat_px = Some(1.1);
+    assert!(run(&plan).is_err());
+    assert!(!output.exists());
+    plan.seat_px = Some(0.75);
+    let fitted = run(&plan).unwrap();
+    let seat = &fitted["art"]["contact"]["parts"][0]["seat"];
+    assert_eq!(fitted["parts"], art["parts"]);
+    assert_eq!(fitted["profile"], art["profile"]);
+    assert!(seat["before"]["paired"].as_u64().unwrap() >= 16);
+    assert!(
+        seat["after"]["penetration_px"].as_f64().unwrap()
+            <= seat["before"]["penetration_px"].as_f64().unwrap()
+    );
+    assert!(seat["max_px"].as_f64().unwrap() <= 0.751);
+    assert_eq!(
+        inspect(&output).unwrap()["art"]["contact"]["parts"][0]["seat"]["applied"],
+        seat["applied"]
+    );
+    fs::remove_dir_all(&output).unwrap();
     plan.strokes[0].lift_px = 100.;
     assert!(run(&plan).is_err());
     assert!(!output.exists());

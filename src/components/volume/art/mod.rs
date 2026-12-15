@@ -1,6 +1,7 @@
 use super::*;
 mod contact;
 mod lines;
+mod seat;
 mod shape;
 pub use lines::Stroke;
 pub(super) const FILES: [&str; 5] = [
@@ -19,6 +20,8 @@ pub struct Study {
     pub volume: Job,
     pub passes: usize,
     pub fit_px: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seat_px: Option<f32>,
     #[serde(default)]
     pub rim_px: f32,
     pub strokes: Vec<Stroke>,
@@ -31,6 +34,9 @@ impl Study {
                 && self.volume.part == "body"
                 && self.passes <= 8
                 && (0.0..=4.0).contains(&self.fit_px)
+                && self
+                    .seat_px
+                    .is_none_or(|d| d > 0. && d <= 2. && d <= self.fit_px)
                 && (0.0..=0.36).contains(&self.rim_px)
                 && self.strokes.len() <= 96,
             "invalid sculpt recipe or source identity",
@@ -91,6 +97,12 @@ impl<'a> Pass<'a> {
             .extend(shell.t.iter().map(|f| f.map(|k| k + start)));
         self.locked.resize(start + shell.p.len(), false);
         for (f, t) in shell.t.iter().zip(tags) {
+            if self.study.seat_px.is_some() && part["kind"] == "inset" && t[0] <= 1 {
+                require(
+                    f.iter().all(|i| i % 2 == t[0] as usize),
+                    "invalid insert face pairing",
+                )?;
+            }
             self.seats_by_face
                 .push((t[0] == 1 && part["kind"] == "inset").then_some(self.contacts.len()));
             if t[0] != 0 {
@@ -116,7 +128,7 @@ impl<'a> Pass<'a> {
     }
 
     pub fn apply(
-        self,
+        mut self,
         dir: &Path,
         assembly: &Path,
         body: (&mut Mesh, &mut Vec<Label>),
@@ -154,7 +166,24 @@ impl<'a> Pass<'a> {
             }
         });
         let body_stats = brush.apply(m, paint, locked, true)?;
-        let piece_stats = brush.apply(rest, labels, self.locked, false)?;
+        let mut piece_stats = brush.apply(rest, labels, self.locked, false)?;
+        if let Some(limit) = self.study.seat_px {
+            let seats = seat::Seats {
+                v,
+                original: &self.original,
+                owners: &self.seats_by_face,
+                fit: self.study.fit_px,
+                limit,
+                cancel,
+            };
+            seats.adjust(m, rest, &mut self.contacts)?;
+            let topo = rest.topology();
+            require(
+                topo["degenerate"] == 0 && topo["irregular_edges"] == 0,
+                "invalid seat topology",
+            )?;
+            piece_stats["topology"] = topo;
+        }
         let after = composite(v, m, rest);
         let strokes = guides.save(v, dir, self.study, &before, &after)?;
         let mut contacts = self.contacts;

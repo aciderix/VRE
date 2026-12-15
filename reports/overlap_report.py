@@ -6,6 +6,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 root = Path(sys.argv[1])
+version = sys.argv[2] if len(sys.argv) > 2 else "0.7"
 assets = ["bastet", "cube", "pavillon", "pendentif"]
 axes = ["front", "right", "top"]
 data = {name: json.loads((root / name / "report.json").read_text()) for name in assets}
@@ -19,7 +20,7 @@ def label(x, y, string, size=20, fill=white, bold=False):
     font = ImageFont.truetype("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf", size)
     draw.text((x, y), string, font=font, fill=fill, anchor="lt")
 
-label(44, 38, "VRE    /    0.7                                   CONTRÔLE DES ASSEMBLAGES", 18, teal, True)
+label(44, 38, f"VRE    /    {version}                                   CONTRÔLE DES ASSEMBLAGES", 18, teal, True)
 label(42, 87, "Où les pièces se chevauchent-elles ?", 47, white, True)
 label(44, 162, f"{totals['piece_count']} pièces     /     {totals['pair_count']} paires examinées     /     "
       f"{totals['detected']} intersections estimées, dont {totals['three_axes']} repérées sur les trois axes", 23, blue)

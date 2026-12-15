@@ -9,6 +9,7 @@
   },
   "passes": 4,
   "fit_px": 3.0,
+  "seat_px": 1.5,
   "strokes": [
     {
       "id": "volute-0-0",

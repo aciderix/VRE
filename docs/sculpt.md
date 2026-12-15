@@ -1,4 +1,4 @@
-# VRE 0.7 · Sculpture guidée et ajustement des contacts
+# VRE 0.8 · Sculpture guidée et ajustement des contacts
 
 ## Produire une variante
 
@@ -24,6 +24,7 @@ La CLI accepte `vre sculpt PROJECT ASSEMBLY STUDY NEW_DIR`. Le JSON de l'étude 
 | volume | Paramètres [volume.v1](volume.md) avec part égal à body |
 | passes | De 0 à 8 itérations de lissage. Zéro désactive le lissage |
 | fit_px | Correction maximale de profondeur du dos des inserts de 0 à 4 pixels. Zéro désactive le réglage |
+| seat_px | [Réduction des chevauchements](seats.md) après sculpture. Facultatif, désactivé si absent. Valeur strictement positive, au plus 2 pixels et au plus fit_px |
 | rim_px | Correction maximale du contour frontal d'un insert de 0 à 0,36 pixel. Facultatif, zéro par défaut |
 | strokes | De 0 à 96 gestes. Un tableau vide permet d'étudier le lissage et les contacts seuls |
 | id | Identifiant unique stable du geste, de 1 à 64 caractères alphanumériques ASCII, tiret ou souligné |
@@ -61,6 +62,8 @@ Le manifeste volume.json conserve les empreintes des entrées, les caméras, l'�
 | summary.checks | Accord des silhouettes de 0.5, 0.6 et 0.7 avec deux vues de contrôle dans iou_before, iou_volume et iou_after. La fusion initiale a déjà utilisé ces vues |
 
 Les sorties layers et anchor sont décrites dans le [guide des volumes](volume.md). Le compteur lost_supported_rays désigne les pixels qui perdent toutes leurs séparations appuyées. Une valeur nulle ne valide pas la forme physique des cavités.
+
+Les quatre études de la version 0.8 activent seat_px à 1,5. Pour retrouver les résultats 0.7, omettre ce champ dans une copie de chaque étude. Les cartes de contact comparent toujours le résultat final à la géométrie avant tout ajustement. Les champs seat de chaque insert isolent la dernière étape.
 
 ## Contrôles et comparateur
 

@@ -94,7 +94,7 @@ pub(super) struct Brush<'a> {
 }
 
 // Move only along reference rays. Never accept a flipped or collapsed triangle.
-fn commit(m: &mut Mesh, delta: &mut [f32], v: &View) -> Result<()> {
+pub(super) fn commit(m: &mut Mesh, delta: &mut [f32], v: &View) -> Result<()> {
     let original = &m.p;
     let mut next = original.clone();
     for (i, p) in next.iter_mut().enumerate() {
