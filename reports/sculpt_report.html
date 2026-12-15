@@ -1,0 +1,90 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VRE 0.7 · Atelier de sculpture</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142d37;background:#f4f3ed;font:15px/1.45 system-ui,sans-serif}
+main{width:min(1210px,94%);margin:26px auto}h1{font-size:clamp(29px,3vw,44px);line-height:1.15;letter-spacing:-.04em;margin:8px 0 16px}
+small,header{font-weight:730;font-size:12px;letter-spacing:.13em;color:#007069}
+nav,.line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+button,select{background:transparent;border:1px solid #aebfb9;border-radius:6px;padding:8px 15px;color:inherit;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#102b38;color:white}button:hover{border-color:#087870}
+section{margin-top:20px;display:grid;grid-template-columns:1.75fr 1fr;gap:22px;align-items:start}
+figure{margin:0;min-width:0}canvas{display:block;width:100%;border-radius:8px}
+#mesh{touch-action:none;cursor:ew-resize}
+aside{background:white;border-radius:9px;padding:16px;min-width:0}
+#photo{margin:9px 0;cursor:crosshair}select{width:100%;padding:6px;margin-top:3px}
+p{margin:8px 0}#detail{font-size:14px;min-height:42px}
+#zoom{margin-left:auto}input{accent-color:#077c72}#slide{flex:1;min-width:65px}
+.line{margin:10px 0;justify-content:space-between}
+.legend,footer{font-size:14px;color:#425c62}footer{margin-top:15px;border-top:1px solid #bdcdc6;padding:14px 0}
+#summary{padding:10px 0 0;border-top:1px solid #b7c8c0;margin-top:9px}
+@media(max-width:780px){section{grid-template-columns:1fr;gap:10px}button{padding:6px 9px}#zoom{margin-left:0}#summary{font-size:14px}.line{gap:4px}}
+</style>
+<main><header>VRE &nbsp; / &nbsp; 0.7 &nbsp; &nbsp; &nbsp; SCULPTURE ASSISTÉE</header>
+<h1>Examiner le relief des ornements</h1>
+<nav id="tabs"><button id="zoom">Vue entière</button></nav>
+<section><figure><canvas id="mesh" width="1440" height="1140" aria-label="Comparaison du relief de face"></canvas>
+<div class="line"><b>0.6 · Volume initial</b><input type="range" min="0" max="100" value="46" id="slide" aria-label="Position de la séparation"><b>0.7 · Sculpture</b></div>
+<p class="legend">Glissez la ligne pour comparer les maillages sans texture, sous le même éclairage.</p>
+<div id="summary"></div></figure>
+<aside><div class="line" style="margin-top:0"><small>IMAGE DE RÉFÉRENCE</small><label><input id="show" type="checkbox" checked> Tracés</label></div>
+<canvas id="photo" width="920" height="840" aria-label="Courbes recalées sur la référence"></canvas>
+<p class="legend">Choisissez une courbe sur l’image ou dans la liste.</p>
+<select id="curves" aria-label="Choisir la courbe"></select><p id="detail"></p>
+</aside></section>
+<footer>Les courbes de départ et les hauteurs sont guidées. Le moteur ajuste les tracés aux lignes claires et sculpte le maillage. Le contraste mesure l’accord avec l’image. L’écart de contact mesure la séparation des surfaces le long de la caméra en pixels de référence. Ces indicateurs ne donnent aucune dimension physique.</footer>
+</main><script>
+const assets=/*PAYLOAD*/[], $=id=>document.getElementById(id);
+let display=null,stamp=0,whole=false;
+const tabs=assets.map((a,i)=>{const b=document.createElement('button');b.textContent=a.name;b.onclick=()=>load(i);$('tabs').insertBefore(b,$('zoom'));return b});
+function fmt(n,d=2){return n.toLocaleString('fr-FR',{maximumFractionDigits:d,minimumFractionDigits:d})}
+async function load(id){
+ const token=++stamp, a=assets[id];display=null;
+ tabs.forEach((b,j)=>b.setAttribute('aria-pressed',j===id));
+ const imgs=await Promise.all(a.images.map(async src=>{const im=new Image();im.src=src;await im.decode();return im}));
+ if(stamp!=token)return;
+ display={a,imgs};
+ $('curves').replaceChildren(...a.traces.map((q,j)=>new Option(q.id,j)));
+ $('summary').textContent=a.parts+' pièces · '+a.traces.length+' tracés guidés · Écart moyen des contacts de '+fmt(a.err[0],3)+' à '+fmt(a.err[1],3)+' px';
+ draw(); reference()
+}
+function draw(){
+ if(!display)return;const {a,imgs}=display,c=$('mesh'),g=c.getContext('2d'),[w,h]=[c.width,c.height],mid=w*Number($('slide').value)/100;
+ const [x,y,size]=whole?[768,768,1536*w/h]:a.focus,scale=w/size;
+ g.fillStyle='#10212b';g.fillRect(0,0,w,h);
+ imgs.slice(0,2).forEach((im,j)=>{
+   g.save();g.beginPath();g.rect(j?mid:0,0,j?w-mid:mid,h);g.clip();
+   g.drawImage(im,w/2-x*scale,h/2-y*scale,im.width*scale,im.height*scale);g.restore()
+ });
+ g.fillStyle='#ffcb59';g.fillRect(mid-2,0,4,h);g.beginPath();g.arc(mid,h/2,32,0,Math.PI*2);g.fill();
+ g.fillStyle='#10212b';g.font='bold 34px sans-serif';g.textAlign='center';g.fillText('↔',mid,h/2+11);
+ g.font='600 26px system-ui';g.textAlign='left';
+ for(const [x,s] of [[22,'VRE  0.6'],[w-177,'VRE  0.7']]){
+  if((x==22 && mid<185)||(x>22 && mid>w-185))continue;
+  g.fillStyle='#10212bd9';g.fillRect(x,22,155,56);g.fillStyle='white';g.fillText(s,x+20,60)
+ }
+}
+function reference(){
+ if(!display)return;const {a,imgs}=display,im=imgs[2],c=$('photo'),g=c.getContext('2d'),scale=c.height/im.height,left=(c.width-im.width*scale)/2;
+ display.scale=scale;display.left=left;
+ g.drawImage(im,left,0,im.width*scale,c.height);
+ const id=Number($('curves').value);
+ const trace=(q,active)=>{g.beginPath();let last=-10;
+ for(const [k,x,y] of q.xy){if(k-last>3)g.moveTo(x*scale+left,y*scale);else g.lineTo(x*scale+left,y*scale);last=k}
+ g.lineJoin='round';g.lineCap='round';g.strokeStyle=active?'#103144':'#102b38a0';g.lineWidth=active?10:4;g.stroke();
+ g.strokeStyle=active?'#ffcb59':'#34f4d8';g.lineWidth=active?6:2;g.stroke()};
+ const q=a.traces[id];if($('show').checked){a.traces.forEach(t=>trace(t,false));trace(q,true)}
+ $('detail').textContent='Contraste positif sur '+fmt(100*q.b/q.a,0)+' % du tracé. '+(q.delta==null?'Relief indéterminé.':'Variation moyenne du relief de '+fmt(q.delta)+' px.')
+}
+function move(e){const r=$('mesh').getBoundingClientRect();$('slide').value=100*(e.clientX-r.left)/r.width;draw()}
+$('mesh').onpointerdown=e=>{$('mesh').setPointerCapture(e.pointerId);move(e)};
+$('mesh').onpointermove=e=>{if($('mesh').hasPointerCapture(e.pointerId))move(e)};
+$('slide').oninput=draw;
+$('show').onchange=reference;$('curves').onchange=reference;
+$('photo').onclick=e=>{
+ if(!display)return;const rect=$('photo').getBoundingClientRect(),x=(e.clientX-rect.left)*920/rect.width,y=(e.clientY-rect.top)*840/rect.height;
+ let dist=Infinity,index=0;display.a.traces.forEach((q,i)=>{for(const [,u,v] of q.xy){const d=Math.hypot(u*display.scale+display.left-x,v*display.scale-y);if(d<dist){dist=d;index=i}}});
+ $('curves').value=index;$('show').checked=true;reference()
+};
+$('zoom').onclick=()=>{whole=!whole;$('zoom').textContent=whole?'Gros plan':'Vue entière';draw()};
+load(0)
+</script></html>

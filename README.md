@@ -8,7 +8,7 @@ The goal is not to generate another primitive mesh with a procedural material. V
 
 > **Design thesis:** do not make an AI imitate a person clicking through a traditional 3D application. Give it a 3D workshop whose concepts, operations, feedback, and internal data are native to AI-driven creation.
 
-VRE is currently at the **architecture and project-definition stage**. The capabilities described below are design goals, not claims that a working application already exists.
+**VRE 0.7** · [Sculpture guidée, ajustement des contacts et contrôle des intersections](docs/sculpt.md) · [Volumes locaux, coupes et intervalles de profondeur](docs/volume.md) · [Motifs et raffinement multivue](docs/refine.md) · [Assemblages et relief par pièce](docs/components.md) · [Relief multirésolution et fusion TSDF](docs/hq.md) · [Calibrage temporel, profondeur neuronale et fusion multivue](docs/phase1.md) · [Reconstruction depuis une vidéo sur plateau tournant](docs/turntable.md). The Rust library and headless CLI build a relative surface, textured GLB, depth and evidence maps from a constrained turntable video. The guide includes the four capture recipes and a point query for agents. The broader environment below is a design goal.
 
 ---
 
@@ -197,6 +197,6 @@ These projects solve parts of the problem. VRE's value is the coherent, editable
 
 ## Project status
 
-**Status: design foundation.** The repository currently defines the product direction and technical plan. No production-ready application, geometry engine, or model integration is claimed yet.
+**Status · experimental CPU reconstruction.** See [ADR 0002](docs/decisions/0002-turntable.md). The optional local ONNX adapter is described in [ADR 0003](docs/decisions/0003-depth-fusion.md). Automated semantic reconstruction, general camera recovery, production asset authoring, the desktop editor and MCP remain planned.
 
-The first implementation should prove one complete, inspectable, agent-driven creation loop before expanding into a large collection of disconnected features.
+The first implemented workflow covers turntable planning, reconstruction, inspection and evidence queries. Production quality still requires geometry and artistic review.

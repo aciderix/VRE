@@ -1,0 +1,109 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VRE 0.6 · Coupes multivues</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ec;color:#112630;font:16px/1.45 system-ui,sans-serif}
+main{width:min(1190px,94%);margin:26px auto}h1{font-size:clamp(28px,4vw,47px);letter-spacing:-.04em;margin:4px 0 18px;font-weight:650}small,header{font-weight:720;letter-spacing:.13em;color:#00665e;font-size:12px}
+nav,.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button{color:#193646;background:transparent;border:1px solid #afc0bb;border-radius:6px;padding:8px 15px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#102b38;color:white}button:hover{border-color:#087870}
+section{margin-top:20px;display:grid;grid-template-columns:45% 1fr;gap:30px}
+#view{display:block;width:100%;height:auto;max-height:570px;object-fit:contain;cursor:crosshair;outline-offset:3px}
+#cut{width:100%;display:block;background:#102732}
+.panel{padding:18px 22px;background:#fff;border-radius:9px;min-width:0}h2{font-size:24px;letter-spacing:-.03em;margin:6px 0}
+p{margin:10px 0;font-size:15px}label,footer{font-size:14px;color:#425c62}label{margin-left:auto}input{accent-color:#008573}
+code{font:14px ui-monospace,monospace}
+#readout{font-size:14px;max-height:168px;overflow:auto;margin-top:12px}.row{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #e1e9e5;padding:6px 0}
+.gap{color:#006e62;font-weight:600}.weak{color:#8f5100}footer{margin-top:18px;border-top:1px solid #bccac5;padding-top:12px}
+#status{font-size:14px;color:#00665e;font-weight:650}figure{margin:0;min-width:0;display:grid;justify-items:center;align-content:start}
+#reset{font-size:13px;margin-left:auto;padding:5px 9px}#anchor{color:#506871;font-size:13px}
+@media(max-width:780px){section{grid-template-columns:1fr;gap:12px}#view{max-height:410px}label{margin:5px 0}.panel{padding:14px}nav button{padding:6px 10px}}
+</style>
+<main><header>VRE &nbsp; / &nbsp; 0.6 &nbsp; &nbsp; &nbsp; RECONSTRUCTION MULTIVUE</header>
+<h1>Explorer les volumes en coupe</h1>
+<nav id="tabs"><label><input id="overlay" type="checkbox" checked> Montrer les séparations en turquoise</label></nav>
+<section><figure><canvas id="view" tabindex="0" aria-label="Image de référence. Cliquer ou utiliser les touches fléchées."></canvas><p id="status">Décodage des profondeurs…</p></figure>
+<article class="panel"><div class="line"><small>SUPPORT PRINCIPAL &nbsp; / &nbsp; BODY</small><button id="reset">Revoir l’exemple</button></div>
+<h2 id="title">Coupe horizontale</h2>
+<p>Choisissez un point sur l’image. La coupe suit la ligne jaune. La profondeur augmente vers le bas.</p>
+<canvas id="cut" width="1000" height="385"></canvas>
+<p><b style="color:#007467">■ Matière en 0.6</b> &nbsp; · &nbsp; Gris pour la matière retirée depuis 0.5</p>
+<div id="readout"></div><p id="anchor"></p>
+</article></section>
+<footer>Les intervalles concernent uniquement le support. Les autres pièces restent visibles sur l’image. Les écarts sont exprimés en fraction de hauteur du cadre. Une séparation en turquoise indique que les mêmes vues montrent le fond au quart, au milieu et aux trois quarts du vide proposé. Les poses et les surfaces cachées restent estimées.</footer></main>
+<script>
+const data=/*DATA*/[], $=id=>document.getElementById(id);
+let current,token=0;
+const buttons=data.map((a,i)=>{const b=document.createElement('button');b.textContent=a.name;b.onclick=()=>load(i);$('tabs').insertBefore(b,$('tabs').lastElementChild);return b});
+async function load(id){
+ const t=++token,a=data[id]; current=null;
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',j===id));
+ $('status').textContent='Décodage des profondeurs…';
+ const im=new Image();im.src='data:image/png;base64,'+a.src;await im.decode();
+ const w=im.width,h=im.height,N=w*h;
+ const compressed=Uint8Array.from(atob(a.data),s=>s.charCodeAt(0));
+ const buf=await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+ if(t!==token)return;
+ const dv=new DataView(buf),addr=new Uint32Array(N);
+ const [left,top,right,bottom]=a.box,mask=document.createElement('canvas');mask.width=w;mask.height=h;
+ const ctx=mask.getContext('2d');ctx.fillStyle='rgba(0,255,209,.75)';
+ let pos=9*N;
+ for(let i=0;i<N;i++){
+  addr[i]=pos;const n=dv.getUint8(pos++);
+  if(n===255)continue;
+  for(let j=1;j<n;j++){
+   let bits=dv.getBigUint64(pos+j*16+8,true),count=0;
+   while(bits){bits&=bits-1n;count++}
+   if(count>=a.votes){ctx.fillRect(i%w,Math.floor(i/w),1,1);break}
+  }
+  pos+=16*n;
+ }
+ const cv=$('view'); cv.width=right-left;cv.height=bottom-top;
+ current={a,im,mask,w,h,N,dv,addr,left,top,right,bottom};
+ $('status').textContent=a.count.toLocaleString('fr-FR')+' pixels avec une séparation appuyée par au moins '+a.votes+' vues';
+ draw(...a.point)
+}
+function draw(x,y){
+ if(!current)return;
+ const c=current,{a,im,mask,w,N,dv,addr,left,top,right,bottom}=c,cv=$('view'),g=cv.getContext('2d');
+ x=c.x=Math.max(left,Math.min(right-1,x));y=c.y=Math.max(top,Math.min(bottom-1,y));
+ g.drawImage(im,-left,-top);if($('overlay').checked)g.drawImage(mask,-left,-top);
+ function marker(ctx,x,y,width){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.moveTo(x+10,y);ctx.arc(x,y,10,0,Math.PI*2);ctx.lineWidth=4;ctx.strokeStyle='#182833';ctx.stroke();ctx.lineWidth=2;ctx.strokeStyle='#ffcb59';ctx.stroke()}
+ marker(g,x-left+.5,y-top+.5,cv.width);
+ const idx=y*w+x, f=k=>dv.getFloat32(k,true), read=i=>{
+   const off=addr[i],n=dv.getUint8(off);
+   if(n===255)return null;
+   return Array.from({length:n},(_,j)=>{const k=off+1+16*j;return [f(k),f(k+4),dv.getBigUint64(k+8,true)]})
+ };
+ const p=read(idx),cut=$('cut').getContext('2d');
+ cut.fillStyle='#102732';cut.fillRect(0,0,1000,385);
+ let min=10,max=0;
+ const from=Math.max(left,x-125),to=Math.min(right,x+126);
+ for(let u=from;u<to;u++){
+  const i=y*w+u;
+  for(const [l,h] of [[f(i*8),f(i*8+4)],...(read(i)||[])])if(l){min=Math.min(l,min);max=Math.max(h,max)}
+ }
+ const X=u=>1000*(u-from)/(to-from),Z=z=>26+332*(z-min)/Math.max(.001,max-min);
+ for(let u=from;u<to;u++){
+  const i=y*w+u, rect=(z,h,col)=>{if(z>0){cut.fillStyle=col;cut.fillRect(Math.floor(X(u)),Z(z),Math.ceil(X(u+1))-Math.floor(X(u)),Math.max(1,Z(h)-Z(z)))}};
+  rect(f(i*8),f(i*8+4),'#516675');
+  for(const s of read(i)||[])rect(s[0],s[1],'#4cd6bf')
+ }
+ cut.fillStyle='#ffcb59';cut.fillRect(X(x+.5)-1.5,0,3,385);
+ $('title').textContent='Coupe au pixel ('+x+', '+y+')';
+ const r=$('readout');r.replaceChildren();
+ function row(name,value,cls=''){let d=document.createElement('div');d.className='row '+cls;let v=document.createElement('code');v.textContent=value;d.append(name,v);r.append(d)}
+ const fmt=z=>z.toFixed(4).replace('.',',');
+ if(!p)row('Intersection ambiguë','');else if(!p.length)row('Hors du support','');
+ else p.forEach(([l,h,b],j)=>{
+   if(j){const ids=a.frames.filter((_,k)=>b&(1n<<BigInt(k)));
+   row('Vide estimé de '+fmt(l-p[j-1][1]),ids.length?'Trames '+ids.join(' · '):'Appui insuffisant',ids.length>=a.votes?'gap':'weak')}
+   row('Épaisseur '+(j+1),fmt(l)+' → '+fmt(h))
+ });
+ $('anchor').textContent=['Hors de la grille locale','Relief de face conservé','Matière complétée jusqu’au premier volume compatible','Dos court ajouté faute de données compatibles'][dv.getUint8(8*N+idx)/85]+' · Échantillon le plus proche';
+}
+$('view').onclick=e=>{if(!current)return;const cv=$('view'),b=cv.getBoundingClientRect(),s=Math.min(b.width/cv.width,b.height/cv.height),u=(e.clientX-b.left-(b.width-s*cv.width)/2)/s,v=(e.clientY-b.top-(b.height-s*cv.height)/2)/s;if(u>=0&&u<cv.width&&v>=0&&v<cv.height)draw(current.left+Math.floor(u),current.top+Math.floor(v))};
+$('view').onkeydown=e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}[e.key];if(d&&current){e.preventDefault();draw(current.x+d[0],current.y+d[1])}};
+$('reset').onclick=()=>current&&draw(...current.a.point);
+$('overlay').onchange=()=>current&&draw(current.x,current.y);
+load(0).catch(()=>{$('status').textContent='Ouvrir le fichier téléchargé dans un navigateur récent.'});
+</script></html>
