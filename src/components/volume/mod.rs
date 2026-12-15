@@ -3,9 +3,11 @@ use super::*;
 mod art;
 mod overlap;
 mod rays;
+mod trace;
 pub use art::{Stroke, Study};
 pub use overlap::{overlap, piece};
 pub(crate) use rays::{inspect, query};
+pub use trace::{feature, trace};
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]

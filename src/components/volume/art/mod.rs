@@ -1,6 +1,6 @@
 use super::*;
 mod contact;
-mod lines;
+pub(super) mod lines;
 mod seat;
 mod shape;
 pub use lines::Stroke;

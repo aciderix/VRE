@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VRE 0.9 · Atlas des détails</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eaf1f2;background:#101b22;font:16px/1.45 system-ui,sans-serif}
+main{width:min(1360px,96%);margin:24px auto}h1{font-size:clamp(28px,3.8vw,48px);letter-spacing:-.045em;line-height:1.13;margin:9px 0 18px;font-weight:650}p{margin:0}small,.over{font-size:12px;letter-spacing:.13em;font-weight:700;color:#77dbc8;text-transform:uppercase}
+nav,.row,.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+button,select{font:inherit;background:#20313b;color:#eff4f4;border:1px solid #415359;border-radius:8px;padding:8px 14px;cursor:pointer;max-width:100%}button.active{background:#a1efdb;color:#09262a;border-color:transparent;font-weight:650}button:hover,select:hover{border-color:#7edcca}
+.grid{display:grid;grid-template-columns:1fr 1.24fr;gap:16px;margin:17px 0 12px}.panel{background:#192932;border-radius:14px;min-width:0;padding:16px}
+.row{justify-content:space-between}canvas{display:block;width:100%;margin:12px 0;background:#10212b;border-radius:9px}#source{cursor:crosshair}#model{cursor:ew-resize;touch-action:pan-y}#change{accent-color:#ffc55b;width:100%;cursor:ew-resize}
+.viewer{position:relative}.chip{position:absolute;top:10px;background:#10212be6;font-size:13px;font-weight:700;border-radius:6px;padding:5px 10px;pointer-events:none}
+.left{left:10px}.right{right:10px}.label{font-size:14px;color:#c4d2d7}.data{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}.val{font-size:26px;font-weight:650;letter-spacing:-.04em}.tools{margin-top:8px}.tools button{padding:7px 12px}#identifier{flex:1;min-width:100px}#info{font-size:15px;color:#b9c9cc;margin:7px 0 12px}
+#note{color:#ffd286}#reason{color:#91ead7;font-weight:600}.foot{color:#afc2c8;font-size:14px;padding:9px 2px}
+#frames{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}#frames span{font-size:13px;border-radius:6px;padding:5px 9px;background:#293b44;color:#b4c3c6}
+#frames .ok{background:#194740;color:#a6f6e1}#peers button{font-size:13px;padding:4px 8px}#peers{display:flex;gap:8px;flex-wrap:wrap}input{accent-color:#73e5ce}
+@media(max-width:850px){.grid{grid-template-columns:1fr}main{width:94%}.panel{padding:12px}button,select{font-size:14px;padding:7px 9px}.data{grid-template-columns:1fr 1fr}.val{font-size:22px}.row{gap:7px}nav{gap:6px}}
+</style></head>
+<body><main>
+<header class="row"><div><div class="over">VRE &nbsp; / &nbsp; 0.9 &nbsp; &nbsp; • &nbsp; &nbsp; Photogrammétrie</div><h1>Atlas des détails</h1></div><nav id="tabs"></nav></header>
+<p id="info"></p>
+<div class="grid">
+<section class="panel"><div class="row"><small>Image de référence</small><label class="label"><input type="checkbox" id="show" checked> Afficher les lignes</label></div>
+<canvas id="source" width="1040" height="910" aria-label="Lignes détectées sur la vidéo"></canvas>
+<div class="tools"><select id="filter" aria-label="Filtrer les résultats"><option value="added">Ajouts</option><option value="all">Tous les tracés</option><option value="rest">Écartés</option><option value="sym">Symétries</option></select><select id="identifier" aria-label="Choisir le tracé"></select><button id="prev" aria-label="Précédent">←</button><button id="next" aria-label="Suivant">→</button></div>
+<p class="foot">Cliquer sur une ligne ou choisir son numéro. Le tracé sélectionné est en jaune.</p></section>
+<section class="panel"><div class="row"><small>Relief sans texture</small><label class="label"><input type="checkbox" id="zoom" checked> Agrandir le détail</label></div>
+<div class="viewer"><canvas id="model" width="1270" height="896" aria-label="Comparaison du relief"></canvas><div class="chip left">0.8</div><div class="chip right">0.9</div></div>
+<input type="range" id="change" min="0" max="100" value="44" aria-label="Déplacer la séparation entre les rendus">
+<div class="row"><p id="reason"></p><span id="part"></span></div><p class="foot" id="note"></p>
+</section>
+</div>
+<section class="panel"><div class="row"><small>Indices sur le tracé sélectionné</small><div id="peers"></div></div>
+<div class="data" id="metrics"></div>
+<div class="row"><span class="label">Correspondances par trame oblique · en vert si retenue</span><div id="frames"></div></div>
+</section>
+<p class="foot">La profondeur est estimée. Un contraste persistant peut aussi venir de la peinture ou de l’éclairage. Le score sert à classer les tracés. La hauteur ajoutée est un choix de sculpture. Les mesures en pixels ne donnent aucune dimension physique.</p>
+</main>
+<script>
+const data=/*DATA*/[];
+const el=id=>document.getElementById(id);
+let item,images,lines,sel,sourceBox,serial=0;
+const fmt=(x,n=2)=>x.toLocaleString('fr-FR',{maximumFractionDigits:n,minimumFractionDigits:n});
+const status={proposed:'Ajouté à la sculpture',protected:'Zone protégée ou déjà guidée',dark:'Ligne sombre à examiner',weak_depth:'Profondeur insuffisamment étayée',weak_views:'Trop peu de vues concordantes',budget:'Limite de calcul atteinte',id_conflict:'Identifiant déjà attribué'};
+const btn=(text,action)=>{const b=document.createElement('button');b.textContent=text;b.onclick=action;return b};
+function load(i){
+ const serialNow=++serial;
+ item=data[i];images=null;
+ [...el('tabs').children].forEach((b,j)=>b.className=i===j?'active':'');
+ const s=item.summary;
+ el('info').textContent=s.candidates+' tracés détectés    ·    '+s.eligible+' avec indices de relief et de contraste multivue    ·    '+s.proposed+' ajoutés aux '+s.existing+' guides initiaux';
+ el('filter').value='added';el('zoom').checked=true;
+ const pics=item.images.map(x=>{const im=new Image();im.src=x;return im});
+ Promise.all(pics.map(p=>p.decode())).then(()=>{if(serialNow!==serial)return;images=pics;filter(item.focus);document.body.dataset.loaded=item.name});
+}
+function filter(id){
+ const type=el('filter').value;
+ lines=item.lines.filter(s=>type==='all'||(type==='added'&&s.decision==='proposed')||(type==='rest'&&s.decision!=='proposed')||(type==='sym'&&s.peers.length));
+ if(!lines.length){el('filter').value='all';lines=item.lines}
+ el('identifier').replaceChildren(...lines.map(s=>new Option(s.id.slice(6)+' · '+s.part,s.id)));
+ select(id);
+}
+function select(id){
+ sel=lines.find(s=>s.id===id)||lines[0];
+ el('identifier').value=sel.id;
+ const m=sel.change;
+ el('reason').textContent=status[sel.decision];
+ el('part').textContent=sel.part+'   /   '+sel.id;
+ el('note').textContent=m?m.raised_pixels+' pixels du tracé dépassent +0,1 px de relief entre les deux versions.':'Ce tracé reste disponible pour examen. Il ne fait pas partie des ajouts.';
+ const values=[['Vues concordantes',sel.matched+' / '+sel.views.length],['Score sur 1',fmt(sel.score)],['Relief médian estimé',fmt(sel.depth.median_px)+' px'],['Ajout moyen sur la zone',m&&m.mean_px!==null?fmt(m.mean_px,3)+' px':'—']];
+ el('metrics').replaceChildren(...values.map(([k,v])=>{const a=document.createElement('div'),b=document.createElement('div'),c=document.createElement('span');b.textContent=v;b.className='val';c.textContent=k;c.className='label';a.append(b,c);return a}));
+ el('frames').replaceChildren(...sel.views.map(v=>{const n=document.createElement('span');n.className=v.matched?'ok':'';n.textContent='N° '+v.frame+' · '+v.aligned+'/'+v.tested;n.title='Points de contrôle alignés sur le total testé';return n}));
+ el('peers').replaceChildren(...sel.peers.map(v=>btn((v.transform==='mirror_x'?'Miroir':'Demi-tour')+' · '+v.id.slice(6),()=>{el('filter').value='all';filter(v.id)})));
+ source();draw()
+}
+function source(){
+ if(!images||!sel)return;
+ const e=el('source'),ctx=e.getContext('2d'),img=images[0];
+ const [ox,oy,k]=item.cameras[1];
+ const scale=e.height*k/1536;
+ const dx=e.width/2+(ox-767.5)*scale/k,dy=e.height/2+(oy-767.5)*scale/k;
+ sourceBox=[dx,dy,scale];
+ ctx.fillStyle='#dedede';ctx.fillRect(0,0,e.width,e.height);ctx.drawImage(img,dx,dy,img.width*scale,img.height*scale);
+ if(!el('show').checked)return;
+ ctx.lineJoin=ctx.lineCap='round';
+ for(const f of [...lines,sel]){
+  const active=f===sel;ctx.beginPath();
+  f.pixels.forEach(([x,y])=>ctx.lineTo(dx+x*scale,dy+y*scale));
+  ctx.strokeStyle='#071d28aa';ctx.lineWidth=active?11:5;ctx.stroke();
+  ctx.strokeStyle=active?'#ffcb31':f.decision==='proposed'?'#52ffc7':f.polarity==='dark'?'#6fc4ff':'#ffaf58';ctx.lineWidth=active?6:2.5;ctx.stroke();
+ }
+}
+function draw(){
+ if(!images||!sel)return;
+ const e=el('model'),ctx=e.getContext('2d'),width=e.width,height=e.height;
+ const x=+el('change').value/100*width;
+ ctx.fillStyle='#10212b';ctx.fillRect(0,0,width,height);
+ const xs=sel.pixels.map(p=>p[0]),ys=sel.pixels.map(p=>p[1]),mid=arr=>(Math.min(...arr)+Math.max(...arr))/2;
+ item.cameras.forEach(([a,b,k],j)=>{
+ const zoom=el('zoom').checked, H=zoom?Math.max(230,sel.length_px*k*1.95):1536, W=H*width/height;
+ ctx.save();ctx.beginPath();ctx.rect(j?x:0,0,j?width-x:x,height);ctx.clip();
+ ctx.drawImage(images[j+1],(zoom?mid(xs)*k+a:768)-W/2,(zoom?mid(ys)*k+b:768)-H/2,W,H,0,0,width,height);ctx.restore();
+ });
+ if(x>0&&x<width){
+ ctx.fillStyle='#ffcb53';ctx.fillRect(x-2,0,4,height);ctx.beginPath();ctx.arc(x,height*.71,27,0,2*Math.PI);ctx.fill();
+ ctx.fillStyle='#10212b';ctx.font='bold 34px sans-serif';ctx.textAlign='center';ctx.fillText('↔',x,height*.71+10)}
+}
+el('source').onclick=e=>{
+ if(!images)return;
+ const box=e.currentTarget.getBoundingClientRect(),[a,b,k]=sourceBox;
+ const x=((e.clientX-box.left)*1040/box.width-a)/k,y=((e.clientY-box.top)*910/box.height-b)/k;
+ let best=Infinity,which=sel;
+ lines.forEach(f=>f.pixels.forEach(([u,v])=>{const d=(u-x)**2+(v-y)**2;if(d<best){best=d;which=f}}));select(which.id)
+};
+function slide(e){const rect=el('model').getBoundingClientRect();el('change').value=(e.clientX-rect.left)*100/rect.width;draw()}
+el('model').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);slide(e)};
+el('model').onpointermove=e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))slide(e)};
+el('identifier').onchange=e=>select(e.target.value);
+el('filter').onchange=()=>filter();el('show').onchange=source;el('change').oninput=draw;el('zoom').onchange=draw;
+for(const [id,d] of [['prev',-1],['next',1]])el(id).onclick=()=>select(lines[(lines.indexOf(sel)+d+lines.length)%lines.length].id);
+data.forEach((v,i)=>el('tabs').append(btn(v.name,()=>load(i))));load(0)
+</script></body></html>

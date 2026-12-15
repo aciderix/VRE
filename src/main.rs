@@ -49,13 +49,19 @@ fn cli() -> Result<serde_json::Value> {
         [op, dir, out] if op == "overlap" => {
             vre::components::volume::overlap(Path::new(dir), Path::new(out), &cancel)
         }
+        [op, dir, id] if op == "feature" => vre::components::volume::feature(Path::new(dir), id),
         [op, dir, id] if op == "piece" => vre::components::volume::piece(Path::new(dir), id),
-        [op, parent, assembly, config, out] if op == "sculpt" => {
+        [op, parent, assembly, config, out] if op == "sculpt" || op == "trace" => {
             if fs::metadata(config)?.len() > 262144 {
                 return Err(Error::Invalid("sculpt settings >256 KiB".into()));
             }
             let job = serde_json::from_slice(&fs::read(config)?)?;
-            vre::components::volume::sculpt(
+            let operation = if op == "trace" {
+                vre::components::volume::trace
+            } else {
+                vre::components::volume::sculpt
+            };
+            operation(
                 Path::new(parent),
                 Path::new(assembly),
                 &job,
@@ -148,7 +154,7 @@ fn cli() -> Result<serde_json::Value> {
             vre::reconstruct(Path::new(p), Path::new(out), &cfg(p, args)?, &cancel)
         }
         [] | [_] if a.is_empty() || a[0] == "--help" => Ok(
-            serde_json::json!({"commands":["overlap SCULPT NEW_DIR","piece CONTROL ID","sculpt PROJECT ASSEMBLY STUDY NEW_DIR","volume PROJECT ASSEMBLY SETTINGS NEW_DIR","compare PROJECT BEFORE AFTER","refine PROJECT STUDY NEW_DIR cached|cpu|cuda","patterns PROJECT STUDY","audit ASSEMBLY","components PROJECT RECIPE NEW_DIR cached|cpu|cuda","tsdf VIDEO DEPTH_DIR NEW_DIR","sharpen VIDEO DEPTH_DIR NEW_DIR cpu|cuda","fuse VIDEO DEPTH_DIR NEW_DIR","depth VIDEO NEW_DIR cpu|cuda [CONFIG.json]","calibrate VIDEO DEGREES [CONFIG.json]","plan VIDEO [CONFIG.json]","reconstruct VIDEO NEW_DIR [CONFIG.json]","inspect DIR","point DIR FRAME X Y"],"defaults":Settings::default(),"guide":"docs/sculpt.md"}),
+            serde_json::json!({"commands":["trace PROJECT ASSEMBLY STUDY NEW_DIR","feature TRACES ID","overlap SCULPT NEW_DIR","piece CONTROL ID","sculpt PROJECT ASSEMBLY STUDY NEW_DIR","volume PROJECT ASSEMBLY SETTINGS NEW_DIR","compare PROJECT BEFORE AFTER","refine PROJECT STUDY NEW_DIR cached|cpu|cuda","patterns PROJECT STUDY","audit ASSEMBLY","components PROJECT RECIPE NEW_DIR cached|cpu|cuda","tsdf VIDEO DEPTH_DIR NEW_DIR","sharpen VIDEO DEPTH_DIR NEW_DIR cpu|cuda","fuse VIDEO DEPTH_DIR NEW_DIR","depth VIDEO NEW_DIR cpu|cuda [CONFIG.json]","calibrate VIDEO DEGREES [CONFIG.json]","plan VIDEO [CONFIG.json]","reconstruct VIDEO NEW_DIR [CONFIG.json]","inspect DIR","point DIR FRAME X Y"],"defaults":Settings::default(),"guide":"docs/trace.md"}),
         ),
         _ => Err(Error::Invalid("see vre --help".into())),
     }

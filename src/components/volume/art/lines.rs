@@ -35,7 +35,7 @@ impl Stroke {
             "stroke length outside limits",
         )
     }
-    fn sample(&self) -> Vec<Vec2> {
+    pub(in crate::components::volume) fn sample(&self) -> Vec<Vec2> {
         let mut out = vec![];
         let p = |i: usize| Vec2::from(self.points[i.min(self.points.len() - 1)]);
         for i in 0..self.points.len() - 1 {
@@ -55,7 +55,11 @@ impl Stroke {
         out
     }
 }
-pub(super) fn sample<F: Fn(usize) -> f32>(v: &View, p: Vec2, f: F) -> Option<f32> {
+pub(in crate::components::volume) fn sample<F: Fn(usize) -> f32>(
+    v: &View,
+    p: Vec2,
+    f: F,
+) -> Option<f32> {
     if p.x < 0. || p.y < 0. || p.x >= (v.w - 1) as f32 || p.y >= (v.h - 1) as f32 {
         return None;
     }

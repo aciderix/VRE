@@ -329,6 +329,32 @@ fn editable_assembly_from_cached_project() {
     let run = |plan: &vre::components::volume::Study| {
         vre::components::volume::sculpt(&parent, &newer, plan, &output, &cancel)
     };
+    let lines = tmp.join("traces");
+    use vre::components::volume::{feature, trace};
+    let result = trace(&parent, &newer, &plan, &lines, &cancel).unwrap();
+    assert_eq!(result["existing"], 1);
+    let proposal: vre::components::volume::Study =
+        serde_json::from_slice(&fs::read(lines.join("study.json")).unwrap()).unwrap();
+    assert_eq!(proposal.strokes[0].id, "line");
+    assert_eq!(
+        proposal.strokes.len(),
+        1 + result["proposed"].as_u64().unwrap() as usize
+    );
+    assert!(trace(&parent, &newer, &plan, &lines, &cancel).is_err());
+    if result["candidates"] != 0 {
+        assert_eq!(
+            feature(&lines, "ridge-0001").unwrap()["feature"]["id"],
+            "ridge-0001"
+        );
+    }
+    assert!(feature(&lines, "unknown").is_err());
+    fs::write(lines.join("features.json"), b"[] ").unwrap();
+    assert!(
+        feature(&lines, "ridge-0001")
+            .unwrap_err()
+            .to_string()
+            .contains("hash")
+    );
     let art = run(&plan).unwrap();
     assert_eq!(art["art"]["lost_supported_rays"], 0);
     assert_eq!(art["operation"], "sculpt.v1");
