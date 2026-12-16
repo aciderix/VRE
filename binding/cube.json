@@ -1,0 +1,6 @@
+{
+  "asset": "cube",
+  "max_move_px": 0.6,
+  "min_gain": 0.01,
+  "max_gap_px": 3.0
+}

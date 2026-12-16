@@ -1,4 +1,5 @@
 //! Independent, textured side and rear surface studies in the sculpture's frame.
+pub mod bind;
 use super::*;
 mod matching;
 mod records;

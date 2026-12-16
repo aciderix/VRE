@@ -1,0 +1,145 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VRE · Raccords de surface</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101618;color:#ebece7;font:15px/1.5 system-ui,sans-serif}
+main{width:min(1200px,94%);margin:24px auto}h1{font:normal clamp(30px,4vw,47px)/1.15 Georgia;margin:5px 0 12px}
+header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+small{font:bold 11px/1.5 system-ui;text-transform:uppercase;letter-spacing:.16em;color:#eac383}
+button,select{background:#26333a;color:inherit;border:1px solid #435058;border-radius:6px;padding:8px 13px;font:inherit;cursor:pointer;max-width:100%}
+button:hover,button[aria-pressed=true]{color:#102127;background:#f0cc8a}
+section{margin:12px 0 0;background:#1a2429;border:1px solid #394348;border-radius:12px;overflow:hidden}
+.grid{display:grid;grid-template-columns:42% 58%}.grid>div{min-width:0}canvas{display:block;width:100%;height:clamp(320px,47vh,530px);background:radial-gradient(ellipse,#28373c,#111a1e)}
+#surface{touch-action:none;cursor:grab}#surface:active{cursor:grabbing}
+.row{padding:10px 16px}.label{letter-spacing:.12em;text-transform:uppercase;font-size:11px;font-weight:650;color:#bfd0d1}
+#band{padding:12px 16px;background:#1f2c31}#metric{color:#8ce4d0;font:24px Georgia}
+#slide{flex:1;accent-color:#eac383;min-width:80px}#percent{min-width:50px;color:#edca8d}#legend{color:#8ce4d0}
+footer,p{color:#bdcbcd;font-size:14px}footer{margin-top:15px}p{margin:8px 0}
+#bar{border-top:1px solid #38494f}#mode{font-size:13px}#source{border-right:1px solid #38494f}
+[hidden]{display:none!important}
+@media(max-width:750px){main{margin:12px auto}.grid{grid-template-columns:100%}canvas{height:320px}#source{height:255px}button,select{padding:7px 9px;font-size:14px}.row{padding:10px}#band{padding:12px}nav{gap:4px}#slide{min-width:100px}}
+</style>
+<main>
+<header><div><small>VRE &nbsp; / &nbsp; Étude 0.14</small><h1>Raccords de surface</h1></div><nav id="assets"></nav></header>
+<section>
+<div class="row" id="band"><div><span class="label" id="summary"></span><div id="metric"></div></div><select id="guide" aria-label="Choisir un fragment"></select></div>
+<div class="grid"><div><div class="row label" id="photo"></div><canvas id="source"></canvas></div>
+<div id="panel"><div class="row label"><span id="region">Surface locale</span><span id="legend">Déplacement en turquoise</span></div><canvas id="surface"></canvas></div></div>
+<div class="row" id="bar"><button id="reset">Recentrer</button><button id="mode" aria-pressed="true">Déplacements</button>
+<span>Origine</span><input id="slide" type="range" min="0" max="100" value="100" aria-label="Intensité du relief"><span id="percent">100 %</span><button id="full">Ajusté</button></div>
+</section>
+<p id="info"></p>
+<p id="measure">L’écart quadratique moyen porte sur les points qui pilotent la déformation de l’objet. Il mesure la distance à la reconstruction multivue, en pixels de hauteur d’image. L’échelle physique reste inconnue.</p>
+<footer><span id="status">Pour recréer le GLB complet hors ligne, sélectionner son fichier assembled.glb de la version 0.12.</span>
+<input id="file" type="file" accept=".glb" hidden><button id="export">Charger le GLB 0.12</button></footer>
+</main>
+<script>
+const data=__DATA__, $=id=>document.getElementById(id);
+let asset=data[0],guide,tx=.25,ty=-.32,zoom=.68,show=true,photo,indices,drag=null;
+const num=x=>x.toLocaleString('fr-FR',{maximumFractionDigits:3}),bytes=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
+const c=$('surface'),gl=c.getContext('webgl2',{antialias:true});
+function shader(type,src){
+ const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+ if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s
+}
+let pg,vertices,triangles;
+if(gl){
+ pg=gl.createProgram();
+ gl.attachShader(pg,shader(gl.VERTEX_SHADER,`#version 300 es
+ layout(location=0) in vec3 p;layout(location=1) in vec3 d;
+ uniform vec4 view;uniform vec3 factor;out vec3 v;out float heat;
+ void main(){
+ vec3 a=p+d*factor.x;
+ float u=cos(view.x),w=sin(view.x),b=cos(view.y),h=sin(view.y);
+ vec3 r=vec3(a.x*b+a.z*h,a.y,a.z*b-a.x*h);
+ v=vec3(r.x,r.y*u-r.z*w,r.y*w+r.z*u);
+ gl_Position=vec4(v.xy*view.zw,-v.z*factor.y,1.);
+ heat=length(d)*factor.x*factor.z;
+ }`));
+ gl.attachShader(pg,shader(gl.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;in vec3 v;in float heat;out vec4 outColor;
+ void main(){
+ vec3 n=normalize(cross(dFdx(v),dFdy(v)));
+ vec3 l=normalize(vec3(-.6,.7,.42));float k=.38+.66*max(dot(l,n),0.);
+ vec3 clay=vec3(.90,.77,.58)*k;
+ vec3 accent=vec3(.19,1.,.84)*(.65+.45*k);
+ outColor=vec4(mix(clay,accent,smoothstep(.002,.35,heat)),1.);
+ }`));
+ gl.linkProgram(pg);if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pg));
+ gl.useProgram(pg);gl.enable(gl.DEPTH_TEST);
+ vertices=gl.createBuffer();triangles=gl.createBuffer();
+ gl.bindBuffer(gl.ARRAY_BUFFER,vertices);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
+ for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,i*12)}
+}
+function size(canvas){
+ const d=Math.min(2,window.devicePixelRatio||1);let w=Math.round(canvas.clientWidth*d),h=Math.round(canvas.clientHeight*d);
+ if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}
+ return [w,h]
+}
+function draw(){
+ $('percent').textContent=$('slide').value+' %';
+ if(!gl||!guide)return;
+ const [w,h]=size(c),s=2*zoom/guide.span;
+ gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniform4f(gl.getUniformLocation(pg,'view'),tx,ty,s*h/w,s);
+ gl.uniform3f(gl.getUniformLocation(pg,'factor'),$('slide').value/100,.35/guide.span,show?1:0);
+ gl.drawElements(gl.TRIANGLES,indices,gl.UNSIGNED_INT,0)
+}
+function reference(){
+ if(!photo||!photo.naturalWidth)return;
+ const cv=$('source'),ctx=cv.getContext('2d'),[w,h]=size(cv);
+ const s=h/photo.naturalHeight,x=w/2-photo.naturalWidth*s/2;
+ ctx.clearRect(0,0,w,h);ctx.drawImage(photo,x,0,photo.naturalWidth*s,h);
+ if(!guide)return;
+ const pts=guide.points.map(p=>p.pixel),avg=i=>pts.reduce((a,p)=>a+p[i],0)/pts.length;
+ ctx.beginPath();ctx.arc(x+avg(0)*s,avg(1)*s,Math.max(14,h*.04),0,Math.PI*2);
+ ctx.strokeStyle='#07191c';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='#78ffe0';ctx.lineWidth=2;ctx.stroke()
+}
+function reset(){tx=.25;ty=-.32;zoom=.68;draw()}
+function select(){
+ guide=asset.examples[Number($('guide').value)];
+ const frame=guide?guide.frame:Object.keys(asset.images)[0];
+ photo=new Image();photo.onload=reference;photo.src=asset.images[frame];
+ $('photo').textContent='Référence · image '+frame;
+ if(!guide)return;
+ $('region').textContent=(guide.part==='body'?'Corps':guide.part)+' · '+guide.points.length+' points';
+ $('info').textContent=gl?'Extrait du maillage de la pièce. Faire glisser pour tourner et utiliser la molette pour zoomer. Le turquoise indique les sommets déplacés.':'Activer WebGL 2 pour voir le relief.';
+ if(!gl)return;
+ const faces=bytes(guide.faces);indices=faces.byteLength/4;
+ gl.bufferData(gl.ARRAY_BUFFER,bytes(guide.data),gl.STATIC_DRAW);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,faces,gl.STATIC_DRAW);
+ reset()
+}
+function load(a){
+ asset=a;const d=a.stats;
+ [...$('assets').children].forEach((b,i)=>b.setAttribute('aria-pressed',data[i]===a));
+ $('summary').textContent=(d.decisions.contributing||0)+' tracés retenus sur '+d.strands+' · '+d.drivers+' points de contrôle actifs';
+ const rms=k=>num(Math.sqrt(d.parts.reduce((n,x)=>n+x.drivers*x[k]**2,0)/d.drivers));
+ $('metric').textContent=d.drivers?'Écart de '+rms('before_rms_px')+' à '+rms('after_rms_px')+' px':'Assemblage conservé';
+ $('guide').replaceChildren(...a.examples.map((g,i)=>new Option((g.part==='body'?'Corps':g.part)+' · '+g.id,i)));
+ for(let id of ['guide','panel','bar','measure'])$(id).hidden=!a.examples.length;
+ document.querySelector('.grid').style.gridTemplateColumns=a.examples.length?'':'100%';
+ $('info').textContent='Aucun fragment accepté sur cette vidéo. Aucun sommet déplacé.';
+ $('status').textContent='Pour recréer le GLB complet hors ligne, sélectionner son fichier assembled.glb de la version 0.12.';
+ $('slide').value=100;select()
+}
+for(const a of data){let b=document.createElement('button');b.textContent=a.name[0].toUpperCase()+a.name.slice(1);b.onclick=()=>load(a);$('assets').append(b)}
+$('guide').onchange=select;$('slide').oninput=draw;$('reset').onclick=reset;$('full').onclick=()=>{$('slide').value=100;draw()};
+$('mode').onclick=()=>{show=!show;$('mode').setAttribute('aria-pressed',show);$('legend').textContent=show?'Déplacement en turquoise':'Relief seul';draw()};
+c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{if(drag){ty+=(e.clientX-drag[0])*.009;tx+=(e.clientY-drag[1])*.009;drag=[e.clientX,e.clientY];draw()}};
+c.onlostpointercapture=()=>drag=null;
+c.onwheel=e=>{e.preventDefault();zoom=Math.max(.45,Math.min(5,zoom*Math.exp(-e.deltaY*.001)));draw()};
+window.onresize=()=>{reference();draw()};
+$('export').onclick=()=>$('file').click();
+async function sha(b){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('')}
+$('file').onchange=async e=>{
+ const file=e.target.files[0],a=asset,u=a.update;if(!file)return;e.target.value='';
+ try{
+ if(file.size>350000000||await sha(await file.arrayBuffer())!==u.sha)throw Error('Fichier incompatible avec '+a.name+'.');
+ const out=new Blob([bytes(u.head),file.slice(u.skip),bytes(u.tail)],{type:'model/gltf-binary'});
+ if(await sha(await out.arrayBuffer())!==u.target)throw Error('Échec du contrôle du résultat.');
+ const link=document.createElement('a');link.download=a.name+'-0.14.glb';link.href=URL.createObjectURL(out);link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+ $('status').textContent='Empreinte vérifiée · '+link.download
+ }catch(err){$('status').textContent=err.message}
+};
+load(asset)
+</script></html>

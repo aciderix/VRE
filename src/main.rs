@@ -45,7 +45,26 @@ fn cli() -> Result<serde_json::Value> {
         }
         Ok(serde_json::from_slice(&fs::read(p)?)?)
     };
+    use vre::components::volume::facets::bind;
     match a.as_slice() {
+        [op, sculpt, fit, facets, config, out] if op == "bind" => {
+            if fs::metadata(config)?.len() > 4096 {
+                return Err(Error::Invalid("binding plan >4 KiB".into()));
+            }
+            let job = serde_json::from_slice(&fs::read(config)?)?;
+            bind::build(
+                Path::new(sculpt),
+                Path::new(fit),
+                Path::new(facets),
+                &job,
+                Path::new(out),
+                &cancel,
+            )
+        }
+        [op, dir, id] if op == "anchor" => bind::anchor(Path::new(dir), id),
+        [op, fit, dir, out] if op == "morph" => {
+            bind::morph(Path::new(fit), Path::new(dir), Path::new(out), &cancel)
+        }
         [op, parent, sculpt, config, out] if op == "facets" => {
             if fs::metadata(config)?.len() > 16384 {
                 return Err(Error::Invalid("facet plan >16 KiB".into()));
@@ -206,7 +225,7 @@ fn cli() -> Result<serde_json::Value> {
             vre::reconstruct(Path::new(p), Path::new(out), &cfg(p, args)?, &cancel)
         }
         [] | [_] if a.is_empty() || a[0] == "--help" => Ok(
-            serde_json::json!({"commands":["facets PROJECT SCULPT PLAN NEW_DIR","strand FACETS ID","fit SCULPT LAYER PLAN NEW_DIR","filigree PROJECT SCULPT PLAN NEW_DIR","detail LAYER ID","interpret PROJECT ASSEMBLY TRACES NEW_DIR","trace PROJECT ASSEMBLY STUDY NEW_DIR","feature TRACES ID","overlap SCULPT NEW_DIR","piece CONTROL ID","sculpt PROJECT ASSEMBLY STUDY NEW_DIR","volume PROJECT ASSEMBLY SETTINGS NEW_DIR","compare PROJECT BEFORE AFTER","refine PROJECT STUDY NEW_DIR cached|cpu|cuda","patterns PROJECT STUDY","audit ASSEMBLY","components PROJECT RECIPE NEW_DIR cached|cpu|cuda","tsdf VIDEO DEPTH_DIR NEW_DIR","sharpen VIDEO DEPTH_DIR NEW_DIR cpu|cuda","fuse VIDEO DEPTH_DIR NEW_DIR","depth VIDEO NEW_DIR cpu|cuda [CONFIG.json]","calibrate VIDEO DEGREES [CONFIG.json]","plan VIDEO [CONFIG.json]","reconstruct VIDEO NEW_DIR [CONFIG.json]","inspect DIR","point DIR FRAME X Y"],"defaults":Settings::default(),"guide":"docs/facets.md"}),
+            serde_json::json!({"commands":["bind SCULPT FIT FACETS PLAN NEW_DIR","anchor BINDING ID","morph FIT BINDING NEW_DIR","facets PROJECT SCULPT PLAN NEW_DIR","strand FACETS ID","fit SCULPT LAYER PLAN NEW_DIR","filigree PROJECT SCULPT PLAN NEW_DIR","detail LAYER ID","interpret PROJECT ASSEMBLY TRACES NEW_DIR","trace PROJECT ASSEMBLY STUDY NEW_DIR","feature TRACES ID","overlap SCULPT NEW_DIR","piece CONTROL ID","sculpt PROJECT ASSEMBLY STUDY NEW_DIR","volume PROJECT ASSEMBLY SETTINGS NEW_DIR","compare PROJECT BEFORE AFTER","refine PROJECT STUDY NEW_DIR cached|cpu|cuda","patterns PROJECT STUDY","audit ASSEMBLY","components PROJECT RECIPE NEW_DIR cached|cpu|cuda","tsdf VIDEO DEPTH_DIR NEW_DIR","sharpen VIDEO DEPTH_DIR NEW_DIR cpu|cuda","fuse VIDEO DEPTH_DIR NEW_DIR","depth VIDEO NEW_DIR cpu|cuda [CONFIG.json]","calibrate VIDEO DEGREES [CONFIG.json]","plan VIDEO [CONFIG.json]","reconstruct VIDEO NEW_DIR [CONFIG.json]","inspect DIR","point DIR FRAME X Y"],"defaults":Settings::default(),"guide":"docs/binding.md"}),
         ),
         _ => Err(Error::Invalid("see vre --help".into())),
     }

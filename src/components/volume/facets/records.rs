@@ -3,7 +3,7 @@ use matching::Cell;
 use std::io::{Read, Seek, Write};
 pub(super) const FILES: [&str; 3] = ["samples.bin", "depth.png", "support.png"];
 pub(super) const COMMON: [&str; 3] = ["model.glb", "surface.ply", "strands.json"];
-const N: usize = 78;
+pub(super) const N: usize = 78;
 const STATES: [&str; 7] = [
     "outside",
     "prior",
@@ -42,7 +42,7 @@ fn encode(c: Cell) -> [u8; N] {
     rec[74..78].copy_from_slice(&b.to_le_bytes());
     rec
 }
-fn decode(data: [u8; N]) -> Result<Cell> {
+pub(super) fn decode(data: [u8; N]) -> Result<Cell> {
     let x: [f32; 8] = std::array::from_fn(|i| {
         f32::from_le_bytes(data[6 + i * 4..10 + i * 4].try_into().unwrap())
     });
@@ -113,7 +113,7 @@ pub(super) fn save(dir: &Path, v: &View, step: usize, cells: &[Cell]) -> Result<
     )
 }
 
-fn read(dir: &Path) -> Result<(Value, Facets)> {
+pub(super) fn read(dir: &Path) -> Result<(Value, Facets)> {
     let file = dir.join("facets.json");
     require(
         file.metadata()?.len() < 1_000_000,

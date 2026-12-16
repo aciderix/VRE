@@ -273,7 +273,15 @@ pub(crate) fn assembled_glb(
     solids: &[(String, Mesh)],
     cancel: &AtomicBool,
 ) -> Result<()> {
-    let path = sculpt.join("model.glb");
+    let names = parts
+        .iter()
+        .map(|p| p["id"].as_str().unwrap_or_default().to_owned())
+        .collect::<Vec<_>>();
+    let (doc, bin) = read_embedded(&sculpt.join("model.glb"), &names)?;
+    append_layer(&dir.join("assembled.glb"), doc, bin, solids, cancel)
+}
+
+fn read_embedded(path: &Path, parts: &[String]) -> Result<(Value, Vec<u8>)> {
     require(
         (32..=350_000_000).contains(&path.metadata()?.len()),
         "invalid GLB size",
@@ -322,17 +330,14 @@ pub(crate) fn assembled_glb(
             && parts
                 .iter()
                 .enumerate()
-                .all(|(i, p)| doc["nodes"][i + 1] == json!({"name":p["id"],"mesh":i})),
+                .all(|(i, p)| doc["nodes"][i + 1] == json!({"name":p,"mesh":i})),
         "unsupported sculpt GLB layout",
     )?;
-    append_layer(
-        &dir.join("assembled.glb"),
-        doc,
-        data[end + 8..].to_vec(),
-        solids,
-        cancel,
-    )
+    Ok((doc, data[end + 8..].to_vec()))
 }
+
+mod morph;
+pub(crate) use morph::{Change, morph};
 
 fn append_layer(
     path: &Path,

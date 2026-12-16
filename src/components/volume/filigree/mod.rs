@@ -235,7 +235,7 @@ pub fn filigree(
     })
 }
 
-fn read(dir: &Path) -> Result<(Value, Value)> {
+pub(super) fn read(dir: &Path) -> Result<(Value, Value)> {
     let read_json = |name: &str, limit| -> Result<Value> {
         let path = dir.join(name);
         require(path.metadata()?.len() <= limit, "oversized filigree data")?;

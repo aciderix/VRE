@@ -431,6 +431,9 @@ fn open_project(dir: &Path) -> Result<Value> {
 
 /// Check the version and mesh hash, then return a compact reconstruction report.
 pub fn inspect(dir: &Path) -> Result<Value> {
+    if dir.join("binding.json").is_file() || dir.join("morph.json").is_file() {
+        return components::volume::facets::bind::inspect(dir);
+    }
     if dir.join("facets.json").is_file() {
         return components::volume::facets::inspect(dir);
     }
