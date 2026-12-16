@@ -58,6 +58,24 @@ def validate(layer, parent):
             contacts.extend([i, name] for i, t in trees.items() if t.overlap(tree))
             del tree
         result['parent_pairs'] = contacts
+    if (layer/'assembled.glb').is_file():
+        summary = json.loads((layer/'filigree.json').read_bytes())['summary']
+        accepted = {p['id'] for p in summary['fit'] if p['decision'] == 'include'}
+        mounted = load_glb(layer/'assembled.glb')
+        assert len(mounted) == summary['assembled_parts']
+        assert set(mounted).intersection(trees) == accepted
+        if parent:
+            original = json.loads((parent/'volume.json').read_bytes())['summary']['parts']
+            assert set(mounted) == accepted.union(p['id'] for p in original)
+            for p in original:
+                obj = mounted[p['id']]
+                assert len(obj.data.polygons) == p['triangles']
+                assert len(obj.data.uv_layers) > 0
+        for p in doc['parts']:
+            if p['id'] in accepted:
+                check_surface(mounted[p['id']], p)
+        result['assembled_parts'] = len(mounted)
+        result['assembled_sha256'] = hashlib.sha256((layer/'assembled.glb').read_bytes()).hexdigest()
     return result
 
 

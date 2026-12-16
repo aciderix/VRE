@@ -37,7 +37,7 @@ fn width(v: &View, q: Vec2, normal: Vec2, base: f32) -> f32 {
     base * 0.35 + 0.325 * (edge(-1.) + edge(1.))
 }
 
-fn neighbor(i: usize, k: isize, n: usize, closed: bool) -> usize {
+pub(super) fn neighbor(i: usize, k: isize, n: usize, closed: bool) -> usize {
     let j = i as isize + k;
     (if closed {
         j.rem_euclid(n as isize)

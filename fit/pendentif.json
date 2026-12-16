@@ -1,0 +1,7 @@
+{
+  "asset": "pendentif",
+  "clearance_px": 0.12,
+  "slope": 0.55,
+  "max_lift_px": 64.0,
+  "max_gap_p90_px": 10.0
+}

@@ -406,6 +406,35 @@ fn editable_assembly_from_cached_project() {
     let strand = detail(&layer, "wire-line").unwrap();
     assert_eq!(strand["detail"]["topology"]["irregular_edges"], 0);
     assert!(detail(&layer, "absent").is_err());
+    use vre::components::volume::fit::{Fit, fit};
+    let mut limits = Fit {
+        asset: cfg.name.clone(),
+        clearance_px: 0.2,
+        slope: 0.2,
+        max_lift_px: 24.,
+        max_gap_p90_px: 10.,
+    };
+    let fitted = tmp.join("fitted");
+    let summary = fit(&output, &layer, &limits, &fitted, &cancel).unwrap();
+    assert_eq!(summary["operation"], "fit.v1");
+    assert_eq!(summary["assembled_parts"], 3);
+    assert!(summary["fit"][0]["min_gap_px"].as_f64().unwrap() >= 0.198);
+    assert_eq!(inspect(&fitted).unwrap(), summary);
+    let fit_detail = detail(&fitted, "wire-line").unwrap();
+    assert_eq!(
+        fit_detail["detail"]["fit"]["shift_px"]
+            .as_array()
+            .unwrap()
+            .len(),
+        strand["detail"]["knots"].as_array().unwrap().len()
+    );
+    assert!(fit(&output, &fitted, &limits, &tmp.join("refit"), &cancel).is_err());
+    limits.clearance_px = 2.;
+    limits.max_lift_px = 0.1;
+    assert!(fit(&output, &layer, &limits, &tmp.join("tight"), &cancel).is_err());
+    assert!(!tmp.join("tight").exists());
+    fs::write(fitted.join("assembled.glb"), b"tamper").unwrap();
+    assert!(inspect(&fitted).is_err());
     fs::write(layer.join("parts/wire-line.ply"), b"tamper").unwrap();
     assert!(inspect(&layer).is_err());
     assert!(detail(&layer, "wire-line").is_err());

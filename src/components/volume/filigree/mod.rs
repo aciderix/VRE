@@ -1,6 +1,7 @@
 //! Editable openwork proposals in the coordinate system of a sculpted parent.
 use super::*;
 mod aperture;
+pub mod fit;
 mod weave;
 mod wire;
 
@@ -259,8 +260,28 @@ fn read(dir: &Path) -> Result<(Value, Value)> {
     }
     let details = read_json("details.json", 64_000_000)?;
     let summary = &doc["summary"];
+    let operation = if doc["history"][1]["operation"] == "fit.v1" {
+        let settings: fit::Fit = serde_json::from_value(doc["history"][1]["settings"].clone())?;
+        settings.validate()?;
+        require(
+            doc["sha256"]["assembled.glb"] == digest(&dir.join("assembled.glb"))?,
+            "assembled GLB hash mismatch",
+        )?;
+        require(
+            settings.asset == plan.asset
+                && doc["history"].as_array().is_some_and(|ops| ops.len() == 2),
+            "invalid fit history",
+        )?;
+        "fit.v1"
+    } else {
+        require(
+            doc["history"].as_array().is_some_and(|ops| ops.len() == 1),
+            "unrecognized filigree history",
+        )?;
+        "filigree.v1"
+    };
     require(
-        summary["operation"] == "filigree.v1"
+        summary["operation"] == operation
             && summary["asset"] == plan.asset
             && summary["wires"] == plan.wires.len()
             && summary["rims"] == plan.rims.len(),

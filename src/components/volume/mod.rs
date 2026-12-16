@@ -2,6 +2,7 @@
 use super::*;
 mod art;
 mod filigree;
+pub use filigree::fit;
 pub(crate) use filigree::inspect_layer;
 pub use filigree::{Filigree, Rim, Wire, detail, filigree};
 mod overlap;

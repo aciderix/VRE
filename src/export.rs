@@ -251,9 +251,107 @@ pub(crate) fn filigree_glb(
     solids: &[(String, Mesh)],
     cancel: &AtomicBool,
 ) -> Result<()> {
-    let mut buffers = Buffer::default();
-    let mut nodes = vec![];
-    let mut meshes = vec![];
+    let doc = json!({"asset":{"version":"2.0","generator":"VRE","extras":{"scale":"relative"}},
+        "scene":0,"scenes":[{"nodes":[]}],"nodes":[],"meshes":[],"materials":[],
+        "buffers":[{"byteLength":0}],"bufferViews":[],"accessors":[]});
+    append_layer(&dir.join("model.glb"), doc, vec![], solids, cancel)
+}
+
+fn array(doc: &mut Value, key: &str) -> Result<Vec<Value>> {
+    doc[key]
+        .as_array_mut()
+        .map(std::mem::take)
+        .ok_or_else(|| Error::Invalid(format!("missing GLB {key}")))
+}
+
+/// Accept the two-chunk, embedded, untransformed parent written by glb_layout.
+/// Append to existing tables so the original nodes, indices and image bytes stay intact.
+pub(crate) fn assembled_glb(
+    dir: &Path,
+    sculpt: &Path,
+    parts: &[Value],
+    solids: &[(String, Mesh)],
+    cancel: &AtomicBool,
+) -> Result<()> {
+    let path = sculpt.join("model.glb");
+    require(
+        (32..=350_000_000).contains(&path.metadata()?.len()),
+        "invalid GLB size",
+    )?;
+    let data = fs::read(path)?;
+    let word = |i: usize| u32::from_le_bytes(data[i..i + 4].try_into().unwrap()) as usize;
+    require(
+        data.len() >= 32
+            && &data[..4] == b"glTF"
+            && word(4) == 2
+            && word(8) == data.len()
+            && &data[16..20] == b"JSON",
+        "invalid GLB header",
+    )?;
+    let end = 20 + word(12);
+    require(
+        end <= 16_000_000
+            && end % 4 == 0
+            && end + 8 <= data.len()
+            && &data[end + 4..end + 8] == b"BIN\0"
+            && word(end) + end + 8 == data.len()
+            && word(end) % 4 == 0,
+        "invalid GLB chunk",
+    )?;
+    let doc: Value = serde_json::from_slice(&data[20..end])?;
+    require(
+        doc["asset"]["generator"] == "VRE"
+            && doc["buffers"] == json!([{"byteLength":word(end)}])
+            && doc["scenes"] == json!([{"nodes":[0]}])
+            && doc["scene"] == 0
+            && doc["images"].as_array().is_some_and(|images| {
+                images
+                    .iter()
+                    .all(|i| i.get("uri").is_none() && i["bufferView"].is_u64())
+            })
+            && doc["nodes"]
+                .as_array()
+                .is_some_and(|n| n.len() == parts.len() + 1)
+            && doc["meshes"]
+                .as_array()
+                .is_some_and(|m| m.len() == parts.len())
+            && doc["nodes"][0]["children"] == json!((1..=parts.len()).collect::<Vec<_>>())
+            && ["rotation", "translation", "scale", "matrix"]
+                .iter()
+                .all(|k| doc["nodes"][0].get(k).is_none())
+            && parts
+                .iter()
+                .enumerate()
+                .all(|(i, p)| doc["nodes"][i + 1] == json!({"name":p["id"],"mesh":i})),
+        "unsupported sculpt GLB layout",
+    )?;
+    append_layer(
+        &dir.join("assembled.glb"),
+        doc,
+        data[end + 8..].to_vec(),
+        solids,
+        cancel,
+    )
+}
+
+fn append_layer(
+    path: &Path,
+    mut doc: Value,
+    bin: Vec<u8>,
+    solids: &[(String, Mesh)],
+    cancel: &AtomicBool,
+) -> Result<()> {
+    let mut buffers = Buffer {
+        bin,
+        views: array(&mut doc, "bufferViews")?,
+        accessors: array(&mut doc, "accessors")?,
+    };
+    let mut nodes = array(&mut doc, "nodes")?;
+    let mut meshes = array(&mut doc, "meshes")?;
+    let mut materials = array(&mut doc, "materials")?;
+    let material = materials.len();
+    materials.push(json!({"name":"preview-brass","pbrMetallicRoughness":{"metallicFactor":0.55,"roughnessFactor":0.32,"baseColorFactor":[0.86,0.49,0.16,1]}}));
+    let first = nodes.len();
     for (name, m) in solids {
         checkpoint(cancel)?;
         let mut attribute = |values: &[Vec3]| {
@@ -277,10 +375,18 @@ pub(crate) fn filigree_glb(
                 .collect::<Vec<_>>();
         let ix = buffers.accessor(&bytes, "SCALAR", m.t.len() * 3);
         nodes.push(json!({"name":name,"mesh":meshes.len()}));
-        meshes.push(json!({"name":name,"primitives":[{"attributes":{"POSITION":p,"NORMAL":n},"indices":ix,"material":0}]}));
+        meshes.push(json!({"name":name,"primitives":[{"attributes":{"POSITION":p,"NORMAL":n},"indices":ix,"material":material}]}));
     }
-    let doc = json!({"asset":{"version":"2.0","generator":"VRE","extras":{"scale":"relative"}},"scene":0,"scenes":[{"nodes":(0..nodes.len()).collect::<Vec<_>>()}],
-       "nodes":nodes,"meshes":meshes,"materials":[{"name":"preview-brass","pbrMetallicRoughness":{"metallicFactor":0.55,"roughnessFactor":0.32,"baseColorFactor":[0.86,0.49,0.16,1]}}],
-       "buffers":[{"byteLength":buffers.bin.len()}],"bufferViews":buffers.views,"accessors":buffers.accessors});
-    write_glb(&dir.join("model.glb"), &doc, &buffers.bin)
+    if first == 0 {
+        doc["scenes"][0]["nodes"] = json!((0..nodes.len()).collect::<Vec<_>>());
+    } else {
+        nodes[0]["children"] = json!((1..nodes.len()).collect::<Vec<_>>());
+    }
+    doc["nodes"] = Value::Array(nodes);
+    doc["materials"] = Value::Array(materials);
+    doc["meshes"] = Value::Array(meshes);
+    doc["buffers"][0]["byteLength"] = json!(buffers.bin.len());
+    doc["bufferViews"] = Value::Array(buffers.views);
+    doc["accessors"] = Value::Array(buffers.accessors);
+    write_glb(path, &doc, &buffers.bin)
 }

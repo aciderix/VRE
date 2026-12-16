@@ -5,15 +5,15 @@ const OFFSET: Vec2 = Vec2::new(0.173, 0.319);
 const EPS: f32 = 1e-5;
 const AXES: [&str; 3] = ["front", "right", "top"];
 
-struct Solid {
-    mesh: Mesh,
+pub(super) struct Solid {
+    pub(super) mesh: Mesh,
     volume: f64,
     info: Value,
 }
 
 // Only accept our exact little-endian layout. Keep the GLB node id separate
 // from the per-face material id, which can differ on the main surface.
-fn load(path: &Path, part: &Value, cancel: &AtomicBool) -> Result<Solid> {
+pub(super) fn load(path: &Path, part: &Value, cancel: &AtomicBool) -> Result<Solid> {
     require(path.metadata()?.len() <= 140_000_000, "oversized PLY")?;
     let data = fs::read(path)?;
     let bad = || Error::Invalid("invalid VRE PLY".into());

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VRE · Assemblages 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e3e7e5;background:#0f1518;font:15px/1.5 system-ui,sans-serif}
+main{width:min(1460px,95vw);margin:22px auto}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+small,h2{font:600 11px/1.4 system-ui;letter-spacing:.16em;text-transform:uppercase;color:#b9c9cd}
+small,strong{color:#edc988}h1{font:normal clamp(30px,3.8vw,52px)/1.2 Georgia,serif;margin:4px 0 16px}
+button,select,.open{background:#263239;border:1px solid #3c494d;color:inherit;padding:9px 13px;border-radius:6px;max-width:100%;font:inherit;cursor:pointer}
+.open,button:hover,button[aria-pressed=true]{color:#1a2225;background:#edc988}
+.grid{display:grid;grid-template-columns:1fr minmax(280px,25%);border:1px solid #354046;border-radius:12px;background:#1a2429;overflow:hidden}
+section{min-width:0;background:radial-gradient(ellipse at 50% 44%,#304047,#101518 83%);position:relative}
+canvas{display:block;width:100%;height:clamp(540px,76vh,1000px);touch-action:none;cursor:grab}
+aside{padding:10px 20px;min-width:0}h2{margin:20px 0 12px}
+select{width:100%;font-size:14px}nav{justify-content:start;gap:6px}nav button{font-size:14px;padding:8px 11px}
+hr{border:none;border-top:1px solid #344349;margin:22px 0}
+p,footer{font-size:14px;color:#b8c5c6}footer{margin-top:12px}
+label{cursor:pointer;display:block;margin:10px 0}input{accent-color:#edc988}
+#name{font:normal 30px Georgia,serif;margin:14px 0 8px;text-transform:capitalize}
+#welcome{position:absolute;inset:30% 10% auto;text-align:center}#welcome h3{font:28px Georgia,serif}code{color:#edc988}
+@media(max-width:780px){.grid{grid-template-columns:1fr}canvas{height:60vh;min-height:320px}header{margin-bottom:12px}aside{padding:8px 16px 14px}hr{margin:14px 0}h2{margin-top:12px}}
+</style>
+<main>
+<header><div><small>VRE &nbsp; / &nbsp; Étude 0.12</small><h1>Assemblages 3D</h1></div><label class="open">Ouvrir un GLB<input type="file" id="file" accept=".glb" hidden></label></header>
+<div class="grid">
+<section><canvas id="canvas"></canvas><div id="welcome"><h3>Choisir une sculpture</h3>Ouvrez ou déposez un fichier <code>assembled.glb</code><br>du dossier <code>projets</code>.</div></section>
+<aside>
+<div id="name">Atelier</div>
+<p id="info">Lecture locale des assemblages VRE avec WebGL 2.</p>
+<hr>
+<h2>Point de vue</h2><nav id="pose"></nav>
+<h2>Affichage</h2>
+<label><input id="base" type="checkbox" checked> Sculpture texturée</label>
+<label><input id="layer" type="checkbox" checked> Fils et parois</label>
+<label><input id="accent" type="checkbox"> Surligner les ajouts</label>
+<hr>
+<h2>Examiner une pièce</h2>
+<select id="piece" aria-label="Pièce"><option>Ensemble</option></select>
+<p id="meta">La sélection recentre la caméra sur la pièce.</p>
+<button id="reset">Vue générale</button>
+</aside>
+</div>
+<footer><span>Glisser pour tourner · Molette pour zoomer · Double-clic pour recentrer</span><span>Échelle relative · Laiton de présentation</span></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const canvas=$('canvas'),gl=canvas.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true});
+if(!gl){$('welcome').textContent="WebGL 2 est nécessaire pour afficher les assemblages.";throw Error('WebGL2')}
+const program=gl.createProgram();
+function shader(type,src){
+ const s=gl.createShader(type);
+ gl.shaderSource(s,src);gl.compileShader(s);
+ if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+ gl.attachShader(program,s);
+}
+shader(gl.VERTEX_SHADER,`#version 300 es
+layout(location=0) in vec3 p;
+layout(location=1) in vec3 n;
+layout(location=2) in vec2 uv;
+uniform vec3 center;
+uniform vec2 scale,angles;
+out vec3 normal;
+out vec2 tex;
+void main(){
+ vec2 a=cos(angles),b=sin(angles);
+ mat3 R=mat3(1,0,0,0,a.y,b.y,0,-b.y,a.y)*mat3(a.x,0,-b.x,0,1,0,b.x,0,a.x);
+ vec3 v=R*(p-center);
+ gl_Position=vec4(scale*v.xy,-v.z*0.25,1.);
+ normal=R*n;
+ tex=uv;
+}`);
+shader(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;
+in vec3 normal;
+in vec2 tex;
+uniform sampler2D photo;
+uniform int mode;
+out vec4 color;
+void main(){
+ vec3 n=normalize(normal);
+ if(mode==0){color=vec4(texture(photo,tex).rgb,1.);return;}
+ if(mode==1){color=vec4(vec3(.32,.33,.32)*(.65+.4*abs(n.z)),1.);return;}
+ if(mode==3){color=vec4(.08,.98,.79,1.);return;}
+ vec3 r=reflect(vec3(0,0,-1),n);
+ float key=max(0.,dot(n,normalize(vec3(-.4,.7,.5))));
+ float soft=pow(max(0.,dot(r,normalize(vec3(.4,.6,.4)))),8.);
+ float band=smoothstep(.72,.82,abs(r.x+.24*r.y));
+ float rim=pow(1.-abs(n.z),2.);
+ vec3 c=vec3(1.,.51,.13)*(.15+key*.69+.22*r.y+.5*band)+vec3(1.,.81,.53)*(soft+.68*rim+.2*band);
+ color=vec4(pow(max(vec3(.014),c),vec3(.4545)),1.);
+}`);
+gl.linkProgram(program);
+if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
+const loc=name=>gl.getUniformLocation(program,name);
+const uCenter=loc("center"),uScale=loc("scale"),uAngles=loc("angles"),uMode=loc("mode");
+let items=[],textures=[],center,size,yaw=0,pitch=0,zoom=1,loading=false;
+const piece=$('piece');
+async function load(file){
+ if(!file||loading)return;
+ loading=true;
+ delete document.body.dataset.loaded;
+ $('welcome').hidden=false;
+ $('welcome').textContent='Lecture de la sculpture…';
+ try{
+  if(file.size>400000000)throw Error('Fichier trop volumineux');
+  const bytes=new Uint8Array(await file.arrayBuffer()),head=new DataView(bytes.buffer);
+  const len=head.getUint32(12,true),doc=JSON.parse(new TextDecoder().decode(bytes.slice(20,20+len)));
+  if(doc.asset.generator!=='VRE'||!doc.images?.length||!doc.nodes[0].children)throw Error('Choisir un fichier assembled.glb de VRE');
+  for(const item of items){gl.deleteVertexArray(item.vao);item.buffers.forEach(b=>gl.deleteBuffer(b))}
+  items=[];textures.forEach(t=>gl.deleteTexture(t));textures=[];
+  function view(i){
+   const v=doc.bufferViews[i],start=len+28+v.byteOffset;
+   return bytes.subarray(start,start+v.byteLength);
+  }
+  for(const tex of doc.textures){
+   const im=doc.images[tex.source],bmp=await createImageBitmap(new Blob([view(im.bufferView)],{type:im.mimeType}));
+   const t=gl.createTexture();
+   gl.bindTexture(gl.TEXTURE_2D,t);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+   gl.generateMipmap(gl.TEXTURE_2D);
+   textures.push(t);bmp.close();
+  }
+  piece.replaceChildren(new Option('Ensemble',''));
+  let n=0;
+  for(const m of doc.meshes){
+   const layer=doc.materials[m.primitives[0].material].name==='preview-brass';
+   if(layer){piece.add(new Option(m.name,m.name));n++}
+   for(const a of m.primitives){
+    const vao=gl.createVertexArray(),buffers=[];
+    gl.bindVertexArray(vao);
+    function upload(i,slot){
+     const acc=doc.accessors[i],b=gl.createBuffer();
+     const target=slot<0?gl.ELEMENT_ARRAY_BUFFER:gl.ARRAY_BUFFER;
+     buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,view(acc.bufferView),gl.STATIC_DRAW);
+     if(slot>=0){gl.enableVertexAttribArray(slot);gl.vertexAttribPointer(slot,slot===2?2:3,gl.FLOAT,false,0,0)}
+     return acc;
+    }
+    const pos=upload(a.attributes.POSITION,0);
+    upload(a.attributes.NORMAL,1);
+    const tex=doc.materials[a.material].pbrMetallicRoughness.baseColorTexture?.index;
+    if(tex!==undefined)upload(a.attributes.TEXCOORD_0,2);
+    items.push({name:m.name,layer,tex,vao,buffers,min:pos.min,max:pos.max,count:upload(a.indices,-1).count});
+   }
+  }
+  $('name').textContent=doc.nodes[0].name;
+  $('info').textContent=(doc.meshes.length-n)+' pièces d’origine · '+n+' ajouts';
+  $('welcome').hidden=true;reset();
+  document.body.dataset.loaded=doc.nodes[0].name;
+ }catch(e){$('welcome').textContent=e.message}
+ finally{loading=false}
+}
+function frame(){
+ if(!items.length)return;
+ const subset=piece.value?items.filter(m=>m.name===piece.value):items;
+ const lo=[0,1,2].map(i=>Math.min(...subset.map(m=>m.min[i])));
+ const hi=[0,1,2].map(i=>Math.max(...subset.map(m=>m.max[i])));
+ center=lo.map((x,i)=>(x+hi[i])/2);
+ size=lo.map((x,i)=>Math.max(.001,hi[i]-x));
+ $('meta').textContent=piece.value?'Autres ajouts masqués. Désactivez la sculpture pour isoler cette pièce.':'La sélection recentre la caméra sur la pièce.';
+ zoom=1;draw();
+}
+function draw(){
+ if(!items.length||!size)return;
+ gl.viewport(0,0,canvas.width,canvas.height);
+ gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ const scale=1.81*zoom*Math.min(canvas.width/size[0],canvas.height/size[1]);
+ gl.uniform2f(uScale,scale/canvas.width,scale/canvas.height);
+ gl.uniform3fv(uCenter,center);gl.uniform2f(uAngles,yaw,pitch);
+ for(const m of items){
+  if(m.layer?(!$('layer').checked||(piece.value&&piece.value!==m.name)):!$('base').checked)continue;
+  gl.uniform1i(uMode,m.layer?($('accent').checked?3:2):(m.tex===undefined?1:0));
+  gl.bindTexture(gl.TEXTURE_2D,textures[m.tex??0]);
+  gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0)
+ }
+}
+function resize(){
+ const d=Math.min(devicePixelRatio*1.35,2);
+ canvas.width=Math.round(canvas.clientWidth*d);canvas.height=Math.round(canvas.clientHeight*d);draw()
+}
+function rotate(a,b){yaw=a;pitch=b;zoom=1;draw()}
+function reset(){
+ $('base').checked=$('layer').checked=true;$('accent').checked=false;
+ piece.selectedIndex=0;yaw=pitch=0;frame()
+}
+for(const [id,title,a,b] of [['face','Face',0,0],['tilt','Oblique',.63,-.25],['side','Profil',Math.PI/2,0],['rear','Dos',Math.PI,0]]){
+ const btn=document.createElement('button');btn.id=id;btn.textContent=title;
+ btn.onclick=()=>rotate(a,b);$('pose').append(btn)
+}
+$('file').onchange=e=>load(e.target.files[0]);
+window.ondragover=e=>e.preventDefault();
+window.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
+window.onresize=resize;resize();
+$('base').onchange=$('layer').onchange=$('accent').onchange=draw;
+piece.onchange=()=>{$('layer').checked=true;frame()};
+$('reset').onclick=canvas.ondblclick=reset;
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){yaw+=e.movementX*.01;pitch+=e.movementY*.01;draw()}};
+canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.35,Math.min(15,zoom*Math.exp(-e.deltaY*.001)));draw()};
+</script></html>
