@@ -378,6 +378,37 @@ fn editable_assembly_from_cached_project() {
     assert_eq!(query["art"]["guide"], "line");
     assert!(query["art"]["scene_lift_px"].as_f64().unwrap() > 0.5);
     assert!(run(&plan).is_err());
+    use vre::components::volume::{Filigree, Wire, detail, filigree};
+    let mut lace = Filigree {
+        asset: cfg.name.clone(),
+        source_sha256: doc["source"]["sha256"].as_str().unwrap().into(),
+        wires: vec![],
+        rims: vec![],
+        weave: false,
+    };
+    let layer = tmp.join("filigree");
+    let draw = |job: &Filigree| filigree(&parent, &output, job, &layer, &cancel);
+    let empty = filigree(&parent, &output, &lace, &tmp.join("gaps"), &cancel).unwrap();
+    assert_eq!(empty["triangles"], 0);
+    assert!(!tmp.join("gaps/model.glb").exists());
+    lace.wires.push(Wire {
+        guide: "line".into(),
+        closed: true,
+        radius_px: 1.,
+        lift_px: 1.,
+    });
+    assert!(draw(&lace).is_err());
+    assert!(!layer.exists());
+    lace.wires[0].closed = false;
+    let summary = draw(&lace).unwrap();
+    assert_eq!(inspect(&layer).unwrap(), summary);
+    assert!(draw(&lace).is_err());
+    let strand = detail(&layer, "wire-line").unwrap();
+    assert_eq!(strand["detail"]["topology"]["irregular_edges"], 0);
+    assert!(detail(&layer, "absent").is_err());
+    fs::write(layer.join("parts/wire-line.ply"), b"tamper").unwrap();
+    assert!(inspect(&layer).is_err());
+    assert!(detail(&layer, "wire-line").is_err());
     let control = tmp.join("control");
     use vre::components::volume::{overlap, piece};
     let stats = overlap(&output, &control, &cancel).unwrap();

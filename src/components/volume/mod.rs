@@ -1,6 +1,9 @@
 //! A separate, non-destructive multi-interval reconstruction of one named component.
 use super::*;
 mod art;
+mod filigree;
+pub(crate) use filigree::inspect_layer;
+pub use filigree::{Filigree, Rim, Wire, detail, filigree};
 mod overlap;
 mod rays;
 mod trace;

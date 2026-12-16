@@ -1,0 +1,26 @@
+{
+  "asset": "cube",
+  "source_sha256": "92ce5fc3a0a2a7859bb7d003211c94dc5cbbf76e8fcb91e5f97dcae0470bd491",
+  "wires": [
+    {
+      "guide": "anneau-0",
+      "closed": false,
+      "radius_px": 2.2,
+      "lift_px": 2
+    },
+    {
+      "guide": "anneau-1",
+      "closed": false,
+      "radius_px": 2.2,
+      "lift_px": 2
+    },
+    {
+      "guide": "anneau-2",
+      "closed": false,
+      "radius_px": 2.2,
+      "lift_px": 2
+    }
+  ],
+  "rims": [],
+  "weave": true
+}

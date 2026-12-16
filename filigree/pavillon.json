@@ -1,0 +1,20 @@
+{
+  "asset": "pavillon",
+  "source_sha256": "71813d60f17c943ae1d2b02cfea0c7c3a3ffab7b5036e491537b1a47e20795aa",
+  "wires": [
+    {
+      "guide": "arabesque-0",
+      "closed": false,
+      "radius_px": 2.2,
+      "lift_px": 2
+    },
+    {
+      "guide": "arabesque-1",
+      "closed": false,
+      "radius_px": 2.2,
+      "lift_px": 2
+    }
+  ],
+  "rims": [],
+  "weave": true
+}

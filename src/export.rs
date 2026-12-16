@@ -243,3 +243,44 @@ pub(crate) fn ply_file(path: &Path, m: &Mesh, labels: &[Label]) -> Result<()> {
     out.flush()?;
     Ok(())
 }
+
+/// Separate solids in the same relative coordinates as their source scene.
+/// Use an explicit preview material without borrowing evidence from the source textures.
+pub(crate) fn filigree_glb(
+    dir: &Path,
+    solids: &[(String, Mesh)],
+    cancel: &AtomicBool,
+) -> Result<()> {
+    let mut buffers = Buffer::default();
+    let mut nodes = vec![];
+    let mut meshes = vec![];
+    for (name, m) in solids {
+        checkpoint(cancel)?;
+        let mut attribute = |values: &[Vec3]| {
+            let bytes = values
+                .iter()
+                .flat_map(|p| p.to_array())
+                .flat_map(f32::to_le_bytes)
+                .collect::<Vec<_>>();
+            buffers.accessor(&bytes, "VEC3", values.len())
+        };
+        let p = attribute(&m.p);
+        let n = attribute(&m.n);
+        buffers.accessors[p]["min"] =
+            json!(m.p.iter().copied().reduce(Vec3::min).unwrap().to_array());
+        buffers.accessors[p]["max"] =
+            json!(m.p.iter().copied().reduce(Vec3::max).unwrap().to_array());
+        let bytes =
+            m.t.iter()
+                .flatten()
+                .flat_map(|&i| (i as u32).to_le_bytes())
+                .collect::<Vec<_>>();
+        let ix = buffers.accessor(&bytes, "SCALAR", m.t.len() * 3);
+        nodes.push(json!({"name":name,"mesh":meshes.len()}));
+        meshes.push(json!({"name":name,"primitives":[{"attributes":{"POSITION":p,"NORMAL":n},"indices":ix,"material":0}]}));
+    }
+    let doc = json!({"asset":{"version":"2.0","generator":"VRE","extras":{"scale":"relative"}},"scene":0,"scenes":[{"nodes":(0..nodes.len()).collect::<Vec<_>>()}],
+       "nodes":nodes,"meshes":meshes,"materials":[{"name":"preview-brass","pbrMetallicRoughness":{"metallicFactor":0.55,"roughnessFactor":0.32,"baseColorFactor":[0.86,0.49,0.16,1]}}],
+       "buffers":[{"byteLength":buffers.bin.len()}],"bufferViews":buffers.views,"accessors":buffers.accessors});
+    write_glb(&dir.join("model.glb"), &doc, &buffers.bin)
+}

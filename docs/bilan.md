@@ -18,6 +18,7 @@ Périmètre de la branche [feature/photogrammetry-sculpt](https://github.com/aci
 | [0.8](seats.md) | Correction limitée des faces d'appui, avec comparaison par insert et retour à la géométrie précédente en cas de rejet | Le jeu peut augmenter. Les intersections latérales et les pièces sans assise appariée demandent un autre traitement |
 | [0.9](trace.md) | Détection de lignes claires et sombres, réexamen sous plusieurs angles, recherche de symétries, export de gestes et consultation par identifiant | Les segments observés ne renseignent pas directement sur la matière ou la hauteur réelle du relief |
 | [0.10](interpret.md) | Profils signés par angle, distinction entre saillie, creux et contraste, gravure limitée par l’épaisseur | Une couleur ou un reflet reste une hypothèse. Les prédictions sont corrélées |
+| [0.11](filigree.md) | Contrôle des ouvertures par silhouette, création de parois et de fils indépendants à rayon variable, tressage en profondeur | Les 56 nouvelles pièces demandent encore un ajustement aux surfaces de la sculpture |
 
 Les commandes et la bibliothèque Rust partagent le même calcul. Les résultats d'une opération longue sont publiés dans un nouveau dossier. Les manifestes enregistrent les entrées, les paramètres et des empreintes. Les rapports Python, les contrôles Blender et les comparateurs HTML servent à l'inspection. L'inférence neuronale requiert son propre adaptateur. Les calculs ont été testés sur CPU.
 

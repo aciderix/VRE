@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VRE · Atelier de filigrane</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111719;color:#efeee9;font:15px/1.5 system-ui,sans-serif}
+main{width:min(1420px,95vw);margin:24px auto}
+header,nav,.line,.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.line{justify-content:space-between}
+h1{font:normal clamp(30px,3.8vw,56px)/1.2 Georgia,serif;margin:4px 0 12px;letter-spacing:-.03em}
+small,h2{font:600 11px/1.4 system-ui;letter-spacing:.16em;text-transform:uppercase;color:#b8c5c6}
+small,b{color:#edc988}h2{margin:0}
+button,select{cursor:pointer;background:#20282b;border:1px solid #394348;color:inherit;font:inherit;border-radius:6px;padding:8px 14px;max-width:100%}
+button[aria-pressed=true],button:hover{color:#191f20;background:#edc988;border-color:#edc988}
+.grid{display:grid;grid-template-columns:39fr 61fr;gap:15px;margin-top:18px}
+section{min-width:0;background:#192124;border:1px solid #30393c;border-radius:12px;overflow:hidden}
+.line{padding:10px 15px;min-height:60px}
+canvas{display:block;width:100%;height:clamp(410px,59vh,755px);background:#eee}
+#model{touch-action:none;cursor:grab;background:radial-gradient(ellipse at 50% 47%,#253338 0%,#101517 78%)}
+#model:active{cursor:grabbing}
+p{margin:12px 15px;color:#c1cdce;font-size:14px}
+i{border-radius:50%;display:inline-block;width:10px;height:10px;background:#1cbda9;margin-right:5px}
+i+span{margin-right:15px}
+footer{padding:12px 0;color:#9daead;font-size:13px}
+#piece{font-size:14px;min-width:185px}
+#info{font-size:16px;color:#f6dfb4}
+input{accent-color:#edc988}label{cursor:pointer}
+@media(max-width:850px){.grid{grid-template-columns:1fr}#photo{height:42vh}#model{height:53vh}.line{padding:9px}main{margin:14px auto}button{padding:7px 10px}#piece{min-width:0}nav{gap:4px}}
+</style>
+<main>
+<header><div><small>VRE &nbsp; / &nbsp; Étude 0.11</small><h1>Ajours et filigranes</h1></div><nav id="assets"></nav></header>
+<div class="grid">
+<section>
+<div class="line"><h2>Vue de référence</h2><label><input id="show" type="checkbox" checked> Ajours</label></div>
+<canvas id="photo"></canvas>
+<p id="stats"></p>
+<p><i></i><span>Appui des deux côtés</span><i style="background:#eb8128"></i>À vérifier</p>
+</section>
+<section>
+<div class="line"><h2>Pièces 3D</h2><div class="controls"><select id="piece" aria-label="Isoler une pièce"></select><button id="next" aria-label="Pièce suivante">→</button></div></div>
+<canvas id="model"></canvas>
+<div class="line"><div class="controls"><button id="front">Face</button><button id="tilt">Oblique</button><button id="side">Profil</button><button id="reset">Recentrer</button></div><span>Glisser pour tourner · Molette pour zoomer</span></div>
+</section>
+</div>
+<p id="info"></p><p id="contacts"></p>
+<footer>Couche indépendante à échelle relative · Courbes guidées et parois proposées · Laiton de présentation · Le corps de la sculpture est masqué.</footer>
+</main>
+<script>
+const data=__DATA__;
+const get=id=>document.getElementById(id);
+const canvas=get('model'),photo=get('photo'),piece=get('piece'),ctx=photo.getContext('2d');
+const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true});
+if(!gl){get('info').textContent="WebGL 2 indisponible. Ouvrir les fichiers model.glb dans un lecteur 3D.";throw Error('WebGL 2')}
+const program=gl.createProgram();
+function shader(type,text){
+ const s=gl.createShader(type);
+ gl.shaderSource(s,text);gl.compileShader(s);
+ if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+ gl.attachShader(program,s);
+}
+shader(gl.VERTEX_SHADER,`#version 300 es
+layout(location=0) in vec3 p;
+layout(location=1) in vec3 n;
+uniform vec3 center;
+uniform vec2 scale,angles;
+out vec3 normal;
+void main(){
+ vec2 a=cos(angles),b=sin(angles);
+ mat3 R=mat3(1,0,0,0,a.y,b.y,0,-b.y,a.y)*mat3(a.x,0,-b.x,0,1,0,b.x,0,a.x);
+ vec3 v=R*(p-center);
+ gl_Position=vec4(scale*v.xy,-v.z*0.25,1.);
+ normal=R*n;
+}`);
+shader(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;
+in vec3 normal;
+out vec4 color;
+void main(){
+ vec3 n=normalize(normal),r=reflect(vec3(0,0,-1),n);
+ float key=max(0.,dot(n,normalize(vec3(-.4,.7,.5))));
+ float soft=pow(max(0.,dot(r,normalize(vec3(.4,.6,.4)))),8.);
+ float band=smoothstep(.72,.82,abs(r.x+.24*r.y));
+ float rim=pow(1.-abs(n.z),2.);
+ vec3 c=vec3(1.,.51,.13)*(.15+key*.69+.22*r.y+.5*band)+vec3(1.,.81,.53)*(soft+.68*rim+.2*band);
+ color=vec4(pow(max(vec3(.014),c),vec3(.4545)),1.);
+}`);
+gl.linkProgram(program);
+if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
+const loc=name=>gl.getUniformLocation(program,name);
+const uCenter=loc("center"),uScale=loc("scale"),uAngles=loc("angles");
+let scene,items=[],pic,visible=[],center,size,yaw=0,pitch=0,zoom=1;
+function resize(c){
+ const d=Math.min(devicePixelRatio*1.5,2);
+ c.width=Math.round(c.clientWidth*d);c.height=Math.round(c.clientHeight*d);
+}
+function load(idx){
+ scene=data[idx];
+ delete document.body.dataset.loaded;
+ Array.from(get("assets").children).forEach((el,i)=>el.setAttribute('aria-pressed',idx===i));
+ for(const item of items){gl.deleteVertexArray(item.vao);item.buffers.forEach(b=>gl.deleteBuffer(b))}
+ const bytes=Uint8Array.from(atob(scene.glb),s=>s.charCodeAt(0)),head=new DataView(bytes.buffer);
+ const len=head.getUint32(12,true),doc=JSON.parse(new TextDecoder().decode(bytes.slice(20,20+len)));
+ items=doc.meshes.map(m=>{
+  const vao=gl.createVertexArray(),buffers=[];
+  gl.bindVertexArray(vao);
+  const a=m.primitives[0];
+  function upload(i,slot){
+   const accessor=doc.accessors[i],v=doc.bufferViews[accessor.bufferView],b=gl.createBuffer();
+   const target=slot<0?gl.ELEMENT_ARRAY_BUFFER:gl.ARRAY_BUFFER;
+   buffers.push(b);gl.bindBuffer(target,b);
+   gl.bufferData(target,bytes.subarray(len+28+v.byteOffset,len+28+v.byteOffset+v.byteLength),gl.STATIC_DRAW);
+   if(slot>=0){gl.enableVertexAttribArray(slot);gl.vertexAttribPointer(slot,3,gl.FLOAT,false,0,0)}
+   return accessor;
+  }
+  const pos=upload(a.attributes.POSITION,0);
+  upload(a.attributes.NORMAL,1);
+  return {vao,buffers,min:pos.min,max:pos.max,count:upload(a.indices,-1).count}
+ });
+ piece.replaceChildren(new Option('Ensemble • '+items.length+' pièces','-1'));
+ scene.parts.forEach((p,i)=>piece.add(new Option(p.id,i)));
+ const s=scene.summary;
+ get('stats').textContent=s.candidates? s.supported+' / '+s.candidates+' ouvertures candidates étayées par plusieurs angles.':'Aucune ouverture détectée dans le masque de face.';
+ const image=new Image();
+ pic=image;
+ image.onload=()=>{if(pic===image){choose();document.body.dataset.loaded=s.asset}};
+ image.src='data:image/webp;base64,'+scene.photo;
+}
+function choose(){
+ const idx=+piece.value;
+ visible=idx<0?items:[items[idx]];
+ const lo=[0,1,2].map(i=>Math.min(...visible.map(m=>m.min[i])));
+ const hi=[0,1,2].map(i=>Math.max(...visible.map(m=>m.max[i])));
+ center=lo.map((x,i)=>(x+hi[i])/2);
+ size=lo.map((x,i)=>Math.max(.001,hi[i]-x));
+ const p=scene.parts[idx],s=scene.summary,fmt=n=>n.toLocaleString('fr-FR',{maximumFractionDigits:2});
+ get('info').textContent=!p?s.wires+' fils · '+s.rims+' contours ajourés · '+fmt(s.triangles)+' triangles':
+ p.opening?'Paroi proposée · Recouvrement du vide de face '+fmt(p.opening_iou*100)+' % · Épaisseur choisie '+p.thickness_px+' px':
+ (p.closed?'Boucle fermée':'Fil avec extrémités fermées')+' · Rayon '+p.radius.map(fmt).join(' à ')+' px · Décalage maximal du tressage '+fmt(p.shift)+' px';
+ get("contacts").textContent=s.contacts===undefined?"Contacts avec la sculpture à vérifier.":
+ p?"Intersections avec la sculpture 0.10 · "+(p.contacts.join(" · ")||"aucune détectée"):
+ "Superposition à la sculpture 0.10 · "+s.contacts+" paires de pièces en intersection. Ajustement nécessaire avant assemblage.";
+ yaw=pitch=0;zoom=1;refresh();
+}
+function draw(){
+ gl.viewport(0,0,canvas.width,canvas.height);
+ gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ const scale=1.77*zoom*Math.min(canvas.width/size[0],canvas.height/size[1]);
+ gl.uniform2f(uScale,scale/canvas.width,scale/canvas.height);
+ gl.uniform3fv(uCenter,center);gl.uniform2f(uAngles,yaw,pitch);
+ for(const m of visible){gl.bindVertexArray(m.vao);gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_INT,0)}
+}
+function drawPhoto(){
+ const f=scene.frame,h=f.size[1],w=photo.width,t=photo.height;
+ const dot=v=>v.reduce((a,x,i)=>a+x*center[i],0);
+ const x=f.center_px[0]+h*dot(f.right),y=f.center_px[1]-h*dot(f.up);
+ const k=Math.min(w/(size[0]*h+40),t/(size[1]*h+40))*.9;
+ ctx.resetTransform();ctx.fillStyle='#dededc';ctx.fillRect(0,0,w,t);
+ ctx.translate(w/2,t/2);ctx.scale(k,k);ctx.translate(-x,-y);
+ ctx.drawImage(pic,0,0);
+ if(get('show').checked)for(const g of scene.openings){
+  ctx.fillStyle=g.class==='supported_opening'?'#12b69bd9':'#ee8529d9';
+  ctx.beginPath();
+  for(const [x,y,l] of g.runs_xy_length)ctx.rect(x,y,l,1);
+  ctx.fill();
+ }
+}
+function refresh(){if(visible.length&&pic.complete){resize(photo);resize(canvas);drawPhoto();draw()}}
+window.onresize=refresh;
+piece.onchange=choose;
+get('next').onclick=()=>{piece.selectedIndex=(piece.selectedIndex+1)%piece.length;choose()};
+get('show').onchange=drawPhoto;
+for(const [id,a,b] of [['front',0,0],['tilt',.72,-.38],['side',Math.PI/2,0]]){
+ get(id).onclick=()=>{yaw=a;pitch=b;zoom=1;draw()}
+}
+get('reset').onclick=()=>{piece.selectedIndex=0;choose()};
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){yaw+=e.movementX*.01;pitch+=e.movementY*.01;draw()}};
+canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.35,Math.min(10,zoom*Math.exp(-e.deltaY*.001)));draw()};
+data.forEach((d,i)=>{const b=document.createElement('button'),name=d.summary.asset;b.textContent=name[0].toUpperCase()+name.slice(1);b.onclick=()=>load(i);get('assets').append(b)});
+load(0)
+</script></html>

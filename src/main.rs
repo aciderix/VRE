@@ -46,6 +46,20 @@ fn cli() -> Result<serde_json::Value> {
         Ok(serde_json::from_slice(&fs::read(p)?)?)
     };
     match a.as_slice() {
+        [op, dir, id] if op == "detail" => vre::components::volume::detail(Path::new(dir), id),
+        [op, parent, sculpt, config, out] if op == "filigree" => {
+            if fs::metadata(config)?.len() > 65536 {
+                return Err(Error::Invalid("filigree settings >64 KiB".into()));
+            }
+            let job = serde_json::from_slice(&fs::read(config)?)?;
+            vre::components::volume::filigree(
+                Path::new(parent),
+                Path::new(sculpt),
+                &job,
+                Path::new(out),
+                &cancel,
+            )
+        }
         [op, parent, assembly, traces, out] if op == "interpret" => {
             vre::components::volume::interpret(
                 Path::new(parent),
@@ -163,7 +177,7 @@ fn cli() -> Result<serde_json::Value> {
             vre::reconstruct(Path::new(p), Path::new(out), &cfg(p, args)?, &cancel)
         }
         [] | [_] if a.is_empty() || a[0] == "--help" => Ok(
-            serde_json::json!({"commands":["interpret PROJECT ASSEMBLY TRACES NEW_DIR","trace PROJECT ASSEMBLY STUDY NEW_DIR","feature TRACES ID","overlap SCULPT NEW_DIR","piece CONTROL ID","sculpt PROJECT ASSEMBLY STUDY NEW_DIR","volume PROJECT ASSEMBLY SETTINGS NEW_DIR","compare PROJECT BEFORE AFTER","refine PROJECT STUDY NEW_DIR cached|cpu|cuda","patterns PROJECT STUDY","audit ASSEMBLY","components PROJECT RECIPE NEW_DIR cached|cpu|cuda","tsdf VIDEO DEPTH_DIR NEW_DIR","sharpen VIDEO DEPTH_DIR NEW_DIR cpu|cuda","fuse VIDEO DEPTH_DIR NEW_DIR","depth VIDEO NEW_DIR cpu|cuda [CONFIG.json]","calibrate VIDEO DEGREES [CONFIG.json]","plan VIDEO [CONFIG.json]","reconstruct VIDEO NEW_DIR [CONFIG.json]","inspect DIR","point DIR FRAME X Y"],"defaults":Settings::default(),"guide":"docs/interpret.md"}),
+            serde_json::json!({"commands":["filigree PROJECT SCULPT PLAN NEW_DIR","detail LAYER ID","interpret PROJECT ASSEMBLY TRACES NEW_DIR","trace PROJECT ASSEMBLY STUDY NEW_DIR","feature TRACES ID","overlap SCULPT NEW_DIR","piece CONTROL ID","sculpt PROJECT ASSEMBLY STUDY NEW_DIR","volume PROJECT ASSEMBLY SETTINGS NEW_DIR","compare PROJECT BEFORE AFTER","refine PROJECT STUDY NEW_DIR cached|cpu|cuda","patterns PROJECT STUDY","audit ASSEMBLY","components PROJECT RECIPE NEW_DIR cached|cpu|cuda","tsdf VIDEO DEPTH_DIR NEW_DIR","sharpen VIDEO DEPTH_DIR NEW_DIR cpu|cuda","fuse VIDEO DEPTH_DIR NEW_DIR","depth VIDEO NEW_DIR cpu|cuda [CONFIG.json]","calibrate VIDEO DEGREES [CONFIG.json]","plan VIDEO [CONFIG.json]","reconstruct VIDEO NEW_DIR [CONFIG.json]","inspect DIR","point DIR FRAME X Y"],"defaults":Settings::default(),"guide":"docs/filigree.md"}),
         ),
         _ => Err(Error::Invalid("see vre --help".into())),
     }

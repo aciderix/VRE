@@ -1,0 +1,283 @@
+{
+  "asset": "pendentif",
+  "source_sha256": "2b74a2f5adf5e351aedbaca35b7433127d1f482def5fcd241f077be47f82ce56",
+  "wires": [
+    {
+      "guide": "cadre",
+      "closed": true,
+      "radius_px": 3,
+      "lift_px": 2
+    },
+    {
+      "guide": "filet",
+      "closed": true,
+      "radius_px": 1.8,
+      "lift_px": 2.1
+    },
+    {
+      "guide": "jonc",
+      "closed": true,
+      "radius_px": 3,
+      "lift_px": 2
+    },
+    {
+      "guide": "monture",
+      "closed": true,
+      "radius_px": 3.4,
+      "lift_px": 2
+    },
+    {
+      "guide": "volute-0-0",
+      "closed": false,
+      "radius_px": 2.4,
+      "lift_px": 3
+    },
+    {
+      "guide": "volute-0-1",
+      "closed": false,
+      "radius_px": 2.4,
+      "lift_px": 3
+    },
+    {
+      "guide": "volute-1-0",
+      "closed": false,
+      "radius_px": 2.4,
+      "lift_px": 3
+    },
+    {
+      "guide": "volute-1-1",
+      "closed": false,
+      "radius_px": 2.4,
+      "lift_px": 3
+    },
+    {
+      "guide": "volute-2-0",
+      "closed": false,
+      "radius_px": 2.4,
+      "lift_px": 3
+    },
+    {
+      "guide": "volute-2-1",
+      "closed": false,
+      "radius_px": 2.4,
+      "lift_px": 3
+    },
+    {
+      "guide": "volute-3-0",
+      "closed": false,
+      "radius_px": 2.4,
+      "lift_px": 3
+    },
+    {
+      "guide": "volute-3-1",
+      "closed": false,
+      "radius_px": 2.4,
+      "lift_px": 3
+    },
+    {
+      "guide": "boucle-0-0",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 2
+    },
+    {
+      "guide": "boucle-0-1",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 2
+    },
+    {
+      "guide": "boucle-1-0",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 2
+    },
+    {
+      "guide": "boucle-1-1",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 2
+    },
+    {
+      "guide": "boucle-2-0",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 2
+    },
+    {
+      "guide": "boucle-2-1",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 2
+    },
+    {
+      "guide": "boucle-3-0",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 2
+    },
+    {
+      "guide": "boucle-3-1",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 2
+    },
+    {
+      "guide": "branche-0-0",
+      "closed": false,
+      "radius_px": 2,
+      "lift_px": 1.4
+    },
+    {
+      "guide": "branche-0-1",
+      "closed": false,
+      "radius_px": 2,
+      "lift_px": 1.4
+    },
+    {
+      "guide": "branche-1-0",
+      "closed": false,
+      "radius_px": 2,
+      "lift_px": 1.4
+    },
+    {
+      "guide": "branche-1-1",
+      "closed": false,
+      "radius_px": 2,
+      "lift_px": 1.4
+    },
+    {
+      "guide": "branche-2-0",
+      "closed": false,
+      "radius_px": 2,
+      "lift_px": 1.4
+    },
+    {
+      "guide": "branche-2-1",
+      "closed": false,
+      "radius_px": 2,
+      "lift_px": 1.4
+    },
+    {
+      "guide": "branche-3-0",
+      "closed": false,
+      "radius_px": 2,
+      "lift_px": 1.4
+    },
+    {
+      "guide": "branche-3-1",
+      "closed": false,
+      "radius_px": 2,
+      "lift_px": 1.4
+    },
+    {
+      "guide": "pointe-0-0",
+      "closed": false,
+      "radius_px": 1.6,
+      "lift_px": 2.4
+    },
+    {
+      "guide": "pointe-0-1",
+      "closed": false,
+      "radius_px": 1.6,
+      "lift_px": 2.4
+    },
+    {
+      "guide": "pointe-1-0",
+      "closed": false,
+      "radius_px": 1.6,
+      "lift_px": 2.4
+    },
+    {
+      "guide": "pointe-1-1",
+      "closed": false,
+      "radius_px": 1.6,
+      "lift_px": 2.4
+    },
+    {
+      "guide": "pointe-2-0",
+      "closed": false,
+      "radius_px": 1.6,
+      "lift_px": 2.4
+    },
+    {
+      "guide": "pointe-2-1",
+      "closed": false,
+      "radius_px": 1.6,
+      "lift_px": 2.4
+    },
+    {
+      "guide": "pointe-3-0",
+      "closed": false,
+      "radius_px": 1.6,
+      "lift_px": 2.4
+    },
+    {
+      "guide": "pointe-3-1",
+      "closed": false,
+      "radius_px": 1.6,
+      "lift_px": 2.4
+    },
+    {
+      "guide": "etoile-0-0",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 1.2
+    },
+    {
+      "guide": "etoile-0-1",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 1.2
+    },
+    {
+      "guide": "etoile-1-0",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 1.2
+    },
+    {
+      "guide": "etoile-1-1",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 1.2
+    },
+    {
+      "guide": "etoile-2-0",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 1.2
+    },
+    {
+      "guide": "etoile-2-1",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 1.2
+    },
+    {
+      "guide": "etoile-3-0",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 1.2
+    },
+    {
+      "guide": "etoile-3-1",
+      "closed": false,
+      "radius_px": 1.8,
+      "lift_px": 1.2
+    }
+  ],
+  "rims": [
+    {
+      "opening": "gap-956-71",
+      "width_px": 16,
+      "thickness_px": 13
+    },
+    {
+      "opening": "gap-904-201",
+      "width_px": 3,
+      "thickness_px": 4
+    }
+  ],
+  "weave": true
+}
