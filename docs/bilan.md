@@ -20,6 +20,7 @@ Périmètre de la branche [feature/photogrammetry-sculpt](https://github.com/aci
 | [0.10](interpret.md) | Profils signés par angle, distinction entre saillie, creux et contraste, gravure limitée par l’épaisseur | Une couleur ou un reflet reste une hypothèse. Les prédictions sont corrélées |
 | [0.11](filigree.md) | Contrôle des ouvertures par silhouette, création de parois et de fils indépendants à rayon variable, tressage en profondeur | Les 56 nouvelles pièces demandent encore un ajustement aux surfaces de la sculpture |
 | [0.12](fit.md) | Ajustement axial sur les triangles, conservation de la projection, sélection des appuis et assemblage texturé | 53 ajouts intégrés, trois parois de Bastet à revoir. Les attaches physiques restent à concevoir |
+| [0.13](facets.md) | Reconstruction locale des profils et du revers, comparaison sur un angle réservé, retour du tracé au pixel et au triangle candidat | 7 vues sur 11 acceptées. Les surfaces ouvertes restent distinctes de la sculpture et les 224 fragments restent à raccorder |
 
 Les commandes et la bibliothèque Rust partagent le même calcul. Les résultats d'une opération longue sont publiés dans un nouveau dossier. Les manifestes enregistrent les entrées, les paramètres et des empreintes. Les rapports Python, les contrôles Blender et les comparateurs HTML servent à l'inspection. L'inférence neuronale requiert son propre adaptateur. Les calculs ont été testés sur CPU.
 

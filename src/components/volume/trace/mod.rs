@@ -1,7 +1,7 @@
 //! Non-destructive centreline discovery for sculpt.v1.
 use super::*;
 use art::lines::sample;
-mod detect;
+pub(super) mod detect;
 mod evidence;
 mod interpret;
 pub use interpret::interpret;

@@ -10,7 +10,7 @@ struct Ridge {
     sign: f32,
     offset: f32,
 }
-pub(super) struct Chain {
+pub(in crate::components::volume) struct Chain {
     pub points: Vec<Vec2>,
     pub sign: f32,
     pub radius: f32,
@@ -111,7 +111,11 @@ fn peaks(v: &View, parts: &[u8], cancel: &AtomicBool) -> Result<Vec<Ridge>> {
     Ok(map)
 }
 
-pub(super) fn chains(v: &View, parts: &[u8], cancel: &AtomicBool) -> Result<Vec<Chain>> {
+pub(in crate::components::volume) fn chains(
+    v: &View,
+    parts: &[u8],
+    cancel: &AtomicBool,
+) -> Result<Vec<Chain>> {
     let map = peaks(v, parts, cancel)?;
     let mut seeds: Vec<_> = (0..map.len()).filter(|&i| map[i].strength >= 18.).collect();
     seeds.sort_by(|&a, &b| map[b].strength.total_cmp(&map[a].strength));

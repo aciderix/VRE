@@ -1,0 +1,19 @@
+{
+  "asset": "bastet",
+  "source_sha256": "b0e99ef57015043a02989e2ce8ce7ab5ba8c74bb8e9f2db9bd5013ec2ff57abc",
+  "step_px": 2,
+  "views": [
+    {
+      "id": "profile-plus",
+      "frame": 90
+    },
+    {
+      "id": "rear",
+      "frame": 122
+    },
+    {
+      "id": "profile-minus",
+      "frame": 152
+    }
+  ]
+}

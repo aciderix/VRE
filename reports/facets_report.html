@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VRE · Profils et revers</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e3e7e5;background:#0f1518;font:15px/1.5 system-ui,sans-serif}
+main{width:min(1420px,95vw);margin:18px auto}
+header,nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+small,h2{font:600 11px/1.4 system-ui;letter-spacing:.15em;text-transform:uppercase;color:#b9c9cd}
+small,strong{color:#edc988}h1{font:normal clamp(30px,3.8vw,48px)/1.2 Georgia,serif;margin:4px 0 12px}
+button{color:inherit;background:#25323a;border:1px solid #3c494d;padding:8px 13px;border-radius:6px;max-width:100%;font:inherit;cursor:pointer}
+button:hover,button[aria-pressed=true]{color:#1a2225;background:#edc988}
+.grid{display:grid;grid-template-columns:1fr minmax(330px,32%);border:1px solid #354046;border-radius:12px;background:#1a2429;overflow:hidden;margin-top:8px}
+section{min-width:0}canvas{display:block;width:100%;height:clamp(465px,64vh,845px);touch-action:none;cursor:grab;background:radial-gradient(ellipse at 50% 44%,#314349,#101518 83%)}
+aside{padding:10px 20px;min-width:0}h2{margin:14px 0 10px}
+nav{justify-content:start;gap:6px}.row{padding:10px 15px}.row button,aside button{font-size:14px;padding:7px 10px}
+hr{border:none;border-top:1px solid #344349;margin:18px 0}
+p,footer{font-size:14px;color:#b8c5c6}footer{margin-top:12px}
+#status{font:normal 25px Georgia,serif;margin:14px 0;color:#8ce4ca}
+#score{font-variant-numeric:tabular-nums;color:#f8dfaf;font-size:21px}
+#strip{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:12px 0}
+figure{margin:0;min-width:0;text-align:center;font-size:12px;color:#acbdc6}
+img{width:100%;display:block;border-radius:3px}
+.pic{position:relative;margin:0 0 5px}
+.pic:after{content:'';position:absolute;inset:38%;border:1.5px solid #43ffcf;border-radius:50%;box-shadow:0 0 2px #122}
+#detail{overflow-wrap:anywhere;font-size:14px}#legend{color:#d8e6e9}
+@media(max-width:850px){.grid{grid-template-columns:1fr}canvas{height:50vh;min-height:320px}header{margin-bottom:12px}aside{padding:6px 16px 14px}hr{margin:12px 0}main{margin:12px auto}button,.row button{padding:7px 8px;font-size:14px}nav{gap:4px}.row{padding:8px}}
+</style>
+<main><header><div><small>VRE &nbsp; / &nbsp; Étude 0.13</small><h1>Profils et revers</h1></div><nav id="assets"></nav></header>
+<div class="grid">
+<section>
+<div class="row"><nav id="angles"></nav><button id="reset">Recentrer</button></div>
+<canvas id="canvas"></canvas>
+<div class="row"><nav id="modes"></nav><button id="tilt">Vue oblique</button></div>
+</section>
+<aside>
+<h2 id="heading">Contrôle de la profondeur</h2>
+<div id="status">Chargement…</div>
+<p id="info"></p>
+<hr>
+<h2>Corrélation sur la vue de contrôle</h2>
+<div id="score"></div>
+<p id="quality"></p>
+<hr>
+<h2>Correspondances entre images</h2>
+<div id="strip"></div>
+<div id="detail"></div>
+<p id="help"></p>
+<nav id="actions"><button id="next">Tracé suivant</button><button id="focus">Localiser</button></nav>
+</aside></div>
+<footer><span id="legend"></span><span>Glisser pour tourner · Molette pour zoomer</span></footer>
+<p>Surfaces ouvertes à échelle relative. Chaque vue conserve sa propre géométrie. Les détails texturés peuvent être visibles même lorsque la profondeur initiale est conservée.</p>
+</main>
+<script>
+const data=__DATA__, $=id=>document.getElementById(id);
+const canvas=$('canvas'),gl=canvas.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true});
+if(!gl||!window.DecompressionStream){$('status').textContent='Utilisez un navigateur récent avec WebGL 2.';throw Error('WebGL2')}
+const program=gl.createProgram();
+function shader(type,src){
+ const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+ if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+ gl.attachShader(program,s);
+}
+shader(gl.VERTEX_SHADER,`#version 300 es
+layout(location=0) in vec3 p;
+layout(location=1) in vec4 info;
+uniform vec3 center;
+uniform vec2 scale,angles,origin,dim;
+out vec3 normal;
+out vec2 uv;
+out vec3 evidence;
+void main(){
+ vec2 a=cos(angles),b=sin(angles);
+ mat3 R=mat3(1,0,0,0,a.y,b.y,0,-b.y,a.y)*mat3(a.x,0,-b.x,0,1,0,b.x,0,a.x);
+ vec3 v=R*(p-center);
+ gl_Position=vec4(scale*v.xy,-v.z/4096.,1.);
+ normal=R*info.xyz/127.;
+ uv=(origin+vec2(p.x,-p.y)+.5)/dim;
+ evidence=vec3(info.w==4.?1.:0.,info.w==5.||info.w==6.?1.:0.,info.w==2.?1.:0.);
+}`);
+shader(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;
+in vec3 normal;
+in vec2 uv;
+in vec3 evidence;
+uniform sampler2D photo;
+uniform int mode;
+uniform vec2 focus;
+uniform vec2 dim;
+out vec4 color;
+void main(){
+ vec3 n=normalize(normal);
+ vec3 c=texture(photo,uv).rgb;
+ if(mode==1)c=vec3(.69,.75,.77)*(.28+.7*max(0.,dot(n,normalize(vec3(-.69,.55,.73))))+.22*pow(1.-abs(n.z),2.));
+ if(mode==2){
+ c=vec3(.05)+c*.38;
+ c=mix(c,vec3(1.,.51,.1),smoothstep(.15,.55,evidence.y+evidence.z));
+ c=mix(c,vec3(.05,1.,.78),smoothstep(.15,.55,evidence.x));
+ }
+ if(focus.x>=0.&&abs(distance(uv*dim,focus)-8.)<.6)c=vec3(.05,1.,.78);
+ color=vec4(c,1.);
+}`);
+gl.linkProgram(program);
+if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
+const loc=name=>gl.getUniformLocation(program,name);
+const tex=gl.createTexture(),vertices=gl.createBuffer(),indices=gl.createBuffer();
+const buttons=(tag,names,cb)=>{const parent=$(tag);parent.replaceChildren();names.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>cb(i);parent.append(b)})};
+const select=(tag,i)=>Array.from($(tag).children).forEach((el,k)=>el.setAttribute('aria-pressed',k===i));
+const number=x=>x.toLocaleString('fr-FR');
+let active=0,scene=null,mode=0,seq=0,current=0,yaw=0,pitch=0,zoom=1,focus=null;
+function example(){
+ const q=scene.examples[current];
+ $('strip').replaceChildren();$('actions').hidden=!q;$('actions').style.display=q?'flex':'none';
+ $('detail').textContent=q?q.id+' · '+q.owner+' · '+q.points.length+' points':'Aucun tracé rattaché à une pièce sur cette vue.';
+ $('help').textContent=q?'De gauche à droite, référence, deux recherches, vérification puis contrôle. Les cercles indiquent le point reprojeté après recalage.':'La texture de référence reste consultable.';
+ if(q)q.photos.forEach((src,i)=>{
+   const f=document.createElement('figure'),box=document.createElement('div'),image=new Image();
+   box.className='pic';image.src=src;image.alt='Image '+scene.frames[i];box.append(image);f.append(box,scene.frames[i]);$('strip').append(f)
+ })
+ $('next').disabled=scene.examples.length<2;
+}
+function draw(){
+ if(!scene)return;
+ gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ const s=1.80*zoom*Math.min(canvas.width/scene.size[0],canvas.height/scene.size[1]);
+ gl.uniform2f(loc('scale'),s/canvas.width,s/canvas.height);
+ gl.uniform2f(loc('angles'),yaw,pitch);
+ gl.uniform2fv(loc('origin'),scene.origin);gl.uniform2fv(loc('dim'),scene.dim);
+ gl.uniform3fv(loc('center'),focus?[focus[0]-scene.origin[0],scene.origin[1]-focus[1],scene.center[2]]:scene.center);
+ gl.uniform2fv(loc('focus'),focus||[-1,-1]);gl.uniform1i(loc('mode'),mode);
+ gl.drawElements(gl.TRIANGLES,scene.stats.triangles*3,gl.UNSIGNED_INT,0)
+}
+function style(i){
+ mode=i;select('modes',i);
+ $('legend').textContent=['Couleur de la vue de référence','Éclairage de contrôle sans texture','Turquoise · correction appliquée     /     Orange · désaccord ou rejet'][i];draw()
+}
+function reset(){focus=null;zoom=1;yaw=pitch=0;draw()}
+async function show(i){
+ select('angles',i);const token=++seq,q=data[active].views[i];
+ delete document.body.dataset.loaded;
+ const image=new Image();image.src=q.texture;
+ const bytes=Uint8Array.from(atob(q.data),s=>s.charCodeAt(0));
+ const raw=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+ await image.decode();if(token!==seq)return;
+ gl.bindTexture(gl.TEXTURE_2D,tex);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+ gl.generateMipmap(gl.TEXTURE_2D);
+ gl.bindBuffer(gl.ARRAY_BUFFER,vertices);gl.bufferData(gl.ARRAY_BUFFER,new Uint8Array(raw,0,16*q.n),gl.STATIC_DRAW);
+ gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+ gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.BYTE,false,0,12*q.n);
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indices);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(raw,16*q.n),gl.STATIC_DRAW);
+ q.dim=[image.width,image.height];scene=q;current=0;
+ const r=q.stats,c=r.check,ok=r.decision==='accepted';
+ $('heading').textContent='Image '+r.frame+' · '+number(r.triangles)+' triangles';
+ $('status').textContent=ok?'Relief ajusté':'Profondeur initiale conservée';
+ $('status').style.color=ok?'#8ce4ca':'#edc988';
+ $('info').textContent=number(r.refined)+' points corrigés sur '+number(r.samples)+' échantillons de surface. '+number(r.strands)+' tracés 3D.'+(r.bracketed?'':' Les deux recherches sont du même côté.');
+ $('score').textContent=c.compared?[c.before,c.after].map(x=>x.toFixed(3).replace('.',',')).join(' → '):'Non mesurable';
+ $('quality').textContent='Avant et après la correction proposée · '+number(c.compared)+' comparaisons sur l’image '+q.frames[4]+'. '+(ok?'Le gain moyen passe le seuil.':'Les corrections de cette vue ont été écartées.');
+ example();reset();document.body.dataset.loaded=String(r.frame)
+}
+function asset(i){
+ active=i;select('assets',i);const v=data[i].views;
+ buttons('angles',v.map(q=>({'rear':'Dos','profile-plus':'Profil +90°','profile-minus':'Profil −90°'}[q.stats.id]||q.stats.id)),show);
+ show(Math.max(0,v.findIndex(q=>q.stats.id==='rear')))
+}
+buttons('assets',data.map(q=>q.name),asset);buttons('modes',['Texture','Relief','Confiance'],style);
+$('next').onclick=()=>{current=(current+1)%scene.examples.length;example();reset()};
+$('focus').onclick=()=>{reset();focus=scene.examples[current].focus;zoom=Math.max(...scene.size)/105;draw()};
+$('tilt').onclick=()=>{reset();yaw=.62;pitch=-.20;draw()};
+$('reset').onclick=canvas.ondblclick=reset;
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId);
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){yaw+=e.movementX*.01;pitch+=e.movementY*.01;draw()}};
+canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.35,Math.min(15,zoom*Math.exp(-e.deltaY*.001)));draw()};
+window.onresize=()=>{const s=Math.min(devicePixelRatio*1.5,2);canvas.width=Math.round(canvas.clientWidth*s);canvas.height=Math.round(canvas.clientHeight*s);draw()};
+window.onresize();style(0);asset(0)
+</script></html>

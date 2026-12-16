@@ -1,0 +1,19 @@
+{
+  "asset": "pendentif",
+  "source_sha256": "2b74a2f5adf5e351aedbaca35b7433127d1f482def5fcd241f077be47f82ce56",
+  "step_px": 2,
+  "views": [
+    {
+      "id": "profile-plus",
+      "frame": 190
+    },
+    {
+      "id": "rear",
+      "frame": 144
+    },
+    {
+      "id": "profile-minus",
+      "frame": 87
+    }
+  ]
+}

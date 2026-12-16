@@ -431,6 +431,9 @@ fn open_project(dir: &Path) -> Result<Value> {
 
 /// Check the version and mesh hash, then return a compact reconstruction report.
 pub fn inspect(dir: &Path) -> Result<Value> {
+    if dir.join("facets.json").is_file() {
+        return components::volume::facets::inspect(dir);
+    }
     if dir.join("filigree.json").is_file() {
         return components::volume::inspect_layer(dir);
     }
@@ -445,6 +448,9 @@ pub fn inspect(dir: &Path) -> Result<Value> {
 
 /// Unproject a selected image pixel into the scene and identify its evidence.
 pub fn point(dir: &Path, frame: usize, x: usize, y: usize) -> Result<Value> {
+    if dir.join("facets.json").is_file() {
+        return components::volume::facets::query(dir, frame, x, y);
+    }
     if dir.join("volume.json").is_file() {
         return components::volume::query(dir, frame, x, y);
     }

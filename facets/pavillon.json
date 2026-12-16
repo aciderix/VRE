@@ -1,0 +1,19 @@
+{
+  "asset": "pavillon",
+  "source_sha256": "71813d60f17c943ae1d2b02cfea0c7c3a3ffab7b5036e491537b1a47e20795aa",
+  "step_px": 2,
+  "views": [
+    {
+      "id": "profile-plus",
+      "frame": 176
+    },
+    {
+      "id": "rear",
+      "frame": 141
+    },
+    {
+      "id": "profile-minus",
+      "frame": 93
+    }
+  ]
+}

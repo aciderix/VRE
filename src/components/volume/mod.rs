@@ -1,6 +1,7 @@
 //! A separate, non-destructive multi-interval reconstruction of one named component.
 use super::*;
 mod art;
+pub mod facets;
 mod filigree;
 pub use filigree::fit;
 pub(crate) use filigree::inspect_layer;
